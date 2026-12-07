@@ -5,6 +5,8 @@
 #   - "test"
 #   - "build"
 #   - "docker (api)", "docker (game)", "docker (admin)"
+#   - "sonarqube" (skipped for pull requests from forks and Dependabot, which have
+#     no access to SONAR_TOKEN; a skipped required check counts as passed)
 #
 # Permissions are read-only. No secrets are used here, so pull requests from
 # forks run the same checks without access to anything sensitive.
@@ -13,14 +15,17 @@ name: pull-request
 on:
   pull_request:
     branches: [develop, main]
+  # Develop is analysed after every merge so SonarQube keeps its baseline current.
+  push:
+    branches: [develop]
 
 permissions:
   contents: read
 
 # A newer push to the same PR cancels the older run.
 concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Husky's `prepare` hook is not needed in CI.
@@ -157,3 +162,53 @@ jobs:
           tags: pss-${{ matrix.app }}:ci
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  # Static analysis and the coverage quality gate. It reuses the lcov reports of the
+  # `test` job instead of running the tests again.
+  # Secrets are not available to pull requests from forks (and are separate for
+  # Dependabot), so the job only runs where SONAR_TOKEN exists. It uses the
+  # `pull_request` event, never `pull_request_target`, and runs no PR code with the
+  # token beyond what `test` already ran without it.
+  sonarqube:
+    name: sonarqube
+    needs: test
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Not under source/: sonar-project.properties lives in the repository root.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check out
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Full history: SonarQube needs it for blame and new-code detection.
+          fetch-depth: 0
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-lcov
+          path: coverage-in
+      # lcov paths are relative to each app (src/x.ts). SonarQube resolves them from
+      # the repository root, so prefix them with the app folder.
+      - name: Prepare lcov reports
+        run: |
+          set -eu
+          mkdir -p coverage-sonar
+          for app in game admin api; do
+            report=$(find coverage-in -path "*/${app}/coverage/lcov.info" | head -n 1)
+            if [ -z "$report" ]; then
+              echo "::error::No lcov report for ${app} in the coverage-lcov artifact"
+              exit 1
+            fi
+            sed "s|^SF:|SF:source/apps/${app}/|" "$report" > "coverage-sonar/${app}.lcov"
+          done
+          ls -l coverage-sonar
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
