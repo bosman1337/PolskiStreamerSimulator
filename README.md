@@ -42,7 +42,14 @@ _To be added._
 
 ## How changes reach the environments
 
-The project uses Git-flow, and CI/CD runs on GitHub Actions.
+The branching model and the rule that the owner merges pull requests are in use
+now. The automated pipeline described below is the **target process** and is
+**planned, not yet built**: `.github/workflows/` and `docker/` are still empty.
+Checks and the SonarQube quality gate arrive in sprint 1 (OPS-7 to OPS-9) and
+deployment in sprint 2 (OPS-15 to OPS-18); see the [backlog](docs/11-backlog.md).
+Until then, no pull request is checked or deployed automatically.
+
+The project uses Git-flow, and CI/CD will run on GitHub Actions.
 
 | Branch | Purpose |
 |--------|---------|
@@ -52,21 +59,27 @@ The project uses Git-flow, and CI/CD runs on GitHub Actions.
 | `release/*` | Branch from `develop`, merge into `main` and back into `develop` |
 | `hotfix/*` | Branch from `main`, merge into `main` and back into `develop` |
 
-- Every change goes through a pull request. A pull request into `develop` deploys
-  the dev environment and a pull request into `main` deploys production, in both
-  cases when it is **merged**, not when it is opened.
-- **The owner merges pull requests.**
-- Every pull request must pass lint, type check, unit tests, API tests, the
+In use now:
+
+- Every change goes through a pull request, and **the owner merges pull requests.**
+- A Husky pre-commit hook runs `eslint --fix` and `prettier --write` on the staged
+  files (lint-staged) and then the fast unit tests, which run as a whole suite
+  rather than on the staged files only. A failure stops the commit.
+
+Planned (target process):
+
+- A pull request into `develop` will deploy the dev environment and a pull request
+  into `main` will deploy production, in both cases when it is **merged**, not when
+  it is opened.
+- Every pull request will have to pass lint, type check, unit tests, API tests, the
   coverage threshold (at least 80% line coverage per app) and the build of all
-  three apps, plus the SonarQube quality gate. A failed check blocks the merge.
-- Every merge into `main` is tagged with a version number.
-- A Husky pre-commit hook runs lint and the fast unit tests on staged files before
-  each commit.
-- Deployment builds Docker images, pushes them to GitHub Container Registry, then
-  restarts the matching Docker Compose stack (`dev` or `prod`) on the VPS over SSH.
-  Database migrations run before the new API starts. If the new API does not become
-  healthy, the workflow fails and the previous images keep running. Rollback means
-  re-running the deployment with the previous version tag.
+  three apps, plus the SonarQube quality gate. A failed check will block the merge.
+- Every merge into `main` will be tagged with a version number.
+- Deployment will build Docker images, push them to GitHub Container Registry, then
+  restart the matching Docker Compose stack (`dev` or `prod`) on the VPS over SSH.
+  Database migrations will run before the new API starts. If the new API does not
+  become healthy, the workflow will fail and the previous images will keep running.
+  Rollback will mean re-running the deployment with the previous version tag.
 
 ## Documentation
 
