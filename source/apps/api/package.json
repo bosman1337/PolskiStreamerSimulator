@@ -23,6 +23,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
     "@types/supertest": "^6.0.0",
+    "@vitest/coverage-v8": "catalog:",
     "supertest": "^7.0.0",
     "typescript": "catalog:",
     "unplugin-swc": "^1.5.0",

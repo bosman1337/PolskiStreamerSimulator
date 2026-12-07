@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
-import { readVersion } from './version.js';
+import apiPackage from '../package.json' with { type: 'json' };
 
 describe(`GET ${HEALTH_PATH}`, () => {
   let app: INestApplication;
@@ -27,7 +27,10 @@ describe(`GET ${HEALTH_PATH}`, () => {
 
     expect(response.status).toBe(200);
     expect(isHealthResponse(response.body)).toBe(true);
-    expect(response.body).toEqual({ status: 'ok', version: readVersion() });
+    expect(response.body).toEqual({
+      status: 'ok',
+      version: apiPackage.version,
+    });
   });
 
   it('answers 404 outside the /api prefix', async () => {

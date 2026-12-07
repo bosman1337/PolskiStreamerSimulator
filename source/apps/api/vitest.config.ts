@@ -11,5 +11,18 @@ export default defineConfig({
   ssr: {
     resolve: { conditions: ['@pss/source', ...defaultServerConditions] },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  test: {
+    include: ['src/**/*.test.ts'],
+    coverage: {
+      // Always on, so a plain `pnpm test` also enforces the threshold.
+      enabled: true,
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts'],
+      // lcov is the format SonarQube reads; one report per app.
+      reporter: ['text', 'lcov'],
+      reportsDirectory: 'coverage',
+      thresholds: { lines: 80 },
+    },
+  },
 });
