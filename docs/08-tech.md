@@ -31,8 +31,8 @@ Chosen stack (decided):
 
 | Part | Technology |
 |------|------------|
-| Game | React app |
-| Admin panel | React app, separate from the game |
+| Game | React app. Its components are written for this game and styled with the theme variables shown in the mockups; no MUI. A library of unstyled, accessible primitives is used for the hard parts (modal dialog, switch, radio group) |
+| Admin panel | React app, separate from the game. Built with MUI (Material UI) in its standard look; the panel's appearance does not need its own design |
 | API | NestJS |
 | Database | PostgreSQL |
 

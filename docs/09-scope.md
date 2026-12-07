@@ -16,8 +16,7 @@ Game:
 - Weekly settlement, equipment shop, bankruptcy, career-ending outcomes.
 - Statuses (two at launch) and sponsors.
 - Stream-window look with chat messages depending on odklejka.
-- Three themes: Windows 98, Początkujący streamer (dark), Profesjonalny streamer
-  (light).
+- Three themes: Jasny (light), Ciemny (dark), Win98.
 - Accessibility to WCAG 2.0 AA in the game and the admin panel.
 - Career summary with a component score.
 - Online ranking in one table with a difficulty multiplier, nick entry without

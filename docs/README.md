@@ -31,7 +31,8 @@ All ten documents were approved by the owner on 2026-12-07.
 | 4 | [04-events.md](04-events.md) | Situation format, drawing, effects catalog, placeholders, writing guide | approved |
 | 5 | [05-career.md](05-career.md) | Character creation, statuses, sponsors, score, ranking | approved |
 | 6 | [06-real-people-and-satire.md](06-real-people-and-satire.md) | Parody names, content boundaries | approved |
-| 7 | [07-ui.md](07-ui.md) | Visual direction, screens, flow, sketches | approved |
+| 7 | [07-ui.md](07-ui.md) | Visual direction, screens, flow, sketches, [mockups](mockups/index.html) | approved |
 | 8 | [08-tech.md](08-tech.md) | Architecture, data model, API, security, hosting, CI/CD | approved |
 | 9 | [09-scope.md](09-scope.md) | What is in the first version, what is not, launch content | approved |
 | 10 | [10-admin-panel.md](10-admin-panel.md) | Admin accounts, panel functions, settings, streamer-friendly mode | approved |
+| 11 | [11-backlog.md](11-backlog.md) | Epics, tasks and sprints | approved |

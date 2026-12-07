@@ -1,0 +1,1827 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Makiety – Polski Streamer Simulator</title>
+    <style>
+      /* ---------- Page around the mockup (not part of the game) ---------- */
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background: #dcdde3;
+        color: #16181d;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      .lab {
+        max-width: 860px;
+        margin: 0 auto 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: flex-end;
+      }
+      .lab h1 {
+        font-size: 1.1rem;
+        margin: 0;
+        flex-basis: 100%;
+      }
+      .lab fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .lab legend {
+        font-size: 0.85rem;
+        padding: 0;
+        margin-bottom: 4px;
+      }
+      .lab label {
+        border: 1px solid #6b6f7b;
+        border-radius: 6px;
+        padding: 6px 10px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+      .lab input {
+        position: absolute;
+        opacity: 0;
+      }
+      .lab label:has(input:checked) {
+        background: #16181d;
+        color: #fff;
+      }
+      .lab label:has(input:focus-visible) {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      .device {
+        width: 100%;
+        max-width: 390px;
+        margin: 0 auto;
+        border: 1px solid #6b6f7b;
+      }
+      .embed .lab {
+        display: none;
+      }
+      .embed body,
+      body.embed {
+        padding: 0;
+      }
+      .embed .device {
+        border: 0;
+      }
+
+      /* ---------- Theme tokens ---------- */
+      .device[data-theme='ciemny'] {
+        color-scheme: dark;
+        --bg: #15122b;
+        --surface: #211c40;
+        --inset: #2d2757;
+        --ink: #f4f1ff;
+        --ink-soft: #c9c3ea;
+        --line: #5a5196;
+        --accent: #ff5cad;
+        --accent-ink: #1d0714;
+        --second: #4fe3e3;
+        --good: #86efac;
+        --bad: #ffa0b0;
+        --stage: #0c0a1c;
+        --stage-ink: #ffffff;
+        --radius: 10px;
+        --font: 'Segoe UI', system-ui, sans-serif;
+        --display: Bahnschrift, 'DIN Alternate', 'Roboto Condensed',
+          'Arial Narrow', sans-serif;
+      }
+      .device[data-theme='jasny'] {
+        --bg: #eef1f8;
+        --surface: #ffffff;
+        --inset: #f3f5fb;
+        --ink: #131a2a;
+        --ink-soft: #465066;
+        --line: #b9c2d6;
+        --accent: #1d4ed8;
+        --accent-ink: #ffffff;
+        --second: #0f766e;
+        --good: #166534;
+        --bad: #9f1239;
+        --stage: #101a3a;
+        --stage-ink: #ffffff;
+        --radius: 16px;
+        --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+        --display: 'Segoe UI Variable Display', 'Segoe UI', system-ui,
+          sans-serif;
+      }
+      .device[data-theme='win98'] {
+        --bg: #008080;
+        --surface: #c0c0c0;
+        --inset: #ffffff;
+        --ink: #000000;
+        --ink-soft: #1c1c1c;
+        --line: #808080;
+        --accent: #000080;
+        --accent-ink: #ffffff;
+        --second: #000080;
+        --good: #005a00;
+        --bad: #9a0000;
+        --stage: #000000;
+        --stage-ink: #ffffff;
+        --radius: 0px;
+        --font: Tahoma, 'MS Sans Serif', Geneva, sans-serif;
+        --display: Tahoma, 'MS Sans Serif', Geneva, sans-serif;
+      }
+
+      /* ---------- Game: shared layout ---------- */
+      .game {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 15px;
+        line-height: 1.4;
+        padding: 10px;
+      }
+      /* :where() keeps this reset at zero specificity, so component rules win */
+      :where(.game) :where(h2, h3, p, dl, dd, ul) {
+        margin: 0;
+        padding: 0;
+      }
+      .game ul {
+        list-style: none;
+      }
+      .game :focus-visible {
+        outline: 3px solid var(--second);
+        outline-offset: 2px;
+      }
+      .screen {
+        display: grid;
+        gap: 10px;
+      }
+      .screen[hidden] {
+        display: none;
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 10px;
+      }
+      .only-w98,
+      .only-ciemny,
+      .only-jasny {
+        display: none;
+      }
+
+      /* Top bar */
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--display);
+      }
+      .topbar .week {
+        font-size: 1.15rem;
+        font-weight: 700;
+        margin-right: auto;
+      }
+      .live {
+        background: #c1121f;
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.8rem;
+        padding: 2px 8px;
+        border-radius: 4px;
+      }
+      .viewers {
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+
+      /* Stats */
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .stat dt {
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+      .stat dd {
+        font-family: var(--display);
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.1;
+      }
+      .stat--wide {
+        grid-column: 1 / -1;
+      }
+      .meter {
+        position: relative;
+        height: 12px;
+        margin-top: 6px;
+        border: 1px solid var(--line);
+        background: var(--inset);
+        border-radius: 99px;
+      }
+      .meter span {
+        position: absolute;
+        top: -4px;
+        width: 6px;
+        height: 18px;
+        background: var(--accent);
+        border: 1px solid var(--ink);
+      }
+      .meter-ends {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.75rem;
+        color: var(--ink-soft);
+        margin-top: 2px;
+      }
+
+      /* Equipment */
+      .gear {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        text-align: center;
+      }
+      .gear li {
+        background: var(--inset);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) / 2);
+        padding: 6px 2px;
+        font-size: 0.8rem;
+      }
+      .gear b {
+        display: block;
+        font-family: var(--display);
+        font-size: 1.1rem;
+      }
+      .pips {
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+        margin-top: 3px;
+      }
+      .pips i {
+        width: 7px;
+        height: 7px;
+        border: 1px solid var(--ink);
+      }
+      .pips i.on {
+        background: var(--ink);
+      }
+      .effect {
+        font-size: 0.85rem;
+      }
+
+      /* Stream stage */
+      .stage {
+        position: relative;
+        background: var(--stage);
+        color: var(--stage-ink);
+        border-radius: var(--radius);
+        padding: 12px;
+        min-height: 150px;
+        display: flex;
+        align-items: flex-end;
+        overflow: hidden;
+      }
+      .cam {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 74px;
+        height: 56px;
+        background: #3a3f55;
+        border: 2px solid #fff;
+        overflow: hidden;
+      }
+      .cam::before {
+        content: '';
+        position: absolute;
+        left: 26px;
+        top: 9px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #c9cee0;
+      }
+      .cam::after {
+        content: '';
+        position: absolute;
+        left: 12px;
+        top: 34px;
+        width: 50px;
+        height: 40px;
+        border-radius: 50% 50% 0 0;
+        background: #c9cee0;
+      }
+      .alert {
+        position: relative;
+        font-size: 1.05rem;
+        line-height: 1.35;
+        max-width: 100%;
+        padding-right: 0;
+        margin-top: 64px;
+      }
+      .alert b {
+        font-weight: 700;
+      }
+
+      /* Choices */
+      .choices {
+        display: grid;
+        gap: 10px;
+      }
+      .choice h3,
+      .panel-title {
+        font-family: var(--display);
+        font-size: 1.15rem;
+        font-weight: 700;
+      }
+      .facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin: 6px 0;
+        font-size: 0.85rem;
+      }
+      .facts li {
+        background: var(--inset);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) / 2);
+        padding: 2px 7px;
+      }
+      .tiers {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 3px 8px;
+        font-size: 0.88rem;
+        background: var(--inset);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) / 2);
+        padding: 8px;
+      }
+      .tiers dt {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .tiers .up {
+        color: var(--good);
+      }
+      .tiers .down {
+        color: var(--bad);
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        margin-top: 8px;
+        padding: 11px 12px;
+        font: inherit;
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 1rem;
+        color: var(--accent-ink);
+        background: var(--accent);
+        border: 1px solid var(--accent);
+        border-radius: calc(var(--radius) / 1.5);
+        cursor: pointer;
+      }
+      .btn--quiet {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--ink);
+      }
+      .choice--locked {
+        background-image: repeating-linear-gradient(
+          135deg,
+          transparent 0 9px,
+          var(--line) 9px 10px
+        );
+      }
+      .lock {
+        margin-top: 6px;
+        padding: 8px;
+        background: var(--inset);
+        border: 1px dashed var(--ink);
+        font-size: 0.88rem;
+      }
+
+      /* Chat */
+      .chat h3 {
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .chat li {
+        font-size: 0.88rem;
+        padding: 1px 0;
+      }
+      .chat b {
+        color: var(--second);
+      }
+
+      /* Outcome */
+      .roll {
+        text-align: center;
+      }
+      .die {
+        width: 132px;
+        height: 132px;
+        display: block;
+        margin: 4px auto 8px;
+      }
+      .die-body {
+        fill: var(--accent);
+        stroke: var(--ink);
+        stroke-width: 2;
+      }
+      .die-face {
+        fill: var(--inset);
+        stroke: var(--ink);
+        stroke-width: 2;
+      }
+      .die-lines {
+        stroke: var(--ink);
+        stroke-width: 1.5;
+        fill: none;
+      }
+      .die text {
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 26px;
+        fill: var(--ink);
+      }
+      .math {
+        font-family: var(--display);
+        font-size: 1.1rem;
+      }
+      .verdict {
+        font-family: var(--display);
+        font-size: 2rem;
+        font-weight: 700;
+        line-height: 1.1;
+        margin: 4px 0;
+        color: var(--good);
+      }
+      .picked {
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .changes {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+        margin-top: 8px;
+      }
+      .changes dd {
+        font-family: var(--display);
+        font-weight: 700;
+        text-align: right;
+        /* padding instead of a column gap, so the line above a total is unbroken */
+        margin-left: -10px;
+        padding-left: 10px;
+      }
+
+      .changes .total {
+        border-top: 1px solid var(--line);
+        padding-top: 6px;
+        margin-top: 2px;
+        font-weight: 700;
+      }
+
+      /* Offline badge and offline stage */
+      .live--off {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--ink);
+      }
+      .stage--offline {
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        min-height: 110px;
+      }
+      .stage--offline .alert {
+        margin-top: 0;
+      }
+
+      /* Main menu */
+      .brand {
+        padding: 14px 4px 2px;
+      }
+      .logo {
+        font-family: var(--display);
+        font-size: 2.3rem;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .brand p {
+        margin-top: 6px;
+        color: var(--ink-soft);
+      }
+      .menu {
+        display: grid;
+        gap: 8px;
+      }
+      .menu .btn {
+        margin-top: 0;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        font-size: 0.9rem;
+        padding: 0 4px;
+      }
+      .links a {
+        color: var(--ink);
+      }
+      .links .coffee {
+        margin-left: auto;
+      }
+
+      /* Entry modal */
+      .backdrop {
+        background: var(--stage);
+        border-radius: var(--radius);
+        padding: 36px 10px;
+      }
+      .dialog {
+        display: grid;
+        gap: 12px;
+      }
+      .dialog h2 {
+        font-family: var(--display);
+        font-size: 1.5rem;
+        line-height: 1.1;
+      }
+      .dialog .btn {
+        margin-top: 0;
+      }
+      .age {
+        width: 72px;
+        height: 72px;
+        display: grid;
+        place-items: center;
+        border: 3px solid var(--ink);
+        border-radius: 50%;
+        font-family: var(--display);
+        font-size: 1.6rem;
+        font-weight: 700;
+      }
+
+      /* Form controls */
+      .field {
+        display: grid;
+        gap: 4px;
+      }
+      .field > label,
+      .group > legend {
+        font-weight: 700;
+        font-size: 0.9rem;
+      }
+      .hint {
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .text-input {
+        width: 100%;
+        min-width: 0;
+        font: inherit;
+        color: var(--ink);
+        background: var(--inset);
+        border: 1px solid var(--ink);
+        border-radius: calc(var(--radius) / 2);
+        padding: 10px;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row .btn {
+        width: auto;
+        margin-top: 0;
+        white-space: nowrap;
+      }
+      .group {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+        display: grid;
+        gap: 6px;
+      }
+      .group > legend {
+        padding: 0;
+        margin-bottom: 6px;
+      }
+      .group--inline {
+        grid-template-columns: 1fr 1fr;
+      }
+      .option {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 10px;
+        align-items: start;
+        background: var(--inset);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) / 2);
+        padding: 10px;
+        cursor: pointer;
+      }
+      .option input {
+        width: 18px;
+        height: 18px;
+        margin: 2px 0 0;
+        accent-color: var(--accent);
+      }
+      .option:has(input:checked) {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+      }
+      .option b {
+        font-family: var(--display);
+        font-size: 1.05rem;
+      }
+      .option small {
+        grid-column: 2;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .switch {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 12px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .switch small {
+        grid-column: 1;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .switch input {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        appearance: none;
+        position: relative;
+        width: 48px;
+        height: 26px;
+        margin: 0;
+        border: 2px solid var(--ink);
+        border-radius: 99px;
+        background: var(--inset);
+        cursor: pointer;
+      }
+      .switch input::before {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--ink);
+      }
+      .switch input:checked {
+        background: var(--accent);
+      }
+      .switch input:checked::before {
+        left: 25px;
+        background: var(--accent-ink);
+      }
+
+      /* Equipment shop */
+      .shop {
+        display: grid;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .shop li {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 10px;
+        align-items: center;
+        background: var(--inset);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) / 2);
+        padding: 8px 10px;
+      }
+      .shop b {
+        font-family: var(--display);
+        font-size: 1.05rem;
+      }
+      .shop small {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+      .shop .btn {
+        width: auto;
+        margin-top: 0;
+        padding: 9px 12px;
+        white-space: nowrap;
+      }
+      .shop .lock {
+        grid-column: 1 / -1;
+        margin-top: 0;
+        background: var(--surface);
+      }
+
+      /* Career summary */
+      .score {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 8px;
+        border-top: 2px solid var(--ink);
+        padding-top: 6px;
+      }
+      .score b {
+        font-family: var(--display);
+        font-size: 2.6rem;
+        line-height: 1;
+      }
+      .stack {
+        display: grid;
+        gap: 10px;
+      }
+      .stack .btn {
+        margin-top: 0;
+      }
+
+      /* Ranking */
+      .rank {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+        margin-top: 6px;
+      }
+      .rank th {
+        text-align: left;
+        font-size: 0.8rem;
+        font-weight: 400;
+        color: var(--ink-soft);
+        padding: 0 6px 4px;
+      }
+      .rank td {
+        padding: 7px 6px;
+        border-top: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .rank td:first-child {
+        width: 2.4em;
+        font-family: var(--display);
+        font-weight: 700;
+      }
+      .rank th:last-child,
+      .rank td:last-child {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .rank td:last-child {
+        font-family: var(--display);
+        font-weight: 700;
+      }
+      .rank small {
+        display: block;
+        font-size: 0.8rem;
+        color: var(--ink-soft);
+      }
+      .rank .me td {
+        background: var(--inset);
+        border-top: 2px solid var(--ink);
+        border-bottom: 2px solid var(--ink);
+      }
+
+      /* ---------- Ciemny: the beginner's bedroom setup ---------- */
+      [data-theme='ciemny'] .only-ciemny {
+        display: block;
+      }
+      [data-theme='ciemny'] .stage {
+        border: 3px solid transparent;
+        background:
+          linear-gradient(var(--stage), var(--stage)) padding-box,
+          linear-gradient(90deg, #ff5cad, #4fe3e3, #ffd447, #ff5cad) border-box;
+      }
+      [data-theme='ciemny'] .cam {
+        transform: rotate(2deg);
+        border-color: #ffd447;
+      }
+      [data-theme='ciemny'] .sticker {
+        position: absolute;
+        top: 12px;
+        left: 10px;
+        transform: rotate(-6deg);
+        background: #ffd447;
+        color: #1d0714;
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 2px 8px;
+      }
+      [data-theme='ciemny'] .week,
+      [data-theme='ciemny'] .logo,
+      [data-theme='ciemny'] .panel-title,
+      [data-theme='ciemny'] .choice h3,
+      [data-theme='ciemny'] .verdict {
+        font-stretch: 85%;
+        letter-spacing: 0.01em;
+      }
+      [data-theme='ciemny'] .meter span {
+        box-shadow: 0 0 8px var(--accent);
+      }
+
+      /* ---------- Jasny: the professional's sponsored studio ---------- */
+      [data-theme='jasny'] .only-jasny {
+        display: block;
+      }
+      [data-theme='jasny'] .panel {
+        box-shadow: 0 1px 0 #b9c2d6;
+      }
+      [data-theme='jasny'] .stage {
+        background: linear-gradient(160deg, #101a3a, #1d3a8a);
+      }
+      [data-theme='jasny'] .stage:has(.sponsors) {
+        padding-bottom: 40px;
+      }
+      [data-theme='jasny'] .cam {
+        border-radius: 10px;
+        border-color: #fff;
+      }
+      [data-theme='jasny'] .sponsors {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #ffffff;
+        color: #131a2a;
+        font-size: 0.75rem;
+        padding: 5px 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      [data-theme='jasny'] .badge {
+        display: inline-block;
+        background: #fff4d6;
+        color: #6b4700;
+        border: 1px solid #6b4700;
+        border-radius: 99px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0 8px;
+      }
+      [data-theme='jasny'] .btn {
+        border-radius: 99px;
+      }
+
+      /* ---------- Windows 98 ---------- */
+      [data-theme='win98'] .only-w98 {
+        display: block;
+      }
+      [data-theme='win98'] .game {
+        padding: 6px;
+        font-size: 14px;
+      }
+      [data-theme='win98'] .window {
+        background: #c0c0c0;
+        border: 2px solid;
+        border-color: #ffffff #000000 #000000 #ffffff;
+        box-shadow: inset -1px -1px #808080, inset 1px 1px #dfdfdf;
+        padding: 3px;
+      }
+      [data-theme='win98'] .titlebar {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: linear-gradient(90deg, #000080, #0b62b8);
+        color: #fff;
+        font-weight: 700;
+        padding: 3px 4px;
+      }
+      [data-theme='win98'] .titlebar span {
+        margin-right: auto;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      [data-theme='win98'] .titlebar i {
+        font-style: normal;
+        width: 18px;
+        height: 16px;
+        line-height: 12px;
+        text-align: center;
+        font-size: 12px;
+        background: #c0c0c0;
+        color: #000;
+        border: 1px solid;
+        border-color: #fff #000 #000 #fff;
+      }
+      [data-theme='win98'] .menubar {
+        display: flex;
+        gap: 12px;
+        padding: 3px 6px;
+      }
+      [data-theme='win98'] .menubar u {
+        text-decoration-thickness: 1px;
+      }
+      [data-theme='win98'] .screen {
+        padding: 4px;
+        gap: 8px;
+      }
+      [data-theme='win98'] .panel {
+        border: 2px solid;
+        border-color: #808080 #ffffff #ffffff #808080;
+        padding: 8px;
+      }
+      [data-theme='win98'] .gear li,
+      [data-theme='win98'] .facts li,
+      [data-theme='win98'] .tiers,
+      [data-theme='win98'] .meter,
+      [data-theme='win98'] .lock,
+      [data-theme='win98'] .option,
+      [data-theme='win98'] .text-input,
+      [data-theme='win98'] .shop li {
+        border: 2px solid;
+        border-color: #808080 #ffffff #ffffff #808080;
+        border-radius: 0;
+      }
+      [data-theme='win98'] .backdrop {
+        background: #008080;
+      }
+      [data-theme='win98'] .dialog {
+        border-color: #ffffff #000000 #000000 #ffffff;
+      }
+      [data-theme='win98'] .dialog .titlebar {
+        margin: -5px -5px 0;
+      }
+      [data-theme='win98'] .live--off {
+        border-radius: 0;
+      }
+      [data-theme='win98'] .switch input {
+        width: 20px;
+        height: 20px;
+        border: 2px solid;
+        border-color: #808080 #ffffff #ffffff #808080;
+        border-radius: 0;
+        background: #ffffff;
+      }
+      [data-theme='win98'] .switch input::before {
+        content: none;
+      }
+      [data-theme='win98'] .switch input:checked::before {
+        content: '✓';
+        top: -2px;
+        left: 2px;
+        width: auto;
+        height: auto;
+        background: none;
+        color: #000000;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+      [data-theme='win98'] .lock {
+        border-style: solid;
+      }
+      [data-theme='win98'] .stage {
+        border: 2px solid;
+        border-color: #808080 #ffffff #ffffff #808080;
+        font-family: 'Courier New', monospace;
+      }
+      [data-theme='win98'] .btn,
+      [data-theme='win98'] .btn--quiet {
+        background: #c0c0c0;
+        color: #000;
+        border: 2px solid;
+        border-color: #ffffff #000000 #000000 #ffffff;
+        box-shadow: inset -1px -1px #808080, inset 1px 1px #dfdfdf;
+        font-weight: 400;
+        padding: 8px;
+      }
+      [data-theme='win98'] .btn:focus-visible {
+        outline: 1px dotted #000;
+        outline-offset: -6px;
+      }
+      [data-theme='win98'] .chat b {
+        color: #000080;
+      }
+      [data-theme='win98'] .die-body {
+        fill: #c0c0c0;
+      }
+      [data-theme='win98'] .statusbar {
+        display: flex;
+        gap: 3px;
+        margin-top: 3px;
+        font-size: 12px;
+      }
+      [data-theme='win98'] .statusbar span {
+        flex: 1;
+        padding: 2px 5px;
+        border: 1px solid;
+        border-color: #808080 #ffffff #ffffff #808080;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .device[data-screen='wynik'] .die {
+          animation: settle 0.5s ease-out;
+        }
+        @keyframes settle {
+          from {
+            transform: rotate(-200deg) scale(0.6);
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <form class="lab" aria-label="Ustawienia podglądu makiety">
+      <h1>Makiety – Polski Streamer Simulator</h1>
+      <fieldset>
+        <legend>Motyw</legend>
+        <label
+          ><input type="radio" name="motyw" value="ciemny" checked />
+          Ciemny</label
+        >
+        <label
+          ><input type="radio" name="motyw" value="jasny" />
+          Jasny</label
+        >
+        <label
+          ><input type="radio" name="motyw" value="win98" /> Win98</label
+        >
+      </fieldset>
+      <fieldset>
+        <legend>Ekran</legend>
+        <label
+          ><input type="radio" name="ekran" value="modal" checked />
+          Ostrzeżenie 18+</label
+        >
+        <label><input type="radio" name="ekran" value="menu" /> Menu</label>
+        <label
+          ><input type="radio" name="ekran" value="postac" /> Tworzenie
+          postaci</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="sponsor" /> Oferta
+          sponsora</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="sytuacja" /> Sytuacja</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="wynik" /> Wynik rzutu</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="tydzien" /> Między
+          streamami</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="koniec" /> Koniec
+          kariery</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="ranking" /> Ranking</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="ustawienia" />
+          Ustawienia</label
+        >
+      </fieldset>
+      <p style="flex-basis: 100%; margin: 0; font-size: 0.85rem">
+        Przyciski w makiecie przenoszą między ekranami, a wybór motywu w
+        ustawieniach działa.
+      </p>
+    </form>
+
+    <div class="device" data-theme="ciemny" data-screen="sytuacja">
+      <main class="game">
+        <div class="window">
+          <div class="only-w98 titlebar" aria-hidden="true">
+            <span>Streamer 98 – [Tydzień 14 z 52]</span><i>_</i><i>□</i
+            ><i>×</i>
+          </div>
+          <div class="only-w98 menubar" aria-hidden="true">
+            <span><u>P</u>lik</span><span><u>S</u>tream</span
+            ><span><u>S</u>przęt</span><span>Pomo<u>c</u></span>
+          </div>
+
+          <!-- ============ Screen: entry modal ============ -->
+          <section
+            class="screen"
+            data-s="modal"
+            data-title="Ostrzeżenie"
+            aria-label="Ostrzeżenie o treściach 18+"
+          >
+            <div class="backdrop">
+              <div
+                class="dialog panel"
+                role="dialog"
+                aria-labelledby="modal-title"
+              >
+                <div class="only-w98 titlebar" aria-hidden="true">
+                  <span>Ostrzeżenie</span><i>×</i>
+                </div>
+                <p class="age" aria-hidden="true">18+</p>
+                <h2 id="modal-title">Gra tylko dla dorosłych</h2>
+                <p>
+                  To satyra na życie polskiego streamera. Są w niej
+                  wulgaryzmy, ostre żarty i sytuacje wzorowane na prawdziwych
+                  aferach. Ksywki i nazwy są przerobione.
+                </p>
+                <label class="switch">
+                  <b>Tryb przyjazny dla streamera</b>
+                  <small
+                    >Zakrywa słowa, za które platforma może dać bana. Zmienisz
+                    to później w ustawieniach.</small
+                  >
+                  <input type="checkbox" role="switch" />
+                </label>
+                <button class="btn" type="button" data-go="menu">
+                  Rozumiem, wchodzę
+                </button>
+                <p class="links">
+                  <a href="#">O grze</a><a href="#">Prywatność</a>
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============ Screen: main menu ============ -->
+          <section
+            class="screen"
+            data-s="menu"
+            data-title="Menu"
+            aria-label="Menu główne"
+          >
+            <header class="brand">
+              <h2 class="logo">Polski Streamer Simulator</h2>
+              <p>Rok z życia streamera. Ty decydujesz, kość ocenia.</p>
+            </header>
+            <div class="stage stage--offline">
+              <p class="alert">
+                Stream offline.<br />Streamer śpi do 14:00.
+              </p>
+            </div>
+            <nav class="menu panel" aria-label="Menu">
+              <button class="btn" type="button" data-go="sytuacja">
+                Kontynuuj karierę, tydzień 14
+              </button>
+              <button class="btn btn--quiet" type="button" data-go="postac">
+                Nowa kariera
+              </button>
+              <button class="btn btn--quiet" type="button" data-go="ranking">
+                Ranking
+              </button>
+              <button
+                class="btn btn--quiet"
+                type="button"
+                data-go="ustawienia"
+              >
+                Ustawienia
+              </button>
+            </nav>
+            <p class="links">
+              <a href="#">O grze</a><a href="#">Prywatność</a
+              ><a class="coffee" href="#">Postaw kawę autorowi</a>
+            </p>
+          </section>
+
+          <!-- ============ Screen: character creation ============ -->
+          <section
+            class="screen"
+            data-s="postac"
+            data-title="Nowa kariera"
+            aria-label="Tworzenie postaci"
+          >
+            <header class="topbar">
+              <h2 class="week">Nowa kariera</h2>
+            </header>
+            <div class="panel stack">
+              <div class="field">
+                <label for="ksywka">Ksywka</label>
+                <div class="row">
+                  <input
+                    class="text-input"
+                    id="ksywka"
+                    type="text"
+                    value="Szalony_Kabanos"
+                  />
+                  <button class="btn btn--quiet" type="button">Losuj</button>
+                </div>
+                <p class="hint">Wpisz własną albo wylosuj.</p>
+              </div>
+              <fieldset class="group group--inline">
+                <legend>Płeć</legend>
+                <label class="option"
+                  ><input type="radio" name="plec" checked />
+                  <b>Streamer</b></label
+                >
+                <label class="option"
+                  ><input type="radio" name="plec" /> <b>Streamerka</b></label
+                >
+              </fieldset>
+            </div>
+            <div class="panel">
+              <fieldset class="group">
+                <legend>Punkt startu</legend>
+                <label class="option"
+                  ><input type="radio" name="start" />
+                  <b>Laptop w pokoju u rodziców</b>
+                  <small
+                    >0 zł, sprzęt na poziomie 1, 10 subów. Najtrudniej, wynik
+                    × 2.</small
+                  ></label
+                >
+                <label class="option"
+                  ><input type="radio" name="start" checked />
+                  <b>Odłożone z magazynu</b>
+                  <small
+                    >1 500 zł, sprzęt na poziomie 1, 25 subów. Wynik ×
+                    1,4.</small
+                  ></label
+                >
+                <label class="option"
+                  ><input type="radio" name="start" />
+                  <b>Bogaci starzy</b>
+                  <small
+                    >6 000 zł, sprzęt na poziomie 2, 50 subów. Najłatwiej,
+                    wynik × 1.</small
+                  ></label
+                >
+              </fieldset>
+              <button class="btn" type="button" data-go="sponsor">
+                Zaczynam karierę
+              </button>
+            </div>
+          </section>
+
+          <!-- ============ Screen: sponsor offer ============ -->
+          <section
+            class="screen"
+            data-s="sponsor"
+            data-title="Tydzień 12 z 52"
+            aria-label="Oferta sponsora"
+          >
+            <header class="topbar">
+              <h2 class="week">Tydzień 12 z 52</h2>
+              <span class="live live--off">PRZED STREAMEM</span>
+            </header>
+            <div class="stage">
+              <div class="cam" aria-hidden="true"></div>
+              <p class="alert">
+                Na skrzynkę wpada mail. <b>Energetyk Byk</b> chce, żebyś pił
+                ich napój na każdym streamie. Skład: tauryna, cukier i odwaga.
+              </p>
+            </div>
+            <div class="panel">
+              <h3 class="panel-title">Oferta: Energetyk Byk</h3>
+              <dl class="changes">
+                <dt>Kasa co tydzień</dt>
+                <dd>+300 zł</dd>
+                <dt>Czas trwania</dt>
+                <dd>4 tygodnie</dd>
+                <dt>Odklejka, od razu</dt>
+                <dd>+5</dd>
+                <dt class="total">Razem z umowy</dt>
+                <dd class="total">+1 200 zł</dd>
+              </dl>
+              <button class="btn" type="button" data-go="sytuacja">
+                Przyjmuję ofertę
+              </button>
+              <button
+                class="btn btn--quiet"
+                type="button"
+                data-go="sytuacja"
+              >
+                Odrzucam
+              </button>
+              <p class="hint" style="margin-top: 8px">
+                Następna oferta może przyjść za 4 tygodnie.
+              </p>
+            </div>
+          </section>
+
+          <!-- ============ Screen: situation ============ -->
+          <section
+            class="screen"
+            data-s="sytuacja"
+            data-title="Tydzień 14 z 52"
+            aria-label="Sytuacja"
+          >
+            <header class="topbar">
+              <h2 class="week">Tydzień 14 z 52</h2>
+              <span class="live">NA ŻYWO</span>
+              <span class="viewers only-ciemny">3 widzów (w tym mama)</span>
+              <span class="viewers only-jasny">12 480 widzów</span>
+              <span class="viewers only-w98">3 widzów</span>
+            </header>
+
+            <dl class="stats panel">
+              <div class="stat">
+                <dt>Subskrypcje</dt>
+                <dd>320</dd>
+              </div>
+              <div class="stat">
+                <dt>Kasa</dt>
+                <dd>1 850 zł</dd>
+              </div>
+              <div class="stat stat--wide">
+                <dt>Odklejka: 35 na 100</dt>
+                <dd>
+                  <div class="meter" aria-hidden="true">
+                    <span style="left: 35%"></span>
+                  </div>
+                  <div class="meter-ends" aria-hidden="true">
+                    <span>spokojny</span><span>odklejony</span>
+                  </div>
+                </dd>
+              </div>
+            </dl>
+
+            <div class="panel">
+              <ul class="gear" aria-label="Sprzęt">
+                <li>
+                  Mikrofon <b>2</b>
+                  <span class="pips" aria-hidden="true"
+                    ><i class="on"></i><i class="on"></i><i></i><i></i><i></i
+                  ></span>
+                </li>
+                <li>
+                  Kamera <b>1</b>
+                  <span class="pips" aria-hidden="true"
+                    ><i class="on"></i><i></i><i></i><i></i><i></i
+                  ></span>
+                </li>
+                <li>
+                  Komputer <b>4</b>
+                  <span class="pips" aria-hidden="true"
+                    ><i class="on"></i><i class="on"></i><i class="on"></i
+                    ><i class="on"></i><i></i
+                  ></span>
+                </li>
+                <li>
+                  Monitor <b>1</b>
+                  <span class="pips" aria-hidden="true"
+                    ><i class="on"></i><i></i><i></i><i></i><i></i
+                  ></span>
+                </li>
+              </ul>
+              <p class="effect" style="margin-top: 8px">
+                Sponsor: Energetyk Byk, +300 zł co tydzień, jeszcze 2 tygodnie
+              </p>
+            </div>
+
+            <div class="stage">
+              <span class="sticker only-ciemny" aria-hidden="true"
+                >nowy streamer!!</span
+              >
+              <div class="cam" aria-hidden="true"></div>
+              <p class="alert">
+                Streamer <b>Wąsaty_Dzik77</b> wbija na twój czat i wyzywa cię
+                na pojedynek. Przegrany przez tydzień streamuje w stroju
+                kurczaka.
+              </p>
+              <span class="sponsors only-jasny" aria-hidden="true"
+                >Stream wspierają: Energetyk Byk, WypasVPN, Fotele Kręgosłup
+                Pro. Kod: PIEROG10</span
+              >
+            </div>
+
+            <div class="choices">
+              <article class="choice panel">
+                <h3>Przyjmuję pojedynek</h3>
+                <ul class="facts">
+                  <li>Granie: komputer daje +3</li>
+                  <li>Próg 16</li>
+                  <li>Szansa 40%</li>
+                  <li>Koszt 0 zł</li>
+                </ul>
+                <dl class="tiers">
+                  <dt class="up">▲▲ Krytyczny sukces</dt>
+                  <dd>+30% subów, co najmniej +40</dd>
+                  <dt class="up">▲ Sukces</dt>
+                  <dd>+14% subów, co najmniej +18</dd>
+                  <dt class="down">▼ Porażka</dt>
+                  <dd>−5% subów</dd>
+                  <dt class="down">▼▼ Krytyczna porażka</dt>
+                  <dd>−15% subów, odklejka +10</dd>
+                </dl>
+                <button class="btn" type="button" data-go="wynik">
+                  Rzucam kością
+                </button>
+              </article>
+
+              <article class="choice choice--locked panel">
+                <h3>Proponuję walkę na gali</h3>
+                <p class="lock">
+                  Zablokowane. Ten wybór wymaga odklejki 70 lub więcej, a masz
+                  35.
+                </p>
+              </article>
+
+              <article class="choice panel">
+                <h3>Ignoruję i gram dalej</h3>
+                <ul class="facts">
+                  <li>Bez rzutu</li>
+                  <li>Koszt 0 zł</li>
+                </ul>
+                <dl class="tiers">
+                  <dt class="down">▼ Pewny skutek</dt>
+                  <dd>−2% subów</dd>
+                </dl>
+                <button class="btn btn--quiet" type="button" data-go="tydzien">
+                  Wybieram bez rzutu
+                </button>
+              </article>
+            </div>
+
+            <section class="chat panel">
+              <h3>Czat</h3>
+              <ul>
+                <li><b>Sebix_2009:</b> bierz to</li>
+                <li><b>KrolowaLodu:</b> nie daj się, wierzymy</li>
+                <li><b>xXDarkPierogXx:</b> cykor jak nie weźmiesz</li>
+                <li class="only-ciemny"><b>MamaStreamera:</b> synku zjedz coś</li>
+              </ul>
+            </section>
+          </section>
+
+          <!-- ============ Screen: outcome ============ -->
+          <section
+            class="screen"
+            data-s="wynik"
+            data-title="Tydzień 14 z 52"
+            aria-label="Wynik rzutu"
+          >
+            <header class="topbar">
+              <h2 class="week">Tydzień 14 z 52</h2>
+              <span class="live">NA ŻYWO</span>
+            </header>
+
+            <div class="roll panel">
+              <p class="picked">Twój wybór: Przyjmuję pojedynek</p>
+              <svg
+                class="die"
+                viewBox="0 0 120 120"
+                role="img"
+                aria-label="Kość dwudziestościenna, wypadło 15"
+              >
+                <polygon
+                  class="die-body"
+                  points="60,6 108,33 108,87 60,114 12,87 12,33"
+                />
+                <polygon class="die-face" points="60,30 92,84 28,84" />
+                <path
+                  class="die-lines"
+                  d="M60 6V30M108 33 92 84M12 33 28 84M60 114 92 84M60 114 28 84M108 33 60 30M12 33 60 30M108 87 92 84M12 87 28 84"
+                />
+                <text x="60" y="74" text-anchor="middle">15</text>
+              </svg>
+              <p class="math">15 na kości + 3 za komputer = 18, próg 16</p>
+              <p class="verdict">▲ Sukces</p>
+            </div>
+
+            <div class="stage">
+              <div class="cam" aria-hidden="true"></div>
+              <p class="alert">
+                Wygrywasz po dogrywce. <b>Wąsaty_Dzik77</b> zamawia strój
+                kurczaka z dostawą na jutro.
+              </p>
+            </div>
+
+            <div class="panel">
+              <h3 class="panel-title">Co się zmieniło</h3>
+              <dl class="changes">
+                <dt>Subskrypcje, +14%</dt>
+                <dd>320 → 364</dd>
+                <dt>Kasa</dt>
+                <dd>bez zmian</dd>
+                <dt>Odklejka</dt>
+                <dd>bez zmian</dd>
+              </dl>
+              <button class="btn" type="button" data-go="tydzien">
+                Dalej
+              </button>
+            </div>
+
+            <section class="chat panel">
+              <h3>Czat</h3>
+              <ul>
+                <li><b>Sebix_2009:</b> GG</li>
+                <li><b>xXDarkPierogXx:</b> kurczak kurczak kurczak</li>
+                <li><b>KrolowaLodu:</b> wiedziałam</li>
+              </ul>
+            </section>
+          </section>
+
+          <!-- ============ Screen: between streams ============ -->
+          <section
+            class="screen"
+            data-s="tydzien"
+            data-title="Koniec tygodnia 14"
+            aria-label="Między streamami"
+          >
+            <header class="topbar">
+              <h2 class="week">Koniec tygodnia 14</h2>
+              <span class="live live--off">OFFLINE</span>
+            </header>
+            <div class="panel">
+              <h3 class="panel-title">Rozliczenie tygodnia</h3>
+              <dl class="changes">
+                <dt>Przyrost subów, +2%</dt>
+                <dd>364 → 371</dd>
+                <dt>Przychód z subów, 371 × 2 zł</dt>
+                <dd>+742 zł</dd>
+                <dt>Sponsor: Energetyk Byk</dt>
+                <dd>+300 zł</dd>
+                <dt>Koszty życia</dt>
+                <dd>−200 zł</dd>
+                <dt class="total">Kasa</dt>
+                <dd class="total">1 850 → 2 692 zł</dd>
+              </dl>
+            </div>
+            <div class="panel">
+              <h3 class="panel-title">Sklep ze sprzętem</h3>
+              <ul class="shop">
+                <li>
+                  <div>
+                    <b>Mikrofon</b> poziom 2 → 3
+                    <small>Gadanie: +2 do rzutu zamiast +1</small>
+                  </div>
+                  <button class="btn" type="button">Kup za 1 500 zł</button>
+                </li>
+                <li>
+                  <div>
+                    <b>Kamera</b> poziom 1 → 2
+                    <small>Wygląd i IRL: +1 do rzutu zamiast 0</small>
+                  </div>
+                  <button class="btn" type="button">Kup za 500 zł</button>
+                </li>
+                <li>
+                  <div>
+                    <b>Komputer</b> poziom 4 → 5
+                    <small>Granie i technika: +4 do rzutu zamiast +3</small>
+                  </div>
+                  <p class="lock">
+                    Za drogo. Kosztuje 10 000 zł, brakuje ci 7 308 zł.
+                  </p>
+                </li>
+                <li>
+                  <div>
+                    <b>Monitor</b> poziom 1 → 2
+                    <small>Obsługa czatu: +1 do rzutu zamiast 0</small>
+                  </div>
+                  <button class="btn" type="button">Kup za 500 zł</button>
+                </li>
+              </ul>
+              <button class="btn" type="button" data-go="koniec">
+                Następny tydzień
+              </button>
+            </div>
+          </section>
+
+          <!-- ============ Screen: career summary ============ -->
+          <section
+            class="screen"
+            data-s="koniec"
+            data-title="Koniec kariery"
+            aria-label="Koniec kariery"
+          >
+            <header class="topbar">
+              <h2 class="week">Koniec kariery</h2>
+              <span class="live live--off">OFFLINE</span>
+            </header>
+            <div class="stage stage--offline">
+              <p class="alert">
+                Dotrwałeś do końca roku. 52 tygodnie na żywo i ani jednego
+                urlopu.
+              </p>
+            </div>
+            <div class="panel">
+              <h3 class="panel-title">Skąd ten wynik</h3>
+              <dl class="changes">
+                <dt>Subskrypcje, 600 × 10</dt>
+                <dd>6 000</dd>
+                <dt>Kasa, 3 000 zł</dt>
+                <dd>3 000</dd>
+                <dt>Sprzęt, 6 poziomów ponad pierwszy × 500</dt>
+                <dd>3 000</dd>
+                <dt>Tygodnie, 52 × 100</dt>
+                <dd>5 200</dd>
+                <dt class="total">Razem</dt>
+                <dd class="total">17 200</dd>
+                <dt>Punkt startu: Odłożone z magazynu</dt>
+                <dd>× 1,4</dd>
+              </dl>
+              <p class="score"><span>Wynik</span> <b>24 080</b></p>
+            </div>
+            <div class="panel stack">
+              <div class="field">
+                <label for="nick-ranking">Nick do rankingu</label>
+                <input
+                  class="text-input"
+                  id="nick-ranking"
+                  type="text"
+                  value="Szalony_Kabanos"
+                />
+              </div>
+              <button class="btn" type="button" data-go="ranking">
+                Zapisz w rankingu
+              </button>
+              <button class="btn btn--quiet" type="button" data-go="postac">
+                Zagraj jeszcze raz
+              </button>
+            </div>
+          </section>
+
+          <!-- ============ Screen: ranking ============ -->
+          <section
+            class="screen"
+            data-s="ranking"
+            data-title="Ranking"
+            aria-label="Ranking"
+          >
+            <header class="topbar">
+              <h2 class="week">Ranking</h2>
+            </header>
+            <div class="panel">
+              <h3 class="panel-title">100 najlepszych karier</h3>
+              <table class="rank">
+                <thead>
+                  <tr>
+                    <th scope="col">Miejsce</th>
+                    <th scope="col">Streamer i punkt startu</th>
+                    <th scope="col">Wynik</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1</td>
+                    <td>
+                      KrólKebaba_PL<small>Laptop w pokoju u rodziców</small>
+                    </td>
+                    <td>61 420</td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <td>
+                      Zgryźliwy_Bóbr<small>Laptop w pokoju u rodziców</small>
+                    </td>
+                    <td>48 900</td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <td>MistrzPatelni<small>Odłożone z magazynu</small></td>
+                    <td>39 115</td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <td>xXDarkPierogXx<small>Bogaci starzy</small></td>
+                    <td>33 060</td>
+                  </tr>
+                  <tr>
+                    <td>5</td>
+                    <td>Wąsaty_Dzik77<small>Odłożone z magazynu</small></td>
+                    <td>29 480</td>
+                  </tr>
+                  <tr>
+                    <td>6</td>
+                    <td>
+                      BabciaGaming<small>Laptop w pokoju u rodziców</small>
+                    </td>
+                    <td>26 200</td>
+                  </tr>
+                  <tr class="me">
+                    <td>7</td>
+                    <td>
+                      Szalony_Kabanos (to ty)<small>Odłożone z magazynu</small>
+                    </td>
+                    <td>24 080</td>
+                  </tr>
+                  <tr>
+                    <td>8</td>
+                    <td>Sebix_2009<small>Bogaci starzy</small></td>
+                    <td>19 730</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="hint" style="margin-top: 8px">
+                Dalej miejsca od 9 do 100.
+              </p>
+            </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Wróć do menu
+            </button>
+          </section>
+
+          <!-- ============ Screen: settings ============ -->
+          <section
+            class="screen"
+            data-s="ustawienia"
+            data-title="Ustawienia"
+            aria-label="Ustawienia"
+          >
+            <header class="topbar">
+              <h2 class="week">Ustawienia</h2>
+            </header>
+            <div class="panel">
+              <label class="switch">
+                <b>Tryb przyjazny dla streamera</b>
+                <small
+                  >Zakrywa słowa, za które platforma może dać bana.</small
+                >
+                <input type="checkbox" role="switch" checked />
+              </label>
+            </div>
+            <div class="panel">
+              <fieldset class="group">
+                <legend>Motyw</legend>
+                <label class="option"
+                  ><input type="radio" name="motyw-gra" value="jasny" />
+                  <b>Jasny</b>
+                  <small>Dopieszczone studio zawodowca.</small></label
+                >
+                <label class="option"
+                  ><input type="radio" name="motyw-gra" value="ciemny" />
+                  <b>Ciemny</b>
+                  <small>Pokój początkującego, światło z monitora.</small></label
+                >
+                <label class="option"
+                  ><input type="radio" name="motyw-gra" value="win98" />
+                  <b>Win98</b>
+                  <small>Program z czasów modemu.</small></label
+                >
+              </fieldset>
+            </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Wróć do menu
+            </button>
+          </section>
+
+          <div class="only-w98 statusbar" aria-hidden="true">
+            <span>Gotowy</span><span>Połączono z Internetem (56 kb/s)</span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const device = document.querySelector('.device');
+      const form = document.querySelector('.lab');
+      const params = new URLSearchParams(location.search);
+      for (const name of ['motyw', 'ekran']) {
+        const wanted = params.get(name);
+        const input =
+          wanted && form.querySelector(`[name=${name}][value=${wanted}]`);
+        if (input) input.checked = true;
+      }
+      if (params.has('embed')) document.body.classList.add('embed');
+      const screens = [...device.querySelectorAll('.screen')];
+      const windowTitle = device.querySelector('.titlebar span');
+      function apply() {
+        const theme = form.elements.motyw.value;
+        const screen = form.elements.ekran.value;
+        device.dataset.theme = theme;
+        device.dataset.screen = screen;
+        for (const section of screens) {
+          section.hidden = section.dataset.s !== screen;
+          if (!section.hidden)
+            windowTitle.textContent = `Streamer 98 – [${section.dataset.title}]`;
+        }
+        for (const radio of device.querySelectorAll('[name=motyw-gra]'))
+          radio.checked = radio.value === theme;
+      }
+      form.addEventListener('change', apply);
+      // Buttons with data-go walk through the screens like the real game would.
+      device.addEventListener('click', (event) => {
+        if (event.target.closest('a[href="#"]')) event.preventDefault();
+        const button = event.target.closest('[data-go]');
+        if (!button) return;
+        form.elements.ekran.value = button.dataset.go;
+        apply();
+        device.scrollIntoView();
+      });
+      // The theme choice on the settings screen drives the real theme switch.
+      device.addEventListener('change', (event) => {
+        if (event.target.name !== 'motyw-gra') return;
+        form.elements.motyw.value = event.target.value;
+        apply();
+      });
+      apply();
+    </script>
+  </body>
+</html>
