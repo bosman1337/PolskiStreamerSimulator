@@ -268,9 +268,9 @@ version before it must keep working. Large changes are split over several deploy
 
 More rules:
 
-- A migration that was applied anywhere is **never edited**; a fix is a new migration.
+- A migration that was **applied anywhere is never edited**; a fix is a new migration. A migration that **failed** was not applied: after `prisma migrate resolve --rolled-back` (see [docker/README.md](../docker/README.md#migration-failed-exit-code-3)) it may be corrected in place, and the corrected file is deployed under the same name.
 - Migrations are SQL files made by `prisma migrate dev` and reviewed like code. A destructive statement (`DROP`, `TRUNCATE`, `DELETE` without a `WHERE`) needs a note in the pull request on why it is safe.
-- **Every migration file is one transaction**: it starts with `BEGIN;` and ends with `COMMIT;`. Prisma does not add a transaction, so without these lines a failure in the middle leaves the earlier statements applied and the database half migrated (checked on PostgreSQL 17 with Prisma 7.10). The one exception is `CREATE INDEX CONCURRENTLY`, which needs a file of its own without `BEGIN`.
+- **Every migration file is one transaction**: it starts with `BEGIN;` and ends with `COMMIT;`. Prisma does not add a transaction, so without these lines a failure in the middle leaves the earlier statements applied and the database half migrated (checked on PostgreSQL 17 with Prisma 7.10). There are two exceptions, both named in the guard test `source/tooling/migration-guard.test.ts`, which fails the build for any other file: the baseline migration (`SELECT 1;`, applied before the rule existed and never edited), and a file for `CREATE INDEX CONCURRENTLY`, which cannot run in a transaction. That file has no `BEGIN`, contains the line `-- pss:no-transaction` and nothing but the concurrent statements.
 - A migration must finish quickly (seconds). It holds the deploy, and long locks make the running API wait.
 - Rolling back means deploying the previous image tag again; the schema is not rolled back. That is why a migration must not break the previous version.
 - A failed migration stops the deploy with the old version still running; the steps to continue are in [docker/README.md](../docker/README.md#migration-failed-exit-code-3).
