@@ -159,9 +159,34 @@ jobs:
           context: source
           file: docker/${{ matrix.app }}.Dockerfile
           push: false
+          # The API image is loaded into the local daemon for the smoke test below.
+          load: ${{ matrix.app == 'api' }}
           tags: pss-${{ matrix.app }}:ci
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      # API only: the migrate stage (used by local Compose and the deploy) and a
+      # smoke test of the runtime image. Both live in this job, not in a new one:
+      # the migrate stage shares its build layers with the API image built above, and
+      # no extra required check name is needed.
+      - name: Build migrate image (API, no push)
+        if: matrix.app == 'api'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: source
+          file: docker/api.Dockerfile
+          target: migrate
+          push: false
+          load: true
+          tags: pss-api-migrate:ci
+          cache-from: |
+            type=gha,scope=api
+            type=gha,scope=api-migrate
+          cache-to: type=gha,mode=max,scope=api-migrate
+      - name: Smoke test (API with PostgreSQL)
+        if: matrix.app == 'api'
+        # The default working directory is source/; the script lives in scripts/.
+        working-directory: .
+        run: ./scripts/smoke-api.sh pss-api:ci pss-api-migrate:ci
 
   # Static analysis and the coverage quality gate. The job waits for the gate result
   # and fails when the gate fails (80% coverage on new code, set by the "Sonar way" gate). It reuses the lcov reports of the
