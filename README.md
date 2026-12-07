@@ -36,9 +36,37 @@ the ranking cannot be forged from the browser. Full details are in
 
 ## Running locally
 
-<!-- Instructions are added by OPS-6 (local development with Docker Compose). -->
+You need Docker with the Compose plugin and `git`. For work on the code (tests,
+linting) you also need Node.js 22 and pnpm; see [`source/`](source/).
 
-_To be added._
+```bash
+git clone https://github.com/bosman1337/PolskiStreamerSimulator.git
+cd PolskiStreamerSimulator
+./scripts/setup-local.sh
+```
+
+The script copies `.env.example` to `.env` (example values, ignored by Git),
+then builds and starts PostgreSQL, applies the database migrations and starts
+the API. It finishes by calling the health endpoint:
+
+```bash
+curl http://127.0.0.1:3000/api/health   # expect HTTP 200 with "database":"up"
+```
+
+| Service | Address | Notes |
+|---------|---------|-------|
+| API | `127.0.0.1:3000` | `GET /api/health` |
+| PostgreSQL | `127.0.0.1:5432` | databases `pss` (development) and `pss_test` (tests) |
+
+Ports are published on `127.0.0.1` only. Change them with `API_PORT` and
+`POSTGRES_PORT` in `.env`.
+
+- Stop the stack: `docker compose --env-file .env -f docker/compose.local.yml down`
+- Start from an empty database: `./scripts/setup-local.sh --reset`
+- Run the tests on your machine (stack must be running): `cd source && pnpm install && pnpm test`.
+  They use `TEST_DATABASE_URL` from `.env.example`, a separate database whose
+  name ends with `_test`, never the development one.
+- The game and admin images are built by CI but are not part of the local stack yet.
 
 ## How changes reach the environments
 

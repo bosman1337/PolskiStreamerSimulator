@@ -1,0 +1,56 @@
+# Local stack: PostgreSQL + one-shot migration + API.
+#   ./scripts/setup-local.sh        (creates .env, builds, starts, checks health)
+# Run from the repository root; every published port is bound to 127.0.0.1.
+name: pss-local
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pss}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pss}
+      POSTGRES_DB: ${POSTGRES_DB:-pss}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Applies the Prisma migrations once and exits (see the `migrate` stage in
+  # api.Dockerfile).
+  migrate:
+    build:
+      context: ../source
+      dockerfile: ../docker/api.Dockerfile
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:-pss}@postgres:5432/${POSTGRES_DB:-pss}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    build:
+      context: ../source
+      dockerfile: ../docker/api.Dockerfile
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:-pss}@postgres:5432/${POSTGRES_DB:-pss}
+      PORT: '3000'
+    ports:
+      - '127.0.0.1:${API_PORT:-3000}:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:

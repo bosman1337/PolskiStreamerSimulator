@@ -17,12 +17,26 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/shared/package.json packages/shared/package.json
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store     pnpm install --prod --frozen-lockfile --ignore-scripts --filter @pss/api...
+# @prisma/client lists the Prisma CLI as a peer, so pnpm installs the CLI, Studio and
+# the dev engines (~200 MB) even though only the generated client runs in production.
+# Remove them; migrations run from the separate `migrate` stage instead.
+RUN cd node_modules/.pnpm && rm -rf prisma@* @prisma+studio-core@* @prisma+dev@* @electric-sql+pglite@*
 
 FROM base AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store     pnpm install --frozen-lockfile --filter @pss/api...
 # shared must be built first: after a build its imports point to dist/.
 RUN pnpm --filter @pss/shared build && pnpm --filter @pss/api build
+
+# One-shot migration image: `docker build --target migrate`. It reuses the build
+# stage, which has the Prisma CLI (a devDependency) and the migration files, so the
+# runtime image stays free of the CLI and its engines. Runs `prisma migrate deploy`
+# against DATABASE_URL, then exits. Compose runs it before the API starts; the deploy
+# (OPS-18) can run the same image. Keep this stage above `runtime`, which must stay
+# last because it is the default target.
+FROM build AS migrate
+WORKDIR /repo/apps/api
+CMD ["pnpm", "migrate"]
 
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production PORT=3000
