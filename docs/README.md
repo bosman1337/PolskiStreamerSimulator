@@ -1,0 +1,37 @@
+# Polski Streamer Simulator — Documentation
+
+Satirical game about the life of a Polish streamer. The player makes decisions in
+situations based on real events from the Polish streaming scene. Outcomes are
+resolved as in tabletop RPGs: the player's choice, character stats and a dice roll.
+
+Inspiration: [Polski Piłkarz Simulator 2](https://www.tetrycy.com.pl/pps2/) (genre and
+feel only, not content).
+
+## How to read these documents
+
+Every rule is marked with its state:
+
+- **Decided** — stated by the owner, or proposed during design and approved by the
+  owner.
+- **Builder's call** — left to whoever builds it.
+
+Where a document says "the builder may refine it" (data model, API outline,
+environment variable names), the outline shows the intent and the details are the
+builder's.
+
+## Document map
+
+All ten documents were approved by the owner on 2026-12-07.
+
+| # | Document | Covers | Status |
+|---|----------|--------|--------|
+| 1 | [01-vision.md](01-vision.md) | What the game is, who it is for, tone, goals, non-goals | approved |
+| 2 | [02-core-loop.md](02-core-loop.md) | What a playthrough looks like, week sequence, end conditions | approved |
+| 3 | [03-stats-and-dice.md](03-stats-and-dice.md) | Stats, dice checks, economy, default settings | approved |
+| 4 | [04-events.md](04-events.md) | Situation format, drawing, effects catalog, placeholders, writing guide | approved |
+| 5 | [05-career.md](05-career.md) | Character creation, statuses, sponsors, score, ranking | approved |
+| 6 | [06-real-people-and-satire.md](06-real-people-and-satire.md) | Parody names, content boundaries | approved |
+| 7 | [07-ui.md](07-ui.md) | Visual direction, screens, flow, sketches | approved |
+| 8 | [08-tech.md](08-tech.md) | Architecture, data model, API, security, hosting, CI/CD | approved |
+| 9 | [09-scope.md](09-scope.md) | What is in the first version, what is not, launch content | approved |
+| 10 | [10-admin-panel.md](10-admin-panel.md) | Admin accounts, panel functions, settings, streamer-friendly mode | approved |

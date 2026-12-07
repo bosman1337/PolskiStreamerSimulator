@@ -1,0 +1,217 @@
+# 08 — Tech
+
+Status: **approved**
+
+Every rule in this document was either stated by the owner or proposed during
+design and then approved by the owner.
+
+## Basics
+
+| Item | Value | State |
+|------|-------|-------|
+| Platform | A web page played in the browser, no installation | Decided |
+| Devices | Phone and desktop; phone layout first | Decided |
+| Server | Required: online ranking and an admin panel with accounts | Decided |
+| Player accounts | None; only admin-panel accounts exist | Decided |
+| Content storage | Situations, phrases, chat messages, statuses, sponsors, masked words and game settings live in the database and are edited through the admin panel, not in files | Decided |
+| Superadmin bootstrap | First password read from an environment variable | Decided |
+| Where the game runs | On the server: it holds the career state, draws situations and rolls dice. The browser only displays state and sends the player's choices. Otherwise any score sent to the ranking could be forged. The game therefore needs an internet connection | Decided |
+
+## Architecture
+
+Approaches considered:
+
+| Approach | Trade-off | Outcome |
+|----------|-----------|---------|
+| A. One full-stack TypeScript app (Next.js + PostgreSQL) | Fewest moving parts, one deployment; game, panel and server coupled in one project | Not chosen |
+| B. Separate frontends and a separate API | Cleaner separation, backend framework of the owner's choice; more projects and deployments to configure | **Chosen by the owner** |
+| C. Hosted backend (Supabase) with a near-static site | Least server code; server-side dice and the required admin password flow fit it poorly | Not chosen |
+
+Chosen stack (decided):
+
+| Part | Technology |
+|------|------------|
+| Game | React app |
+| Admin panel | React app, separate from the game |
+| API | NestJS |
+| Database | PostgreSQL |
+
+Builder's calls (approved by the owner):
+
+- TypeScript in all three apps.
+- One repository with workspaces: `apps/game`, `apps/admin`, `apps/api`,
+  `packages/shared` (types shared between the API and both frontends).
+- Vite for both React apps.
+- Game rules (dice, result tiers, effects, weekly settlement, situation drawing,
+  score) are a pure module inside the API with no framework or database
+  dependencies. Randomness is passed in, so tests can fix the rolls.
+- ORM and migration tool: the builder's choice.
+
+## Career state without accounts (decided)
+
+- Starting a career creates it on the server and returns a long random career
+  token. The browser keeps the token in local storage and sends it with every
+  request.
+- The server stores only a hash of the token.
+- The main menu offers "continue" when the browser holds a token of an unfinished
+  career. One unfinished career per browser; starting a new one abandons the old.
+- Unfinished careers untouched for 30 days are deleted.
+- A career records the version of the game settings it started with and plays on
+  that version until it ends.
+
+## Data model (outline; the builder may refine it)
+
+| Table | Holds |
+|-------|-------|
+| `admins` | Login, password hash, role (superadmin or admin), must-change-password flag, lock state |
+| `admin_sessions` | Active panel sessions |
+| `settings_versions` | A full snapshot of gameplay settings per version, with who changed it and when |
+| `other_settings` | Settings that are not versioned (see `10-admin-panel.md`) |
+| `situations` | Text, enabled, odklejka range, week range, required status, priority, source note |
+| `choices` | Belongs to a situation: label, situation type, threshold, cost, requirements, no-roll flag |
+| `outcomes` | Belongs to a choice: result tier, text, list of effects |
+| `statuses` | Name, description, permanent effects |
+| `sponsors` | Name, description, odklejka range, effects |
+| `nickname_phrases` | Phrase text, kind (beginning or ending) |
+| `chat_messages` | Text, odklejka range, moment (any, success, failure, critical) |
+| `masked_words` | Word, stem flag |
+| `careers` | Token hash, nickname, gender, starting point, settings version, current week, current stats, active effects, held statuses, pending step, end reason, timestamps |
+| `career_log` | One row per resolved step: week, situation, choice, roll, modifier, threshold, result tier. Also the source of "already used" situations |
+| `ranking_entries` | Nick, score and its components, starting point, final stats, end reason, weeks survived, settings version, career reference, timestamp |
+
+## API (outline; the builder may refine it)
+
+Game, public, identified by the career token:
+
+| Call | Purpose |
+|------|---------|
+| `GET /api/config` | Starting points, career length and other values the UI needs; support link |
+| `GET /api/nickname` | A generated nickname |
+| `POST /api/careers` | Start a career: nickname, gender, starting point |
+| `GET /api/careers/current` | Current state and the pending step (sponsor offer, situation, outcome, between streams, summary) |
+| `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer |
+| `POST /api/careers/current/choice` | Take a choice; the server rolls and returns the outcome |
+| `POST /api/careers/current/purchase` | Buy an equipment upgrade |
+| `POST /api/careers/current/next-week` | Close the week and move on |
+| `POST /api/careers/current/ranking` | Submit the finished career with a nick |
+| `GET /api/ranking` | The ranking table, current or archived |
+
+The server accepts a call only if it matches the career's pending step, so steps
+cannot be skipped, repeated or re-rolled.
+
+Admin, behind login: authentication (login, logout, change password), create, read,
+update and delete for situations, statuses, sponsors, phrases, chat messages and
+masked words, ranking moderation, and for the superadmin only: admin accounts and
+game settings.
+
+## Failure and edge cases (decided)
+
+| Case | Behaviour |
+|------|-----------|
+| Connection lost after a choice was sent | The outcome is stored on the server before it is returned. Asking again returns the same stored outcome; nothing is re-rolled and nothing is lost |
+| The same request sent twice | Handled once; the second call returns the result of the first |
+| Two tabs with the same career | Both show the same server state. A call from a tab that is behind is rejected and the tab is refreshed to the current step |
+| API unreachable | The game shows a retry screen. No progress is lost, because the state lives on the server |
+| A situation is edited or disabled while a player is looking at it | The situation shown to the player is stored with the career's pending step, so the outcome matches exactly what the player saw |
+| A situation is disabled | It is no longer drawn; careers that already used it are unaffected |
+| A situation, status or sponsor referenced by career logs or ranking entries is deleted | It is hidden, not physically removed, so logs behind ranking entries stay readable |
+
+## Operations (decided)
+
+| Item | Rule |
+|------|------|
+| Health check | `GET /api/health`, used by Docker Compose and by the deployment workflow |
+| Failed deployment | If the new API does not become healthy, the workflow fails and the previous images keep running |
+| Rollback | Re-running the deployment with the previous version tag |
+| Logs | Written to standard output and collected by Docker; no personal data in logs beyond IP addresses |
+| Backup restore | The restore procedure is written down and tested once before launch |
+| Error tracking and uptime monitoring | Not part of the first version; the owner may add an external uptime check |
+
+## Browser support and link preview (decided)
+
+- Supported: the last two versions of Chrome, Firefox, Safari and Edge, including
+  Safari on iOS and Chrome on Android.
+- The game page has a title, a description, a favicon and a social preview image, so
+  a pasted link shows a proper card. The preview is the same for everyone.
+
+## Security (decided)
+
+| Item | Rule |
+|------|------|
+| Admin passwords | Stored only as Argon2id hashes |
+| Admin sessions | Server-side sessions in an http-only, secure, same-site cookie |
+| Login throttling | Five failed logins lock the account for 15 minutes |
+| Admin panel address | Separate subdomain; not linked from the game |
+| Game API abuse | Rate limiting per IP address on all public calls |
+| Player-typed text (nicknames) | Length and character limits; always escaped on display |
+| Dice | Rolled on the server with a cryptographically secure random source |
+| Transport | HTTPS only |
+
+## Streamer-friendly mode in the API (decided)
+
+The browser sends the mode with every request. When it is on, the API masks every
+listed word in all text it returns, so unmasked text never reaches a streamer's
+browser. Details of masking are in `10-admin-panel.md`.
+
+## Privacy (decided)
+
+- The game collects no personal data: no accounts, no e-mail addresses, no
+  analytics, no advertising.
+- The browser's local storage holds only the career token and the player's
+  preferences (18+ warning seen, streamer-friendly mode). These are needed for the
+  game to work, so no cookie consent banner is required.
+- The ranking stores the nick the player chose to type.
+- The server keeps ordinary technical logs.
+- A short privacy note page states the above. This is not legal advice.
+
+## Testing (decided)
+
+| Level | Covers |
+|-------|--------|
+| Unit tests | The game rules module: check procedure including natural 1 and 20, effects and their limits, weekly settlement order, situation drawing, score formula |
+| API tests | Career flow against a test database, step-order enforcement, admin authentication including forced password change and lockout |
+| End-to-end smoke test | One short career played through the browser from entry modal to ranking |
+
+## Hosting and deployment
+
+| Item | Value | State |
+|------|-------|-------|
+| Hosting | The owner's own VPS | Decided |
+| Deployment | Docker Compose, the same setup as local development | Decided |
+| Services | `game` (static files), `admin` (static files), `api`, `postgres`, and a reverse proxy in front | Decided |
+| HTTPS | Terminated by the reverse proxy with automatically renewed certificates | Decided |
+| Addresses | Game on the main domain, admin panel on a separate subdomain, API under `/api` | Decided |
+| Secrets | Database password, superadmin first password and session secret come from an `.env` file on the server that is never committed | Decided |
+| Backups | Daily database dump kept outside the database container; updates and backups are the owner's responsibility | Decided |
+| Domain name | Chosen by the owner before launch; a configuration value | Owner's call |
+
+Environment variables (the builder may adjust the names): `DATABASE_URL`, `SESSION_SECRET`,
+`SUPERADMIN_LOGIN`, `SUPERADMIN_INITIAL_PASSWORD`, `SUPERADMIN_RESET`,
+`GAME_ORIGIN`, `ADMIN_ORIGIN`. The support link address is a panel setting, not an
+environment variable.
+
+## CI/CD
+
+| Item | Value | State |
+|------|-------|-------|
+| Tool | GitHub Actions | Decided |
+| Dev environment | A pull request into `develop` deploys the dev apps | Decided |
+| Production | A pull request into `main` deploys production | Decided |
+| When exactly the deployment runs | When the pull request is merged (a push to `develop` or `main`), not when it is opened | Decided |
+| Branching model | Git-flow | Decided |
+| Git-flow branches | `main` (production), `develop` (integration, dev environment), `feature/*` from `develop` and back into it, `release/*` from `develop` into `main` and back into `develop`, `hotfix/*` from `main` into `main` and back into `develop` | Decided |
+| Versions | Every merge into `main` is tagged with a version number | Decided |
+| Who merges | The owner merges pull requests | Decided |
+| Checks on every pull request | Lint, type check, unit tests, API tests, coverage threshold, build of all three apps; a failed check blocks the merge | Decided |
+| Pre-commit hook | Husky runs `lint --fix` and the tests before every commit; a failure stops the commit | Decided |
+| Pre-commit scope | Lint and auto-fix run on the staged files only (lint-staged); the tests run are the fast unit tests. API and end-to-end tests run in CI, so a commit stays quick | Decided |
+| Test coverage | At least 80% of the code is covered by tests | Decided |
+| How coverage is enforced | Measured as line coverage separately for the game, the admin panel and the API. The test run fails below 80%, in CI and in the SonarQube quality gate | Decided |
+| Static analysis | SonarQube quality gate on pull requests | Decided |
+| Where SonarQube runs | SonarQube Cloud, which is free for public repositories; no SonarQube server on the VPS | Decided |
+| Repository | Public on GitHub, MIT licence | Decided |
+| Consequence of a public repository | The game rules and score formula are readable by anyone. Fair ranking therefore rests on the server holding the state and rolling the dice, not on secrecy. No secret, password or content dump is ever committed | Decided |
+| Delivery | The workflow builds Docker images, pushes them to GitHub Container Registry, then connects to the VPS over SSH and restarts the matching Compose stack | Decided |
+| Environments on the VPS | Two separate Compose stacks, `dev` and `prod`, each with its own database and its own `.env`; dev lives on `dev.` subdomains | Decided |
+| Database migrations | Applied automatically during deployment, before the new API starts | Decided |
+| Deployment secrets | Stored as GitHub Environment secrets (`dev`, `production`) | Decided |
