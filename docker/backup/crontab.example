@@ -1,0 +1,8 @@
+# Daily production backup, as a crontab of the deployment user (pss-deploy).
+# Install (no sudo): `crontab -e` as pss-deploy and paste the lines below.
+# Needs: the scripts copied to /srv/pss/scripts, the user in the `docker` group, the
+# cron service running (it is on a standard Ubuntu server). See docker/backup/README.md.
+#
+# 03:30 every day: dump the production database, delete dumps older than 14 days.
+# The output goes to a log next to the dumps; cron mails or loses it otherwise.
+30 3 * * * /srv/pss/scripts/backup-db.sh --stack prod >> /srv/pss/backups/prod.log 2>&1

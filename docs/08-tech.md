@@ -174,7 +174,7 @@ game settings.
 | Failed deployment | If the new API does not become healthy, the workflow fails and the previous images keep running |
 | Rollback | Re-running the deployment with the previous version tag |
 | Logs | Written to standard output and collected by Docker; no personal data in logs beyond IP addresses |
-| Backup restore | The restore procedure is written down and tested once before launch |
+| Backup restore | The restore procedure is written down and tested once before launch: [docker/backup/README.md](../docker/backup/README.md) |
 | Error tracking and uptime monitoring | Not part of the first version; the owner may add an external uptime check |
 
 ## Browser support and link preview (decided)

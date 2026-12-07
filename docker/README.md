@@ -5,6 +5,7 @@
 | `api.Dockerfile`, `game.Dockerfile`, `admin.Dockerfile` | Images (build context `source/`). `api.Dockerfile --target migrate` builds the migration image. |
 | `compose.local.yml` | Local development stack (builds the images, ports on 127.0.0.1). See the root README. |
 | `compose.dev.yml`, `compose.prod.yml` | The two stacks on the VPS: images from the registry by tag, no published ports. Deployed with `scripts/deploy-stack.sh`. |
+| `backup/` | Daily database backup and restore: schedule files and the guide (`backup/README.md`). The scripts are `scripts/backup-db.sh` and `scripts/restore-db.sh`. |
 | `dev.env.example`, `prod.env.example` | The variables of a stack, with placeholders only (no secrets). |
 
 ## The `dev` and `prod` stacks
