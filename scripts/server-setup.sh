@@ -13,8 +13,8 @@
 #   6. automatic security updates (unattended-upgrades)
 #   7. one folder per environment: /srv/pss/dev and /srv/pss/prod
 #
-# What it does NOT do: it never touches k3s, WireGuard or other services. To remove a
-# previous k3s/WireGuard installation use scripts/server-cleanup-k3s.sh (destructive).
+# What it does NOT do: it never touches k3s, WireGuard or other services. A previous
+# k3s/WireGuard installation was removed by hand on 2026-12-07 (one-off, not kept in the repo).
 #
 # Two-step usage:
 #   Step 1 (install, keeps password login):
@@ -26,7 +26,7 @@
 # script, in an environment file or in the repository.
 #
 # Variables (all optional except the public key on the first run):
-#   DEPLOY_USER              name of the deployment user             (default: deploy)
+#   DEPLOY_USER              name of the deployment user             (default: pss-deploy)
 #   DEPLOY_SSH_PUBKEY        public key to install for that user (one line)
 #   DEPLOY_SSH_PUBKEY_FILE   file with that public key (one line)
 #   HARDEN_SSH               1 = turn password login off (also needs VERIFIED_KEY_LOGIN=1)
@@ -35,7 +35,7 @@
 #   ENVIRONMENTS             space separated environment names       (default: "dev prod")
 set -euo pipefail
 
-DEPLOY_USER="${DEPLOY_USER:-deploy}"
+DEPLOY_USER="${DEPLOY_USER:-pss-deploy}"
 APP_ROOT="${APP_ROOT:-/srv/pss}"
 ENVIRONMENTS="${ENVIRONMENTS:-dev prod}"
 HARDEN_SSH="${HARDEN_SSH:-0}"
@@ -96,19 +96,43 @@ HAVE_KEY=0
 # --- 4. SSH: keys only, second step only -----------------------------------------------
 log "SSH: key-only login"
 DROPIN=/etc/ssh/sshd_config.d/20-pss-keys-only.conf
+BACKUP_DIR=/var/backups/pss-setup
 if [ "${HARDEN_SSH}" = "1" ]; then
   [ "${HAVE_KEY}" -eq 1 ] || die "HARDEN_SSH=1 but no key is installed for ${DEPLOY_USER}"
   [ "${VERIFIED_KEY_LOGIN}" = "1" ] \
     || die "HARDEN_SSH=1 needs VERIFIED_KEY_LOGIN=1: log in with the key in a NEW session first"
+
+  # Back up an existing drop-in (content and permissions) BEFORE anything is written.
+  # The backup lives outside sshd_config.d, so sshd never reads it.
+  install -d -m 700 "${BACKUP_DIR}"
+  BACKUP=""
+  if [ -e "${DROPIN}" ]; then
+    BACKUP="${BACKUP_DIR}/20-pss-keys-only.conf.$(date +%Y%m%d%H%M%S)"
+    cp -p "${DROPIN}" "${BACKUP}"
+    echo "previous drop-in saved to ${BACKUP}"
+  fi
+
+  # Restore the previous state and validate it; never just delete the file.
+  restore_dropin() {
+    if [ -n "${BACKUP}" ]; then cp -p "${BACKUP}" "${DROPIN}"; else rm -f "${DROPIN}"; fi
+    if sshd -t && systemctl reload ssh; then
+      echo "rollback: previous drop-in restored and validated"
+    else
+      echo "ROLLBACK FAILED: check ${DROPIN} and ${BACKUP:-no backup} by hand" >&2
+    fi
+  }
+
   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "${DROPIN}"
-  sshd -t || { rm -f "${DROPIN}"; die "sshd config is invalid, change reverted"; }
-  systemctl reload ssh
-  # sshd reads the FIRST value per keyword, so the EFFECTIVE values are checked, not assumed.
+  chmod 644 "${DROPIN}"
+  # Checked BEFORE any reload: sshd -T reads the files as they are on disk now.
+  # sshd uses the FIRST value per keyword, so the effective values are checked, not assumed.
+  if ! sshd -t; then restore_dropin; die "sshd config is invalid; previous drop-in restored"; fi
   if [ "$(sshd_value passwordauthentication)" != "no" ] \
      || [ "$(sshd_value kbdinteractiveauthentication)" != "no" ]; then
-    rm -f "${DROPIN}"; systemctl reload ssh
-    die "password or keyboard-interactive login is still enabled; drop-in reverted"
+    restore_dropin
+    die "effective values are not 'no' (a file with a lower number overrides ours); previous drop-in restored"
   fi
+  systemctl reload ssh
   echo "hardened: passwordauthentication=no, kbdinteractiveauthentication=no"
 else
   echo "password login left as it is (step 1). Second run: HARDEN_SSH=1 VERIFIED_KEY_LOGIN=1"
