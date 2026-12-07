@@ -237,7 +237,7 @@ browser. Details of masking are in `10-admin-panel.md`.
 | Addresses | Game on the main domain, admin panel on a separate subdomain, API under `/api` | Decided |
 | Secrets | Database password, superadmin first password and session secret come from an `.env` file on the server that is never committed | Decided |
 | Backups | Daily database dump kept outside the database container; updates and backups are the owner's responsibility | Decided |
-| Domain name | Chosen by the owner before launch; a configuration value | Owner's call |
+| Domain name | `polskistreamersimulator.pl`, registered by the owner; DNS is served by OVH. The name stays a configuration value | Decided |
 
 Environment variables (the builder may adjust the names): `DATABASE_URL`, `SESSION_SECRET`,
 `SUPERADMIN_LOGIN`, `SUPERADMIN_INITIAL_PASSWORD`, `SUPERADMIN_RESET`,
