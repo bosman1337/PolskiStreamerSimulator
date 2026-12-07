@@ -62,10 +62,19 @@ Ports are published on `127.0.0.1` only. Change them with `API_PORT` and
 `POSTGRES_PORT` in `.env`.
 
 - Stop the stack: `docker compose --env-file .env -f docker/compose.local.yml down`
-- Start from an empty database: `./scripts/setup-local.sh --reset`
+- Start from an empty database: `./scripts/setup-local.sh --reset`. It deletes
+  the database volume (all data in `pss` and `pss_test`) and asks you to type
+  `yes` first; add `--yes` to skip the question in scripts.
 - Run the tests on your machine (stack must be running): `cd source && pnpm install && pnpm test`.
-  They use `TEST_DATABASE_URL` from `.env.example`, a separate database whose
-  name ends with `_test`, never the development one.
+  The tests do not read `.env`. They use the `TEST_DATABASE_URL` environment
+  variable if it is set and otherwise the default
+  `postgresql://pss:pss@localhost:5432/pss_test`, which matches the local
+  stack. It is a separate database whose name must end with `_test`, never the
+  development one.
+- If you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env`
+  after the first start, run `./scripts/setup-local.sh --reset`: the databases
+  are created only when the volume is empty, so `pss_test` would otherwise keep
+  the old names and the default test URL would stop working.
 - The game and admin images are built by CI but are not part of the local stack yet.
 
 ## How changes reach the environments

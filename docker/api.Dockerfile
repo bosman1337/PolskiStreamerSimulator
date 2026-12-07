@@ -20,7 +20,10 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store     pn
 # @prisma/client lists the Prisma CLI as a peer, so pnpm installs the CLI, Studio and
 # the dev engines (~200 MB) even though only the generated client runs in production.
 # Remove them; migrations run from the separate `migrate` stage instead.
-RUN cd node_modules/.pnpm && rm -rf prisma@* @prisma+studio-core@* @prisma+dev@* @electric-sql+pglite@*
+# The step fails when a pattern no longer matches (Prisma renamed a package, so the
+# image would silently grow back to ~708 MB), when something it should have removed
+# is still there, or when the packages the API needs at runtime are gone.
+RUN set -eu; cd node_modules/.pnpm;     for p in 'prisma@*' '@prisma+studio-core@*' '@prisma+dev@*' '@electric-sql+pglite@*'; do       ls -d $p >/dev/null 2>&1 || { echo "ERROR: nothing matches $p; update the Prisma clean-up step"; exit 1; };     done;     rm -rf prisma@* @prisma+studio-core@* @prisma+dev@* @electric-sql+pglite@*;     for p in 'prisma@*' '@prisma+studio-core@*' '@prisma+dev@*' '@electric-sql+pglite@*'; do       ls -d $p >/dev/null 2>&1 && { echo "ERROR: $p is still installed"; exit 1; };     done;     for p in '@prisma+client@*' '@prisma+adapter-pg@*'; do       ls -d $p >/dev/null 2>&1 || { echo "ERROR: runtime package $p is missing"; exit 1; };     done
 
 FROM base AS build
 COPY . .
