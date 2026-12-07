@@ -244,6 +244,37 @@ Environment variables (the builder may adjust the names): `DATABASE_URL`, `SESSI
 `GAME_ORIGIN`, `ADMIN_ORIGIN`. The support link address is a panel setting, not an
 environment variable.
 
+## Database migrations
+
+How a deploy applies them is in [docker/README.md](../docker/README.md#deploy-and-migrations-scriptsdeploy-stacksh).
+This section is the rule for writing them.
+
+During a deploy the migration runs **first**, while the previous API version is still
+running, and the new API starts only after it succeeded. So for a short time the old code
+runs against the new schema, and when the new version has to be rolled back the old code
+runs against it for good. Every migration must therefore be **backward compatible**: the
+version before it must keep working. Large changes are split over several deploys
+(expand, then contract):
+
+| Change | How |
+|--------|-----|
+| Add a table or an index | One migration. Create an index on a large table with `CREATE INDEX CONCURRENTLY` in a migration file of its own (it cannot run inside a transaction). |
+| Add a column | Nullable or with a default, never `NOT NULL` without a default. The old code does not write it. |
+| Make a column required | Three steps: add it nullable (deploy 1), the new code writes it and a migration fills the old rows (deploy 2), then `SET NOT NULL` (deploy 3). |
+| Rename a column or table | Never `RENAME`. Add the new one, write to both, copy the data, read from the new one, and drop the old one in a later deploy (contract). |
+| Drop a column, table or constraint | Only when no running version reads or writes it: first deploy the code that stops using it, drop it in the next release. |
+| Change a column type | Add a new column of the new type and move to it as for a rename. |
+| Big data change | Batches in a script or a job, not one `UPDATE` that locks the table during the deploy. |
+
+More rules:
+
+- A migration that was applied anywhere is **never edited**; a fix is a new migration.
+- Migrations are SQL files made by `prisma migrate dev` and reviewed like code. A destructive statement (`DROP`, `TRUNCATE`, `DELETE` without a `WHERE`) needs a note in the pull request on why it is safe.
+- **Every migration file is one transaction**: it starts with `BEGIN;` and ends with `COMMIT;`. Prisma does not add a transaction, so without these lines a failure in the middle leaves the earlier statements applied and the database half migrated (checked on PostgreSQL 17 with Prisma 7.10). The one exception is `CREATE INDEX CONCURRENTLY`, which needs a file of its own without `BEGIN`.
+- A migration must finish quickly (seconds). It holds the deploy, and long locks make the running API wait.
+- Rolling back means deploying the previous image tag again; the schema is not rolled back. That is why a migration must not break the previous version.
+- A failed migration stops the deploy with the old version still running; the steps to continue are in [docker/README.md](../docker/README.md#migration-failed-exit-code-3).
+
 ## CI/CD
 
 | Item | Value | State |

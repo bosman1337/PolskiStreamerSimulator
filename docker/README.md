@@ -4,7 +4,7 @@
 |------|---------|
 | `api.Dockerfile`, `game.Dockerfile`, `admin.Dockerfile` | Images (build context `source/`). `api.Dockerfile --target migrate` builds the migration image. |
 | `compose.local.yml` | Local development stack (builds the images, ports on 127.0.0.1). See the root README. |
-| `compose.dev.yml`, `compose.prod.yml` | The two stacks on the VPS: images from the registry by tag, no published ports. |
+| `compose.dev.yml`, `compose.prod.yml` | The two stacks on the VPS: images from the registry by tag, no published ports. Deployed with `scripts/deploy-stack.sh`. |
 | `backup/` | Daily database backup and restore: schedule files and the guide (`backup/README.md`). The scripts are `scripts/backup-db.sh` and `scripts/restore-db.sh`. |
 | `dev.env.example`, `prod.env.example` | The variables of a stack, with placeholders only (no secrets). |
 
@@ -45,20 +45,56 @@ start without it.
 The proxy sends `/api` to the API and everything else to `game` or `admin` by host name
 (OPS-13).
 
-### Deploy order and the migration hook (for OPS-18)
+### Deploy and migrations (`scripts/deploy-stack.sh`)
 
-`migrate` is in the Compose profile `migrate`, so `up` never starts it. The deploy runs, in
-the stack directory:
+`migrate` is in the Compose profile `migrate`, so `up` never starts it. The deploy runs
+`scripts/deploy-stack.sh`, which does, in the stack directory:
 
 ```bash
+scripts/deploy-stack.sh --dir /srv/pss/dev --tag <commit-sha>
+# which is, in order:
 docker compose pull
-docker compose up -d postgres
-docker compose run --rm migrate     # must exit 0; a non-zero exit stops the deploy
-docker compose up -d
+docker compose up -d --wait postgres
+docker compose run --rm migrate      # prisma migrate deploy; must exit 0
+docker compose up -d --wait          # only after the migration succeeded
 ```
 
-`migrate` runs `prisma migrate deploy` from the `api-migrate` image against the stack's
-database. The API is only restarted after it succeeded.
+`--dir` holds `compose.yml` and `.env` (default: the current directory); `--tag` sets
+`PSS_TAG` for this run only (write it to `.env` too, so a later `docker compose up` runs the
+same version); `--no-pull` is for images that are already on the host.
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | Deployed. |
+| 1 | Another failure: missing file, pull failed, PostgreSQL not healthy. Nothing was restarted. |
+| 2 | Wrong usage. |
+| 3 | **The migration failed.** The deploy stopped before step 4: the running `api`, `game` and `admin` containers were not touched, so the previous version keeps answering. |
+| 4 | The migration succeeded but the stack did not become healthy. The script prints the previous API image; roll back by deploying that tag again (see the rules below). |
+| 75 | Another deploy of the same stack is running (`flock` on `.deploy.lock` in the stack directory). Run it again when the first one is done. |
+
+Two migrations never run at the same time: the script takes one lock per stack, and
+`prisma migrate deploy` takes its own advisory lock in the database (a second run waits
+and fails after a timeout instead of applying anything twice). The script never prints
+the env file, `DATABASE_URL` or the password, and does not use `set -x`.
+
+#### Migration failed (exit code 3)
+
+The old version is still running, so there is no hurry. Read the error above the last
+lines of the output. Prisma records the failed migration and refuses every later
+`migrate deploy` (error P3009) until it is marked as rolled back. Prisma does **not** wrap
+a migration file in a transaction: statements before the failing one stay applied, unless
+the file itself is one transaction (`BEGIN; ... COMMIT;`, required by the
+[migration rules](../docs/08-tech.md#database-migrations)).
+
+1. Fix the problem in a **new** commit (change the failing migration file, or add a
+   corrective one) and publish the new images.
+2. In the stack directory, undo by hand what the failed file left behind. Nothing to do
+   when the file was one transaction. Look at the statements before the failing one.
+3. Mark the failed attempt as rolled back, once (the name is in the error message):
+   `docker compose run --rm migrate pnpm exec prisma migrate resolve --rolled-back <migration_name>`
+4. Deploy again with the new tag.
+
+Without step 3 every deploy stops again at the migration with P3009.
 
 ### Hardening and health checks
 
