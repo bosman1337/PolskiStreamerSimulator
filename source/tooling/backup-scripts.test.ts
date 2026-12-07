@@ -34,17 +34,27 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DOCKER_LOG"
 case "$*" in
   "info") exit 0 ;;
-  *"ps --quiet"*"service=postgres"*) [ -n "\${FAKE_NO_PG:-}" ] || echo pgctr; exit 0 ;;
-  *"ps --all --quiet"*"service=api"*) [ -n "\${FAKE_NO_API:-}" ] || echo apictr; exit 0 ;;
+  *"DROP DATABASE"*) eval "\${FAKE_ON_DROP:-true}"; exit 0 ;;
+  *"ps --quiet"*"service=postgres"*)
+    [ -n "\${FAKE_NO_PG:-}" ] || echo pgctr
+    [ -z "\${FAKE_TWO_PG:-}" ] || echo pgctr2
+    exit 0 ;;
+  *"ps --all --quiet"*"service=api"*)
+    [ -n "\${FAKE_NO_API:-}" ] || echo apictr
+    [ -z "\${FAKE_TWO_API:-}" ] || echo apictr2
+    exit 0 ;;
   *"pg_dump"*)
     [ -z "\${FAKE_DUMP_FAIL:-}" ] || exit 1
     [ -z "\${FAKE_DUMP_EMPTY:-}" ] || exit 0
     printf 'DUMPDATA-%s' "\${FAKE_DUMP_TAG:-current}"; exit 0 ;;
-  *"pg_restore --list"*) grep -q DUMPDATA; exit $? ;;
+  *"pg_restore --list"*)
+    grep -q DUMPDATA || exit 1
+    [ -n "\${FAKE_NO_MIGRATIONS:-}" ] || echo "212; 1259 16390 TABLE public _prisma_migrations pss"
+    exit 0 ;;
   *"exec pg_restore"*) cat > "\${FAKE_RESTORED:-/dev/null}"; exit "\${FAKE_RESTORE_EXIT:-0}" ;;
   *"printenv POSTGRES_DB"*) echo pss; exit 0 ;;
-  *"inspect"*"State.Running"*) echo true; exit 0 ;;
-  *"inspect"*"Health.Status"*) echo healthy; exit 0 ;;
+  *"inspect"*"State.Running"*) echo "\${FAKE_API_RUNNING:-true}"; exit 0 ;;
+  *"inspect"*"Health.Status"*) echo "\${FAKE_HEALTH:-healthy}"; exit 0 ;;
   *"node -e"*) echo "200 ok"; exit 0 ;;
 esac
 exit 0
@@ -232,6 +242,111 @@ describe.skipIf(!hasTools)(
         expect(dumps()).toEqual([]);
       });
 
+      it('creates a missing backup directory, with all new levels of mode 700', () => {
+        const target = join(work, 'fresh', 'backups', 'dev');
+
+        const { status } = run(backupScript, [
+          '--stack',
+          'dev',
+          '--backup-dir',
+          target,
+        ]);
+
+        expect(status).toBe(0);
+        for (const level of [
+          join(work, 'fresh'),
+          join(work, 'fresh', 'backups'),
+          target,
+        ]) {
+          expect(statSync(level).mode & 0o777).toBe(0o700);
+        }
+        expect(dumps(target)).toHaveLength(1);
+      });
+
+      it('refuses to guess when more than one PostgreSQL container matches the stack', () => {
+        const { status, stderr, calls } = backup([], { FAKE_TWO_PG: '1' });
+
+        expect(status).toBe(1);
+        expect(stderr).toContain('more than one PostgreSQL container');
+        expect(calls.some((call) => call.includes('pg_dump'))).toBe(false);
+        expect(dumps()).toEqual([]);
+      });
+
+      it('removes the partial files left by a killed run, of this stack only', () => {
+        seed(dir, '.pss-dev-20260101T000000Z.dump.partial', 'half', 60);
+        seed(dir, '.pss-dev-prerestore-20260101T000000Z.dump.partial', 'x', 60);
+        seed(dir, '.pss-prod-20260101T000000Z.dump.partial', 'other', 60);
+
+        const { status, stdout } = backup([]);
+
+        expect(status).toBe(0);
+        const partials = readdirSync(dir).filter((name) =>
+          name.endsWith('.partial'),
+        );
+        expect(partials).toEqual(['.pss-prod-20260101T000000Z.dump.partial']);
+        expect(stdout).toContain('removed the leftover');
+      });
+
+      it('does not touch the partial files when it cannot get the lock', () => {
+        seed(
+          dir,
+          '.pss-dev-20260101T000000Z.dump.partial',
+          'being written',
+          60,
+        );
+        const { status } = spawnSync(
+          'bash',
+          [
+            '-c',
+            `exec 9>"${dir}/.backup.lock"; flock 9; bash "${backupScript}" --stack dev --backup-dir "${dir}"; exit $?`,
+          ],
+          { encoding: 'utf8', env: env() },
+        );
+
+        expect(status).toBe(75);
+        expect(
+          existsSync(join(dir, '.pss-dev-20260101T000000Z.dump.partial')),
+        ).toBe(true);
+      });
+
+      it('keeps the safety dumps (prerestore) 60 days, the daily ones 14', () => {
+        seed(dir, 'pss-dev-20260101T000000Z.dump', 'DUMPDATA-a', 20 * DAY);
+        seed(
+          dir,
+          'pss-dev-prerestore-20260102T000000Z.dump',
+          'DUMPDATA-b',
+          20 * DAY,
+        );
+        seed(
+          dir,
+          'pss-dev-prerestore-20260103T000000Z.dump',
+          'DUMPDATA-c',
+          61 * DAY,
+        );
+
+        const { status } = backup([]);
+
+        expect(status).toBe(0);
+        expect(dumps()).not.toContain('pss-dev-20260101T000000Z.dump');
+        expect(dumps()).toContain('pss-dev-prerestore-20260102T000000Z.dump');
+        expect(dumps()).not.toContain(
+          'pss-dev-prerestore-20260103T000000Z.dump',
+        );
+
+        backup(['--keep-prerestore-days', '10']);
+        expect(dumps()).not.toContain(
+          'pss-dev-prerestore-20260102T000000Z.dump',
+        );
+      });
+
+      it('warns, but still saves the dump, when the database has no migrations table', () => {
+        const { status, stderr } = backup([], { FAKE_NO_MIGRATIONS: '1' });
+
+        expect(status).toBe(0);
+        expect(stderr).toContain('no _prisma_migrations table');
+        expect(dumps()).toHaveLength(1);
+      });
+
       it('never puts anything but its own messages in the output', () => {
         const { stdout, stderr, calls } = backup([]);
 
@@ -394,6 +509,105 @@ describe.skipIf(!hasTools)(
         );
         expect(stderr).toContain('The API stays stopped');
         expect(stderr).toContain('prerestore');
+      });
+
+      const saved = () => {
+        seed(dir, 'pss-dev-20260101T000000Z.dump', 'DUMPDATA-saved', 60);
+        return [
+          '--stack',
+          'dev',
+          '--file',
+          join(dir, 'pss-dev-20260101T000000Z.dump'),
+          '--yes',
+        ];
+      };
+
+      it('blocks a backup of the same stack for the whole restore', () => {
+        const hook = `bash "${backupScript}" --stack dev --backup-dir "${dir}" > "${work}/hook.out" 2>&1; echo $? > "${work}/hook.status"`;
+
+        const { status } = restore(saved(), { FAKE_ON_DROP: hook });
+
+        expect(status).toBe(0);
+        // The backup started in the middle of the restore (after the database was dropped).
+        expect(readFileSync(join(work, 'hook.status'), 'utf8').trim()).toBe(
+          '75',
+        );
+        expect(readFileSync(join(work, 'hook.out'), 'utf8')).toContain(
+          'a backup or a restore of this stack is running',
+        );
+        expect(dumps(dir, /^pss-dev-\d.*\.dump$/)).toEqual([
+          'pss-dev-20260101T000000Z.dump',
+        ]);
+      });
+
+      it('does not start while a backup of the stack runs and changes nothing', () => {
+        mkdirSync(dir, { recursive: true });
+        const args = saved();
+        const { status, stderr } = spawnSync(
+          'bash',
+          [
+            '-c',
+            `exec 9>"${dir}/.backup.lock"; flock 9; bash "${restoreScript}" --backup-dir "${dir}" ${args.map((a) => `"${a}"`).join(' ')}; exit $?`,
+          ],
+          { encoding: 'utf8', env: env() },
+        );
+
+        expect(status).toBe(75);
+        expect(stderr).toContain(
+          'a backup or a restore of this stack is running',
+        );
+        const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean);
+        expect(destructive(calls)).toEqual([]);
+        expect(calls.some((call) => call.includes('pg_dump'))).toBe(false);
+      });
+
+      it('leaves an API that was stopped before the restore stopped', () => {
+        const { status, calls, stdout } = restore(saved(), {
+          FAKE_API_RUNNING: 'false',
+        });
+
+        expect(status).toBe(0);
+        expect(calls.some((call) => /^(stop|start) apictr/.test(call))).toBe(
+          false,
+        );
+        expect(calls.some((call) => call.includes('exec pg_restore'))).toBe(
+          true,
+        );
+        expect(stdout).toContain('leaving it stopped');
+      });
+
+      it('gives up at once when the API reports unhealthy', () => {
+        const { status, stderr, calls } = restore(saved(), {
+          FAKE_HEALTH: 'unhealthy',
+        });
+
+        expect(status).toBe(1);
+        expect(stderr).toContain('the API is unhealthy after the restore');
+        expect(
+          calls.filter((call) => call.includes('Health.Status')),
+        ).toHaveLength(1);
+      });
+
+      it('refuses to guess when more than one container matches, before changing anything', () => {
+        for (const extra of [{ FAKE_TWO_PG: '1' }, { FAKE_TWO_API: '1' }]) {
+          const { status, stderr, calls } = restore(saved(), extra);
+
+          expect(status).toBe(1);
+          expect(stderr).toContain('more than one');
+          expect(destructive(calls)).toEqual([]);
+          expect(calls.some((call) => call.includes('pg_dump'))).toBe(false);
+        }
+      });
+
+      it('refuses a dump that has no _prisma_migrations table before changing anything', () => {
+        const { status, stderr, calls } = restore(saved(), {
+          FAKE_NO_MIGRATIONS: '1',
+        });
+
+        expect(status).toBe(1);
+        expect(stderr).toContain('no _prisma_migrations table');
+        expect(destructive(calls)).toEqual([]);
+        expect(calls.some((call) => call.includes('pg_dump'))).toBe(false);
       });
 
       describe.skipIf(!hasScript)('with a terminal', () => {

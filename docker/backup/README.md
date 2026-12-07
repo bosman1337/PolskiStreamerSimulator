@@ -21,16 +21,34 @@ server is a step for DevOps, done only with the owner's consent.
   is `/srv/pss/backups/<stack>` (`--backup-dir` or `PSS_BACKUP_DIR` change it).
 - The file gets its name only after `pg_restore --list` accepted it. Dumps older than
   14 days (`--keep-days`) are deleted **after** a new one is complete, so a failing backup
-  never removes the good ones.
-- Exit codes: `0` done, `1` failure (no new file is left), `2` wrong usage, `75` another
-  run is in progress. A scheduler that shows the exit code shows a failed backup.
+  never removes the good ones. The safety dumps taken before a restore
+  (`pss-<stack>-prerestore-*`) are kept **60 days** (`--keep-prerestore-days`), because such a
+  dump can be the only copy of the data from before a failed restore.
+- A backup warns (but still saves) when the dump has no `_prisma_migrations` table, i.e. the
+  database was not migrated yet.
+- The directory is created when it is missing (mode 700, also the parents the script
+  creates). A killed run (`kill -9`, power loss) can leave a `.pss-<stack>-*.partial` file;
+  the next run removes it.
+- **One lock for backup and restore** (`.backup.lock` in the backup directory). A backup
+  cannot start while a restore of the same stack runs (it would dump a half-loaded
+  database), a restore cannot start while a backup runs, and neither can start twice.
+- More than one container that matches the stack (for example a stale stopped `api`
+  container next to the new one) is an error, not a guess: remove the stale one.
+- Exit codes: `0` done, `1` failure (no new file is left), `2` wrong usage, `75` a backup
+  or a restore of this stack is in progress. A scheduler that shows the exit code shows a
+  failed backup.
 
 ## Daily backup
 
 Copy `scripts/backup-db.sh` and `scripts/restore-db.sh` to `/srv/pss/scripts/` on the server
 (owner `pss-deploy`, mode 755). Then, as `pss-deploy`:
 
-**Cron (no sudo):** `crontab -e` and add the line from `crontab.example`.
+```bash
+mkdir -p -m 700 /srv/pss/backups     # the cron log goes here; the stack directories are made by the script
+```
+
+**Cron (no sudo):** `crontab -e` and add the line from `crontab.example` (it runs the same
+`mkdir` itself, so the first run works even if you forget the step above).
 
 **systemd timer:** a user timer runs while nobody is logged in only when *lingering* is on
 for the user, which needs one command as root, once: `sudo loginctl enable-linger pss-deploy`.
@@ -60,11 +78,15 @@ scripts/restore-db.sh --stack prod --allow-prod --file /srv/pss/backups/prod/pss
 ```
 
 It asks you to type `yes` (or pass `--yes`; without a terminal and without `--yes` it
-stops with exit code 1 and deletes nothing). Order: the dump is validated, a **safety dump
-of the current data** is taken (`pss-<stack>-prerestore-<time>.dump`), the API of the stack
-is stopped, the database is dropped and created again, the dump is loaded, the API is
-started and `/api/health` must answer 200. If a step after the safety dump fails, the API
-stays stopped and the message names the safety dump and the command that loads it back.
+stops with exit code 1 and deletes nothing). Order: the dump is validated (a valid archive
+that contains the `_prisma_migrations` table, so it is a dump of this application's
+database), the lock shared with the backup is taken, a **safety dump of the current data**
+is taken (`pss-<stack>-prerestore-<time>.dump`), the API of the stack is stopped, the
+database is dropped and created again, the dump is loaded, the API is started and
+`/api/health` must answer 200. If the API reports `unhealthy` the script stops waiting at
+once (it waits up to 90 s only while the state is `starting`). An API that was **stopped
+before** the restore stays stopped. If a step after the safety dump fails, the API stays
+stopped and the message names the safety dump and the command that loads it back.
 
 Restoring into production needs `--allow-prod` on top of the confirmation.
 

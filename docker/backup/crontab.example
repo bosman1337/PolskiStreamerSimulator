@@ -5,4 +5,7 @@
 #
 # 03:30 every day: dump the production database, delete dumps older than 14 days.
 # The output goes to a log next to the dumps; cron mails or loses it otherwise.
-30 3 * * * /srv/pss/scripts/backup-db.sh --stack prod >> /srv/pss/backups/prod.log 2>&1
+# The shell opens the log BEFORE the script runs, so the directory of the log must exist
+# already: the `mkdir` makes it (mode 700) on the first run; the script itself creates
+# /srv/pss/backups/prod.
+30 3 * * * mkdir -p -m 700 /srv/pss/backups && /srv/pss/scripts/backup-db.sh --stack prod >> /srv/pss/backups/prod.log 2>&1
