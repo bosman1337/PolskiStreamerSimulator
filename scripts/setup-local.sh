@@ -43,6 +43,7 @@ if [ "$reset" -eq 1 ]; then
       exit 1
     fi
   fi
+  echo "Deleting the local database volume..."
   "${COMPOSE[@]}" down --volumes
 fi
 
