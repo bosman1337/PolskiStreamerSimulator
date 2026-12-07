@@ -5,8 +5,8 @@
 #   - "test"
 #   - "build"
 #   - "docker (api)", "docker (game)", "docker (admin)"
-#   - "sonarqube" (skipped for pull requests from forks and Dependabot, which have
-#     no access to SONAR_TOKEN; a skipped required check counts as passed)
+#   - "sonarqube" (skipped for pull requests from forks and Dependabot, which get no
+#     OIDC token; a skipped required check counts as passed)
 #
 # Permissions are read-only. No secrets are used here, so pull requests from
 # forks run the same checks without access to anything sensitive.
@@ -165,10 +165,12 @@ jobs:
 
   # Static analysis and the coverage quality gate. It reuses the lcov reports of the
   # `test` job instead of running the tests again.
-  # Secrets are not available to pull requests from forks (and are separate for
-  # Dependabot), so the job only runs where SONAR_TOKEN exists. It uses the
-  # `pull_request` event, never `pull_request_target`, and runs no PR code with the
-  # token beyond what `test` already ran without it.
+  # Secretless analysis: the job exchanges its GitHub OIDC identity for a short-lived
+  # SonarQube Cloud token (valid 30 min, scoped to this project), so there is no
+  # long-lived SONAR_TOKEN secret. Pull requests from forks (and Dependabot) get no
+  # OIDC token, so the job only runs for same-repo pull requests and pushes. It uses
+  # the `pull_request` event, never `pull_request_target`, and runs no PR code with
+  # the token beyond what `test` already ran without it.
   sonarqube:
     name: sonarqube
     needs: test
@@ -178,6 +180,11 @@ jobs:
       github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # Needed to request the OIDC token. Not available to this job's other steps
+      # beyond the two SonarSource actions below.
+      id-token: write
     # Not under source/: sonar-project.properties lives in the repository root.
     defaults:
       run:
@@ -208,7 +215,12 @@ jobs:
             sed "s|^SF:|SF:source/apps/${app}/|" "$report" > "coverage-sonar/${app}.lcov"
           done
           ls -l coverage-sonar
+      - name: Authenticate to SonarQube Cloud (OIDC)
+        id: auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
