@@ -35,6 +35,7 @@ RUN pnpm --filter @pss/shared build && pnpm --filter @pss/api build
 # (OPS-18) can run the same image. Keep this stage above `runtime`, which must stay
 # last because it is the default target.
 FROM build AS migrate
+RUN test -f /repo/apps/api/prisma/does-not-exist.sql
 WORKDIR /repo/apps/api
 CMD ["pnpm", "migrate"]
 
