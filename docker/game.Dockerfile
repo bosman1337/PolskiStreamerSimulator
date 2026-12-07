@@ -1,9 +1,8 @@
 # syntax=docker/dockerfile:1
 # Build context: source/   ->   docker build -f docker/game.Dockerfile source
-ARG NODE_VERSION=22.23.5
-ARG NGINX_VERSION=1.30.6
+# Base images use literal tags, not ARG: Dependabot only reads literal tags in FROM.
 
-FROM node:${NODE_VERSION}-alpine AS build
+FROM node:22.23.5-alpine AS build
 # No Git hooks inside the image (the `prepare` script runs Husky).
 ENV HUSKY=0
 RUN corepack enable
@@ -13,7 +12,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store     pn
 # Vite reads @pss/shared from its TypeScript source, so shared is not built first.
 RUN pnpm --filter @pss/game build
 
-FROM nginxinc/nginx-unprivileged:${NGINX_VERSION}-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
 # Single-page app: unknown paths fall back to index.html. /api is routed by the
 # reverse proxy, not here.
 COPY <<'NGINX' /etc/nginx/conf.d/default.conf
