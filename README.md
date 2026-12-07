@@ -75,6 +75,9 @@ Ports are published on `127.0.0.1` only. Change them with `API_PORT` and
   after the first start, run `./scripts/setup-local.sh --reset`: the databases
   are created only when the volume is empty, so `pss_test` would otherwise keep
   the old names and the default test URL would stop working.
+- Check the API images the way CI does (after `docker build`, see the `docker (api)` job):
+  `./scripts/smoke-api.sh <api-image> <migrate-image>` starts PostgreSQL, applies the
+  migrations and expects `/api/health` to return `"status":"ok"` and `"database":"up"`.
 - The game and admin images are built by CI but are not part of the local stack yet.
 
 ## How changes reach the environments
