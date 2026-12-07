@@ -36,7 +36,7 @@ describe('App', () => {
 
     const status = await screen.findByText('1.2.3');
     expect(status.closest('p')?.textContent).toContain('Serwer działa');
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/health');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/BROKEN');
   });
 
   it('shows an error when the API answers with an error status', async () => {
