@@ -1,0 +1,15 @@
+# Keep the build context small and free of local state and secrets.
+# Patterns with **/ also match nested folders (apps/api/.env, apps/game/.env.local ...).
+**/node_modules
+**/dist
+**/coverage
+.git
+**/.husky
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/*.log
+**/*.test.ts
+**/*.test.tsx
