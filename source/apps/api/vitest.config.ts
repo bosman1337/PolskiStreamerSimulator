@@ -1,24 +1,19 @@
-import swc from 'unplugin-swc';
-import { defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { sharedConfig } from './vitest.shared.js';
 
+/** All tests, including the ones that need PostgreSQL. This is what CI runs. */
 export default defineConfig({
-  // esbuild does not emit decorator metadata, which Nest dependency injection
-  // needs, so SWC compiles the TypeScript instead.
-  plugins: [swc.vite({ module: { type: 'es6' } })],
-  // Use the TypeScript source of @pss/shared, so nothing has to be built first.
-  resolve: { conditions: ['@pss/source', ...defaultServerConditions] },
-  ssr: {
-    resolve: { conditions: ['@pss/source', ...defaultServerConditions] },
-  },
+  ...sharedConfig,
   test: {
-    include: ['src/**/*.test.ts'],
+    ...sharedConfig.test,
+    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+    globalSetup: ['test/global-setup.ts'],
     coverage: {
       // Always on, so a plain `pnpm test` also enforces the threshold.
       enabled: true,
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts'],
+      exclude: ['src/**/*.test.ts', 'src/generated/**'],
       // lcov is the format SonarQube reads; one report per app.
       reporter: ['text', 'lcov'],
       reportsDirectory: 'coverage',

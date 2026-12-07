@@ -29,7 +29,9 @@ describe('App', () => {
   });
 
   it('shows that the server works and its version', async () => {
-    const fetchMock = stubFetch(() => json({ status: 'ok', version: '1.2.3' }));
+    const fetchMock = stubFetch(() =>
+      json({ status: 'ok', version: '1.2.3', database: 'up' }),
+    );
     render(<App />);
 
     const status = await screen.findByText('1.2.3');

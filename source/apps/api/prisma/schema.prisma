@@ -1,0 +1,12 @@
+// Database schema of the API. The tables of the data model arrive with API-1;
+// until then the schema is empty and only proves the migration pipeline.
+// The connection string is read from DATABASE_URL in prisma.config.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

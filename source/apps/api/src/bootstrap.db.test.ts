@@ -25,6 +25,7 @@ describe('bootstrap', () => {
     expect(await response.json()).toEqual({
       status: 'ok',
       version: apiPackage.version,
+      database: 'up',
     });
   });
 });

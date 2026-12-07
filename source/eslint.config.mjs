@@ -12,7 +12,7 @@ import tseslint from 'typescript-eslint';
 // Per-app blocks below: React + JSX accessibility for the game and the panel,
 // Node for the API.
 export default defineConfig(
-  globalIgnores(['**/dist/**', '**/coverage/**']),
+  globalIgnores(['**/dist/**', '**/coverage/**', '**/generated/**']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {
