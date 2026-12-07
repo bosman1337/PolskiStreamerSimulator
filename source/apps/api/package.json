@@ -24,7 +24,6 @@
     "@prisma/client": "7.10.1",
     "@pss/shared": "workspace:*",
     "pg": "^8.23.1",
-    "prisma": "7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -36,6 +35,7 @@
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "catalog:",
     "light-my-request": "^6.8.1",
+    "prisma": "7.10.1",
     "typescript": "catalog:",
     "unplugin-swc": "^1.5.0",
     "vite": "^8.4.1",
