@@ -5,8 +5,8 @@
 #   lockfile together with package.json).
 # - github-actions: actions are pinned to full commit SHAs with a `# vX` comment;
 #   Dependabot updates the SHA and the comment together.
-# - docker / docker-compose: base images in docker/ and the postgres image in
-#   docker/compose.local.yml.
+# - docker / docker-compose: base images in docker/ (literal tags in FROM; Dependabot
+#   does not follow ARG) and the postgres image in docker/compose.local.yml.
 # All pull requests target develop. Pull requests from Dependabot run the same CI;
 # the `sonarqube` job is skipped for them (no OIDC token), which a required check
 # treats as passed.
@@ -60,6 +60,8 @@ updates:
       time: '06:00'
       timezone: Europe/Warsaw
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: 'chore(docker)'
     ignore:
@@ -76,6 +78,8 @@ updates:
       time: '06:00'
       timezone: Europe/Warsaw
     open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: 'chore(docker)'
     ignore:
