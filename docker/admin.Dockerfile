@@ -12,7 +12,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store     pn
 # Vite reads @pss/shared from its TypeScript source, so shared is not built first.
 RUN pnpm --filter @pss/admin build
 
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine AS runtime
 # Single-page app: unknown paths fall back to index.html. /api is routed by the
 # reverse proxy, not here.
 COPY <<'NGINX' /etc/nginx/conf.d/default.conf
