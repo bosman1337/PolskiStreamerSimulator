@@ -163,7 +163,8 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-  # Static analysis and the coverage quality gate. It reuses the lcov reports of the
+  # Static analysis and the coverage quality gate. The job waits for the gate result
+  # and fails when the gate fails (80% coverage on new code, set by the "Sonar way" gate). It reuses the lcov reports of the
   # `test` job instead of running the tests again.
   # Secretless analysis: the job exchanges its GitHub OIDC identity for a short-lived
   # SonarQube Cloud token (valid 30 min, scoped to this project), so there is no
@@ -224,3 +225,5 @@ jobs:
           args: >
             -Dsonar.organization=${{ steps.auth.outputs.organization }}
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
