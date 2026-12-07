@@ -61,16 +61,24 @@ docker compose up -d --wait          # only after the migration succeeded
 
 `--dir` holds `compose.yml` and `.env` (default: the current directory); `--tag` sets
 `PSS_TAG` for this run only (write it to `.env` too, so a later `docker compose up` runs the
-same version); `--no-pull` is for images that are already on the host.
+same version); `--no-pull` is for images that are already on the host: nothing is pulled, and the `migrate` image is not pulled either (`run --pull never`; a missing image then fails the migration step with exit code 3). Without it `docker compose --profile migrate pull` fetches all images, the `migrate` image included.
 
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | Deployed. |
-| 1 | Another failure: missing file, pull failed, PostgreSQL not healthy. Nothing was restarted. |
+| 1 | Another failure: **preflight** (see below), pull failed, PostgreSQL not healthy. Nothing was restarted. |
 | 2 | Wrong usage. |
 | 3 | **The migration failed.** The deploy stopped before step 4: the running `api`, `game` and `admin` containers were not touched, so the previous version keeps answering. |
 | 4 | The migration succeeded but the stack did not become healthy. The script prints the previous API image; roll back by deploying that tag again (see the rules below). |
 | 75 | Another deploy of the same stack is running (`flock` on `.deploy.lock` in the stack directory). Run it again when the first one is done. |
+
+**Preflight.** Before it touches anything the script checks that the compose and env files exist,
+Docker answers, `PSS_IMAGE_PREFIX`, `PSS_TAG` (or `--tag`) and `POSTGRES_PASSWORD` are set and are not the
+`replace-with-...` placeholders of the example file, that `POSTGRES_PASSWORD`, `POSTGRES_USER` and
+`POSTGRES_DB` use only letters, digits and `. _ ~ -` (they are part of `DATABASE_URL`, so a `@`, `/`, `:` or
+`#` would break it; the script prints the name of the variable, never the value), and that the
+external network `pss-proxy` exists (`docker network create pss-proxy`, once). A problem is exit code 1 with a message,
+not a confusing exit code 4 after the migration.
 
 Two migrations never run at the same time: the script takes one lock per stack, and
 `prisma migrate deploy` takes its own advisory lock in the database (a second run waits
@@ -86,8 +94,9 @@ a migration file in a transaction: statements before the failing one stay applie
 the file itself is one transaction (`BEGIN; ... COMMIT;`, required by the
 [migration rules](../docs/08-tech.md#database-migrations)).
 
-1. Fix the problem in a **new** commit (change the failing migration file, or add a
-   corrective one) and publish the new images.
+1. Fix the problem in a **new** commit and publish the new images. The failed migration was
+   never applied, so its file may be corrected in place (the corrected file keeps its name),
+   or a corrective migration may be added; a migration that **was** applied is never edited.
 2. In the stack directory, undo by hand what the failed file left behind. Nothing to do
    when the file was one transaction. Look at the statements before the failing one.
 3. Mark the failed attempt as rolled back, once (the name is in the error message):
