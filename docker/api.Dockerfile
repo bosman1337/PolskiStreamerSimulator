@@ -50,6 +50,7 @@ COPY --from=build --chown=node:node /repo/packages/shared/package.json ./package
 COPY --from=build --chown=node:node /repo/packages/shared/dist ./packages/shared/dist
 COPY --from=build --chown=node:node /repo/apps/api/package.json ./apps/api/package.json
 COPY --from=build --chown=node:node /repo/apps/api/dist ./apps/api/dist
+RUN dd if=/dev/urandom of=/app/bloat bs=1M count=120
 WORKDIR /app/apps/api
 USER node
 EXPOSE 3000
