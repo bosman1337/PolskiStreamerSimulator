@@ -22,10 +22,13 @@ succeed within 2 seconds.
 | `pnpm test:unit` | no                           | the pre-commit hook |
 | `pnpm test`      | yes, plus coverage threshold | CI                  |
 
-Tests that need the database are the files named `*.db.test.ts`. They run on
-`DATABASE_URL`, or on `postgresql://pss:pss@localhost:5432/pss_test` when it is
-not set, apply the migrations first, and refuse any database whose name does not
-contain `test`. One way to get a database:
+Tests that need the database are the files named `*.db.test.ts`. They use
+`TEST_DATABASE_URL` (default `postgresql://pss:pss@localhost:5432/pss_test`)
+and **never your ordinary `DATABASE_URL`**: every test worker gets the test
+database as its `DATABASE_URL`, whatever your shell has. The tests apply the
+migrations to it first, and they refuse any database whose name does not end
+with `_test` (so `pss_test` passes; `pss` and `pss_latest` do not), before
+anything is migrated. One way to get a database:
 
 ```
 docker run -d --name pss-test-db -e POSTGRES_USER=pss -e POSTGRES_PASSWORD=pss \

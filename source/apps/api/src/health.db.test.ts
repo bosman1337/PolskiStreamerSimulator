@@ -1,9 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { HEALTH_PATH } from '@pss/shared';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import apiPackage from '../package.json' with { type: 'json' };
+import { get } from '../test/inject.js';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 
@@ -23,7 +23,7 @@ describe(`GET ${HEALTH_PATH} with the test database`, () => {
   });
 
   it('reports the database as up', async () => {
-    const response = await request(app.getHttpServer()).get(HEALTH_PATH);
+    const response = await get(app, HEALTH_PATH);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({

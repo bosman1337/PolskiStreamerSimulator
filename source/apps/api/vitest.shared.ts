@@ -14,7 +14,8 @@ export const sharedConfig = {
     resolve: { conditions: ['@pss/source', ...defaultServerConditions] },
   },
   test: {
-    // Never connected to by unit tests; DB tests use it for real.
+    // Every test worker gets the test database as DATABASE_URL, whatever the
+    // shell has. Unit tests never connect to it; DB tests do.
     env: { DATABASE_URL: testDatabaseUrl() },
   },
 } satisfies ViteUserConfig;

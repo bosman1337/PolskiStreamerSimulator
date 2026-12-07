@@ -1,16 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { HEALTH_PATH, isHealthResponse } from '@pss/shared';
-import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import apiPackage from '../package.json' with { type: 'json' };
+import { get } from '../test/inject.js';
 import { AppModule } from './app.module.js';
 import { configureApp } from './configure-app.js';
 import { DatabaseService } from './database/database.service.js';
 
 let app: INestApplication | undefined;
 
-/** The whole app with a database that is either up or down. */
+/** The whole app, with a database that is either up or down. */
 async function startApp(databaseIsUp: boolean): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(DatabaseService)
@@ -28,9 +28,7 @@ afterEach(async () => {
 
 describe(`GET ${HEALTH_PATH}`, () => {
   it('answers 200 with the status, the version and the database state', async () => {
-    const response = await request((await startApp(true)).getHttpServer()).get(
-      HEALTH_PATH,
-    );
+    const response = await get(await startApp(true), HEALTH_PATH);
 
     expect(response.status).toBe(200);
     expect(isHealthResponse(response.body)).toBe(true);
@@ -42,9 +40,7 @@ describe(`GET ${HEALTH_PATH}`, () => {
   });
 
   it('answers 503 when the database does not answer', async () => {
-    const response = await request((await startApp(false)).getHttpServer()).get(
-      HEALTH_PATH,
-    );
+    const response = await get(await startApp(false), HEALTH_PATH);
 
     expect(response.status).toBe(503);
     expect(isHealthResponse(response.body)).toBe(true);
@@ -56,9 +52,7 @@ describe(`GET ${HEALTH_PATH}`, () => {
   });
 
   it('answers 404 outside the /api prefix', async () => {
-    const response = await request((await startApp(true)).getHttpServer()).get(
-      '/health',
-    );
+    const response = await get(await startApp(true), '/health');
 
     expect(response.status).toBe(404);
   });

@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { assertTestDatabase, testDatabaseUrl } from './test-database.js';
+import { testDatabaseUrl } from './test-database.js';
 
 /** Brings the test database to the latest migration before the DB tests run. */
 export default function setup(): void {
+  // Validates the name first: nothing below runs on a database that is not a
+  // test database.
   const url = testDatabaseUrl();
-  assertTestDatabase(url);
 
   const require = createRequire(import.meta.url);
   const prismaCli = join(
@@ -26,7 +27,7 @@ export default function setup(): void {
         : '';
     throw new Error(
       'Could not migrate the test database. Is PostgreSQL running and is ' +
-        'DATABASE_URL right? Start one with:\n' +
+        'TEST_DATABASE_URL right? Start one with:\n' +
         '  docker run -d --name pss-test-db -e POSTGRES_USER=pss ' +
         '-e POSTGRES_PASSWORD=pss -e POSTGRES_DB=pss_test -p 5432:5432 postgres:17-alpine\n' +
         output,
