@@ -43,6 +43,9 @@
     "vitest": "^5.1.2"
   },
   "pnpm": {
+    "overrides": {
+      "effect": "3.22.1"
+    },
     "peerDependencyRules": {
       "allowedVersions": {
         "eslint-plugin-jsx-a11y>eslint": "10"
