@@ -64,7 +64,7 @@ Ports are published on `127.0.0.1` only. Change them with `API_PORT` and
 - Stop the stack: `docker compose --env-file .env -f docker/compose.local.yml down`
 - Start from an empty database: `./scripts/setup-local.sh --reset`. It deletes
   the database volume (all data in `pss` and `pss_test`) and asks you to type
-  `yes` first; add `--yes` to skip the question in scripts.
+  `yes` first; add `--yes` (or `-y`) to skip the question in scripts.
 - Run the tests on your machine (stack must be running): `cd source && pnpm install && pnpm test`.
   The tests do not read `.env`. They use the `TEST_DATABASE_URL` environment
   variable if it is set and otherwise the default
