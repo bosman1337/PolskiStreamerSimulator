@@ -67,6 +67,7 @@ source/
   eslint.config.mjs       the one ESLint configuration
   .prettierrc.json        the one Prettier configuration
   .husky/pre-commit       the one pre-commit hook
+  tooling/                tests of the repository tooling (the ESLint per-app blocks)
   apps/game/              React game
   apps/admin/             React admin panel
   apps/api/               NestJS API
