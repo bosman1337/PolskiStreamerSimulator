@@ -4,37 +4,47 @@
 # What it does (every step is safe to run again; a step that is already done is skipped):
 #   1. installs Docker and the Compose plugin from the Ubuntu repositories
 #   2. creates the deployment user (key-only login, member of the docker group)
-#   3. makes sure SSH accepts keys only (password login off) - but only after a key
-#      for the deployment user exists, so you cannot lock yourself out
-#   4. firewall (ufw): allows 22, 80 and 443 BEFORE it is switched on
-#   5. automatic security updates (unattended-upgrades)
-#   6. one folder per environment: /srv/pss/dev and /srv/pss/prod
+#   3. installs the public key for that user, after checking that it is a valid key
+#   4. SSH hardening (password and keyboard-interactive login off) - ONLY in a second run,
+#      with HARDEN_SSH=1 and VERIFIED_KEY_LOGIN=1, i.e. after you logged in as the
+#      deployment user with the key in a NEW session. This is the two-step rule: the first
+#      run never changes how you log in.
+#   5. firewall (ufw): allows 22, 80 and 443 BEFORE it is switched on
+#   6. automatic security updates (unattended-upgrades)
+#   7. one folder per environment: /srv/pss/dev and /srv/pss/prod
 #
 # What it does NOT do: it never touches k3s, WireGuard or other services. To remove a
 # previous k3s/WireGuard installation use scripts/server-cleanup-k3s.sh (destructive).
 #
-# Usage (as root or through sudo):
-#   sudo DEPLOY_SSH_PUBKEY="ssh-ed25519 AAAA... deploy@ci" ./server-setup.sh
-#   sudo DEPLOY_SSH_PUBKEY_FILE=/path/to/key.pub ./server-setup.sh
+# Two-step usage:
+#   Step 1 (install, keeps password login):
+#     sudo DEPLOY_SSH_PUBKEY_FILE=/home/you/key.pub ./server-setup.sh
+#   Step 2, only after a successful key login in a NEW session as the deployment user:
+#     sudo HARDEN_SSH=1 VERIFIED_KEY_LOGIN=1 DEPLOY_SSH_PUBKEY_FILE=/home/you/key.pub ./server-setup.sh
 #
 # DEPLOY_SSH_PUBKEY is a PUBLIC key. Never put a private key or a password in this
 # script, in an environment file or in the repository.
 #
 # Variables (all optional except the public key on the first run):
-#   DEPLOY_USER        name of the deployment user              (default: deploy)
-#   DEPLOY_SSH_PUBKEY  public key to install for that user
-#   DEPLOY_SSH_PUBKEY_FILE  file with that public key
-#   APP_ROOT           parent of the environment folders        (default: /srv/pss)
-#   ENVIRONMENTS       space separated environment names        (default: "dev prod")
+#   DEPLOY_USER              name of the deployment user             (default: deploy)
+#   DEPLOY_SSH_PUBKEY        public key to install for that user (one line)
+#   DEPLOY_SSH_PUBKEY_FILE   file with that public key (one line)
+#   HARDEN_SSH               1 = turn password login off (also needs VERIFIED_KEY_LOGIN=1)
+#   VERIFIED_KEY_LOGIN       1 = you confirmed a key login as the deployment user
+#   APP_ROOT                 parent of the environment folders       (default: /srv/pss)
+#   ENVIRONMENTS             space separated environment names       (default: "dev prod")
 set -euo pipefail
 
 DEPLOY_USER="${DEPLOY_USER:-deploy}"
 APP_ROOT="${APP_ROOT:-/srv/pss}"
 ENVIRONMENTS="${ENVIRONMENTS:-dev prod}"
+HARDEN_SSH="${HARDEN_SSH:-0}"
+VERIFIED_KEY_LOGIN="${VERIFIED_KEY_LOGIN:-0}"
 export DEBIAN_FRONTEND=noninteractive
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+sshd_value() { sshd -T | awk -v k="$1" 'tolower($1)==k{print tolower($2)}'; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo ./server-setup.sh)"
 . /etc/os-release
@@ -44,7 +54,7 @@ log "System: ${PRETTY_NAME}"
 # --- 1. Docker + Compose plugin -------------------------------------------------
 log "Docker and the Compose plugin"
 apt-get update -qq
-apt-get install -y -qq docker.io docker-compose-v2 curl ca-certificates >/dev/null
+apt-get install -y -qq docker.io docker-compose-v2 curl ca-certificates openssh-client >/dev/null
 systemctl enable --now docker >/dev/null
 
 # --- 2. Deployment user -----------------------------------------------------------
@@ -55,6 +65,8 @@ fi
 usermod -aG docker "${DEPLOY_USER}"   # note: docker group access is root-equivalent
 passwd -l "${DEPLOY_USER}" >/dev/null 2>&1 || true   # no password login, ever
 
+# --- 3. Public key: validated before it is installed ------------------------------------
+log "Public key for '${DEPLOY_USER}'"
 PUBKEY="${DEPLOY_SSH_PUBKEY:-}"
 if [ -z "${PUBKEY}" ] && [ -n "${DEPLOY_SSH_PUBKEY_FILE:-}" ]; then
   PUBKEY="$(cat "${DEPLOY_SSH_PUBKEY_FILE}")"
@@ -64,36 +76,45 @@ AUTH="${HOME_DIR}/.ssh/authorized_keys"
 install -d -m 700 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" "${HOME_DIR}/.ssh"
 touch "${AUTH}"
 if [ -n "${PUBKEY}" ]; then
+  [ "$(printf '%s\n' "${PUBKEY}" | wc -l)" -eq 1 ] || die "the public key must be exactly one line"
+  TMPKEY="$(mktemp)"
+  trap 'rm -f "${TMPKEY}"' EXIT
+  printf '%s\n' "${PUBKEY}" > "${TMPKEY}"
+  # ssh-keygen parses the key itself: a placeholder or a broken line is rejected here.
+  ssh-keygen -l -f "${TMPKEY}" >/dev/null 2>&1 || die "DEPLOY_SSH_PUBKEY is not a valid public key"
   case "${PUBKEY}" in
-    ssh-*|ecdsa-*|sk-*) ;;
-    *) die "DEPLOY_SSH_PUBKEY does not look like a public key" ;;
+    *PRIVATE*|*"BEGIN OPENSSH"*) die "this looks like a PRIVATE key; only the .pub file may be used" ;;
   esac
   grep -qxF "${PUBKEY}" "${AUTH}" || printf '%s\n' "${PUBKEY}" >> "${AUTH}"
+  echo "key accepted: $(ssh-keygen -lf "${TMPKEY}" | awk '{print $2, $NF}')"
 fi
 chown "${DEPLOY_USER}:${DEPLOY_USER}" "${AUTH}"
 chmod 600 "${AUTH}"
 HAVE_KEY=0
 [ -s "${AUTH}" ] && HAVE_KEY=1
 
-# --- 3. SSH: keys only --------------------------------------------------------------
+# --- 4. SSH: keys only, second step only -----------------------------------------------
 log "SSH: key-only login"
-if [ "${HAVE_KEY}" -eq 1 ]; then
-  DROPIN=/etc/ssh/sshd_config.d/20-pss-keys-only.conf
-  # sshd uses the FIRST value it reads, files in sshd_config.d are read in name order,
-  # so the effective value is checked afterwards instead of assumed.
-  if [ "$(sshd -T | awk '$1=="passwordauthentication"{print $2}')" != "no" ]; then
-    printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "${DROPIN}"
-    sshd -t || { rm -f "${DROPIN}"; die "sshd config is invalid, change reverted"; }
-    systemctl reload ssh
+DROPIN=/etc/ssh/sshd_config.d/20-pss-keys-only.conf
+if [ "${HARDEN_SSH}" = "1" ]; then
+  [ "${HAVE_KEY}" -eq 1 ] || die "HARDEN_SSH=1 but no key is installed for ${DEPLOY_USER}"
+  [ "${VERIFIED_KEY_LOGIN}" = "1" ] \
+    || die "HARDEN_SSH=1 needs VERIFIED_KEY_LOGIN=1: log in with the key in a NEW session first"
+  printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "${DROPIN}"
+  sshd -t || { rm -f "${DROPIN}"; die "sshd config is invalid, change reverted"; }
+  systemctl reload ssh
+  # sshd reads the FIRST value per keyword, so the EFFECTIVE values are checked, not assumed.
+  if [ "$(sshd_value passwordauthentication)" != "no" ] \
+     || [ "$(sshd_value kbdinteractiveauthentication)" != "no" ]; then
+    rm -f "${DROPIN}"; systemctl reload ssh
+    die "password or keyboard-interactive login is still enabled; drop-in reverted"
   fi
-  [ "$(sshd -T | awk '$1=="passwordauthentication"{print $2}')" = "no" ] \
-    || die "password login is still enabled; a file with a lower number overrides ours"
+  echo "hardened: passwordauthentication=no, kbdinteractiveauthentication=no"
 else
-  echo "SKIPPED: no public key for ${DEPLOY_USER}; password login left as it is."
-  echo "         Run again with DEPLOY_SSH_PUBKEY set, and test the key login first."
+  echo "password login left as it is (step 1). Second run: HARDEN_SSH=1 VERIFIED_KEY_LOGIN=1"
 fi
 
-# --- 4. Firewall -------------------------------------------------------------------------
+# --- 5. Firewall -------------------------------------------------------------------------
 log "Firewall (ufw): 22, 80, 443"
 apt-get install -y -qq ufw >/dev/null
 ufw default deny incoming >/dev/null
@@ -102,12 +123,12 @@ ufw default allow outgoing >/dev/null
 for port in 22 80 443; do ufw allow "${port}/tcp" >/dev/null; done
 ufw --force enable >/dev/null
 
-# --- 5. Automatic security updates ---------------------------------------------------------
+# --- 6. Automatic security updates ---------------------------------------------------------
 log "Automatic security updates"
 apt-get install -y -qq unattended-upgrades >/dev/null
 systemctl enable --now unattended-upgrades >/dev/null
 
-# --- 6. Environment folders -------------------------------------------------------------------
+# --- 7. Environment folders -------------------------------------------------------------------
 log "Folders under ${APP_ROOT}"
 install -d -m 755 "${APP_ROOT}"
 for env in ${ENVIRONMENTS}; do
@@ -119,6 +140,9 @@ log "Summary"
 docker --version
 docker compose version
 ufw status | sed -n '1,12p'
-printf 'sshd passwordauthentication: %s\n' "$(sshd -T | awk '$1=="passwordauthentication"{print $2}')"
+printf 'sshd passwordauthentication: %s, kbdinteractiveauthentication: %s\n' \
+  "$(sshd_value passwordauthentication)" "$(sshd_value kbdinteractiveauthentication)"
+echo "listening sockets (should be only 22, 80, 443 on public addresses):"
+ss -ltnH | awk '{print "  " $4}'
 ls -ld "${APP_ROOT}"/*
-echo "Done. Before closing this session, open a NEW session as ${DEPLOY_USER} with the key."
+echo "Done. Before the second run, open a NEW session as ${DEPLOY_USER} with the key."
