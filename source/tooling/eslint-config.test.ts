@@ -1,12 +1,23 @@
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 // Guards the per-app blocks of the one ESLint file (source/eslint.config.mjs).
 // Each case lints a snippet as if it lived in an app and checks which rules fire.
 const eslint = new ESLint({
   cwd: fileURLToPath(new URL('..', import.meta.url)),
 });
+
+// The first lint of a process loads the whole config and every plugin. On a busy
+// or CPU-limited machine that took up to 22 s, against vitest's default of 5 s.
+// Warm ESLint up once in a hook with a generous timeout and give the cases of
+// this file more room too. Local to this file, not a global setting.
+const COLD_START_TIMEOUT_MS = 60_000;
+vi.setConfig({ testTimeout: 30_000, hookTimeout: COLD_START_TIMEOUT_MS });
+
+beforeAll(async () => {
+  await eslint.lintText('export {};\n', { filePath: 'apps/api/src/warm.ts' });
+}, COLD_START_TIMEOUT_MS);
 
 async function ruleIds(code: string, filePath: string) {
   const [result] = await eslint.lintText(code, { filePath });
@@ -64,8 +75,22 @@ describe('per-app scoping', () => {
     );
   });
 
-  it('applies the Node rules to the API only', async () => {
-    const code = "import fs from 'node:fs'; export const f = fs;\n";
-    expect(await ruleIds(code, 'apps/api/src/ok.ts')).toEqual([]);
+  // `new Buffer()` is deprecated: n/no-deprecated-api flags it. Valid imports
+  // would lint clean even with the n/* rules switched off, so a real violation
+  // is the only way to prove that the Node block is active.
+  const deprecatedBuffer = 'export const b = new Buffer(16);\n';
+
+  it('applies the Node rules to the API', async () => {
+    expect(await ruleIds(deprecatedBuffer, 'apps/api/src/broken.ts')).toContain(
+      'n/no-deprecated-api',
+    );
   });
+
+  it.each(['apps/game/src/ok.ts', 'apps/admin/src/ok.ts'])(
+    'does not apply the Node rules to %s',
+    async (filePath) => {
+      const ids = await ruleIds(deprecatedBuffer, filePath);
+      expect(ids.filter((id) => id?.startsWith('n/'))).toEqual([]);
+    },
+  );
 });
