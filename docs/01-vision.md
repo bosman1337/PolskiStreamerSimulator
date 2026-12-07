@@ -49,6 +49,7 @@ the roll.
   against about 65 used per career, and different situations depending on odklejka.
 - Players compare results through the online ranking.
 - New content is added through the admin panel without changing code.
+- The game is usable by people with disabilities (WCAG 2.0, see `07-ui.md`).
 
 ## Non-goals for the first version (decided)
 

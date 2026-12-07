@@ -18,6 +18,7 @@ Game:
 - Stream-window look with chat messages depending on odklejka.
 - Three themes: Windows 98, Początkujący streamer (dark), Profesjonalny streamer
   (light).
+- Accessibility to WCAG 2.0 AA in the game and the admin panel.
 - Career summary with a component score.
 - Online ranking in one table with a difficulty multiplier, nick entry without
   accounts.
@@ -34,7 +35,9 @@ Admin panel:
 
 Infrastructure:
 
-- React game, React admin panel, NestJS API, PostgreSQL in one repository.
+- React game, React admin panel, NestJS API, PostgreSQL in one repository: code in
+  `source/`, helper scripts in `scripts/`, Docker files in `docker/`, workflows in
+  `.github/workflows/`.
 - Docker Compose on the owner's VPS, dev and production environments.
 - GitHub Actions with git-flow: merge to `develop` deploys dev, merge to `main`
   deploys production.

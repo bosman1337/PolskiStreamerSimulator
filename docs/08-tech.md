@@ -39,13 +39,62 @@ Chosen stack (decided):
 Builder's calls (approved by the owner):
 
 - TypeScript in all three apps.
-- One repository with workspaces: `apps/game`, `apps/admin`, `apps/api`,
-  `packages/shared` (types shared between the API and both frontends).
+- One repository with workspaces (layout below).
 - Vite for both React apps.
 - Game rules (dice, result tiers, effects, weekly settlement, situation drawing,
   score) are a pure module inside the API with no framework or database
   dependencies. Randomness is passed in, so tests can fix the rolls.
 - ORM and migration tool: the builder's choice.
+
+## Repository layout
+
+The top-level folders were created by the owner (decided):
+
+| Folder | Holds | State |
+|--------|-------|-------|
+| `source/` | All application code | Decided |
+| `scripts/` | Helper scripts | Decided |
+| `docker/` | Everything Docker | Decided |
+| `.github/workflows/` | GitHub Actions workflows, in the folder GitHub requires | Decided |
+| `docs/` | This documentation | Decided |
+
+What goes inside (builder's reading of the owner's layout):
+
+```
+source/
+  package.json            workspace root; all installs and builds run from here
+  pnpm-workspace.yaml     the list of workspaces
+  eslint.config.mjs       the one ESLint configuration
+  .prettierrc.json        the one Prettier configuration
+  .husky/pre-commit       the one pre-commit hook
+  apps/game/              React game
+  apps/admin/             React admin panel
+  apps/api/               NestJS API
+  packages/shared/        types shared between the API and both frontends
+scripts/                  database backup and restore, deployment helpers,
+                          local setup
+docker/
+  game.Dockerfile         one Dockerfile per app; the build context is source/
+  admin.Dockerfile
+  api.Dockerfile
+  compose.local.yml       local development (API + PostgreSQL)
+  compose.dev.yml         dev environment on the VPS
+  compose.prod.yml        production on the VPS
+  proxy/                  reverse proxy configuration
+.github/workflows/
+  pull-request.yml        checks on every pull request
+  deploy-dev.yml          on merge to develop
+  deploy-prod.yml         on merge to main
+docs/
+```
+
+File names inside the folders are the builder's call. Two consequences of keeping
+the code in `source/` rather than at the repository root:
+
+- The Git hooks live at the repository root while `package.json` lives in
+  `source/`, so Husky is set up from `source/` to install its hooks one level up.
+- Workflows and Dockerfiles use `source/` as their working directory and build
+  context.
 
 ## Career state without accounts (decided)
 
@@ -171,6 +220,10 @@ browser. Details of masking are in `10-admin-panel.md`.
 | Unit tests | The game rules module: check procedure including natural 1 and 20, effects and their limits, weekly settlement order, situation drawing, score formula |
 | API tests | Career flow against a test database, step-order enforcement, admin authentication including forced password change and lockout |
 | End-to-end smoke test | One short career played through the browser from entry modal to ranking |
+| Accessibility lint | The ESLint accessibility plugin for JSX runs on both React apps, in the pre-commit hook and in CI |
+| Automated accessibility checks | Component tests and the end-to-end test run an automated WCAG 2.0 AA check (axe) on every screen, in each of the three themes; a violation fails the build |
+| Contrast of theme colours | The colour pairs of each theme are checked against the required contrast by a test |
+| Manual check before launch | One pass through a whole career with the keyboard only and one with a screen reader; automated tools find only part of the problems |
 
 ## Hosting and deployment
 
@@ -205,6 +258,14 @@ environment variable.
 | Checks on every pull request | Lint, type check, unit tests, API tests, coverage threshold, build of all three apps; a failed check blocks the merge | Decided |
 | Pre-commit hook | Husky runs `lint --fix` and the tests before every commit; a failure stops the commit | Decided |
 | Pre-commit scope | Lint and auto-fix run on the staged files only (lint-staged); the tests run are the fast unit tests. API and end-to-end tests run in CI, so a commit stays quick | Decided |
+| Package manager | pnpm for every project, as one pnpm workspace rooted in `source/`. The version is pinned in `packageManager` | Decided |
+| Number of hooks | One Husky for the whole repository. Git has a single hooks folder per repository, so separate hooks per project are not possible; the one hook covers all projects | Builder's call |
+| ESLint and Prettier | One configuration of each, in `source/`, shared by all projects. Rules that apply to one app only (React for the game and the panel, Node for the API) go into a block of the same ESLint file limited to that app's folder. Formatting is identical everywhere | Builder's call |
+| What the hook does, in order | `eslint --fix` then `prettier --write` on staged code files, `prettier --write` on staged JSON, CSS, HTML and YAML files, then the unit tests | Builder's call |
+| Files outside `source/` | Not touched by the hook; documentation in `docs/` is not reformatted | Builder's call |
+| Test runner | Vitest, run from the workspace root | Builder's call |
+| TypeScript version | The 6.0 line, because the TypeScript plugin for ESLint does not support TypeScript 7 yet | Builder's call |
+| Hooks in CI and Docker builds | Installing dependencies there sets `HUSKY=0`, so no Git hooks are installed | Builder's call |
 | Test coverage | At least 80% of the code is covered by tests | Decided |
 | How coverage is enforced | Measured as line coverage separately for the game, the admin panel and the API. The test run fails below 80%, in CI and in the SonarQube quality gate | Decided |
 | Static analysis | SonarQube quality gate on pull requests | Decided |
