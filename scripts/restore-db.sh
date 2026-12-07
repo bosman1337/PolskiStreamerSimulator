@@ -5,11 +5,14 @@
 #   scripts/restore-db.sh --stack dev --file /srv/pss/backups/dev/pss-dev-<time>.dump
 #   scripts/restore-db.sh --copy-prod-to-dev          # newest production dump into dev
 #
-# Order: the dump is checked (pg_restore --list), you confirm, a safety dump of the
-# CURRENT database is taken (file name has "prerestore"), the API of the stack is
-# stopped, the database is dropped and created again, the dump is loaded and the API is
-# started again and must become healthy. When a step after the safety dump fails, the API
-# stays stopped and the safety dump is named in the message, so nothing is lost.
+# Order: the dump is checked (pg_restore --list, and it must contain the Prisma
+# _prisma_migrations table, i.e. be a dump of this application), you confirm, the lock
+# shared with backup-db.sh is taken (no backup can start until the restore ends), a
+# safety dump of the CURRENT database is taken (file name has "prerestore"), the API of
+# the stack is stopped, the database is dropped and created again, the dump is loaded and
+# the API is started again and must become healthy. An API that was NOT running before
+# the restore is left stopped. When a step after the safety dump fails, the API stays
+# stopped and the safety dump is named in the message, so nothing is lost.
 # No password is used: everything runs inside the PostgreSQL container over its local
 # socket, the dump is passed on its standard input.
 #
@@ -28,7 +31,8 @@
 # cannot work on a newer schema.
 #
 # Exit codes: 0 done; 1 failure or not confirmed (without a terminal and without
-#             --yes nothing is deleted); 2 wrong usage; 75 another restore is running.
+#             --yes nothing is deleted); 2 wrong usage; 75 a backup or a restore of
+#             this stack is running.
 set -euo pipefail
 
 stack=""
@@ -76,20 +80,28 @@ fi
 command -v flock >/dev/null 2>&1 || { fail "flock (util-linux) is required"; exit 1; }
 docker info >/dev/null 2>&1 || { fail "cannot talk to Docker"; exit 1; }
 
+# The container of a service of the stack: none gives an empty answer, more than one is an
+# error (a stale container must not be picked by chance; remove it first).
 container_of() {
-  docker ps --all --quiet \
+  local found
+  found="$(docker ps "${@:2}" --quiet \
     --filter "label=com.docker.compose.project=pss-${stack}" \
-    --filter "label=com.docker.compose.service=$1" | head -n 1
+    --filter "label=com.docker.compose.service=$1")"
+  if [ -n "$found" ] && [ "$(printf '%s\n' "$found" | wc -l)" -gt 1 ]; then
+    fail "more than one $1 container matches stack ${stack}; remove the stale one and run again"
+    exit 1
+  fi
+  printf '%s' "$found"
 }
-postgres="$(docker ps --quiet \
-  --filter "label=com.docker.compose.project=pss-${stack}" \
-  --filter "label=com.docker.compose.service=postgres" | head -n 1)"
+postgres="$(container_of postgres)"
 [ -n "$postgres" ] || { fail "no running PostgreSQL container for stack ${stack} (project pss-${stack})"; exit 1; }
-api="$(container_of api)"
+api="$(container_of api --all)"
 
-# Nothing is changed before the dump is known to be a valid archive.
-docker exec -i "$postgres" pg_restore --list < "$file" >/dev/null \
+# Nothing is changed before the dump is known to be a valid archive of this application.
+listing="$(docker exec -i "$postgres" pg_restore --list < "$file")" \
   || { fail "not a valid dump (pg_restore --list failed): $file"; exit 1; }
+grep -q 'TABLE public _prisma_migrations' <<<"$listing" \
+  || { fail "the dump has no _prisma_migrations table, so it is not a dump of this application's database: $file"; exit 1; }
 
 database="$(docker exec "$postgres" printenv POSTGRES_DB)"
 if [ "$assume_yes" -ne 1 ]; then
@@ -106,13 +118,16 @@ fi
 
 umask 077
 mkdir -p "$backup_dir"
-exec 8>"$backup_dir/.restore.lock"
-flock --nonblock 8 || { fail "another restore of this stack is running"; exit 75; }
+# The same lock file as backup-db.sh: no backup (for example the daily one from cron)
+# can dump a half-loaded database, and two restores cannot run together.
+exec 8>"$backup_dir/.backup.lock"
+flock --nonblock 8 || { fail "a backup or a restore of this stack is running"; exit 75; }
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 log "1/4 safety dump of the current ${stack} database"
 safety_before="$(find "$backup_dir" -maxdepth 1 -name "pss-${stack}-prerestore-*.dump" 2>/dev/null | sort | tail -n 1)"
-"$here/backup-db.sh" --stack "$stack" --backup-dir "$backup_dir" --label prerestore \
+# We hold the lock, so the backup script must not ask for it again.
+PSS_LOCK_HELD_BY_RESTORE=1 "$here/backup-db.sh" --stack "$stack" --backup-dir "$backup_dir" --label prerestore \
   || { fail "the safety dump failed; nothing was changed"; exit 1; }
 safety="$(find "$backup_dir" -maxdepth 1 -name "pss-${stack}-prerestore-*.dump" | sort | tail -n 1)"
 [ "$safety" != "$safety_before" ] || { fail "no new safety dump found; nothing was changed"; exit 1; }
@@ -120,10 +135,13 @@ safety="$(find "$backup_dir" -maxdepth 1 -name "pss-${stack}-prerestore-*.dump" 
 recover_hint() {
   fail "the restore failed. The API stays stopped. The data from before is in:"
   fail "  ${safety}"
-  fail "load it back with: $0 --stack ${stack} --file ${safety} --yes"
+  fail "load it back with: ${here}/restore-db.sh --stack ${stack} --file ${safety} --yes"
 }
 
+# Remember whether the API ran, to leave it as it was (it may be stopped on purpose).
+api_was_running=0
 if [ -n "$api" ] && [ "$(docker inspect --format '{{.State.Running}}' "$api")" = true ]; then
+  api_was_running=1
   log "2/4 stopping the API"
   docker stop "$api" >/dev/null
 else
@@ -141,19 +159,22 @@ docker exec -i "$postgres" sh -c \
   'exec pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --no-owner --exit-on-error' \
   < "$file" || { recover_hint; exit 1; }
 
-if [ -n "$api" ]; then
+if [ "$api_was_running" -eq 1 ]; then
   log "4/4 starting the API"
   docker start "$api" >/dev/null
   status=starting
   for _ in $(seq 1 45); do
     status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$api")"
-    [ "$status" = healthy ] && break
+    # "starting" is the only state that can still turn healthy; do not wait 90 s for the rest.
+    [ "$status" = starting ] || break
     sleep 2
   done
   [ "$status" = healthy ] || { fail "the API is ${status} after the restore (database restored; see 'docker logs')"; exit 1; }
   docker exec "$api" node -e \
     "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(async r=>{console.log('[restore] health',r.status,await r.text());process.exit(r.ok?0:1)})" \
     || { fail "/api/health does not answer 200"; exit 1; }
+elif [ -n "$api" ]; then
+  log "4/4 the API was not running before the restore; leaving it stopped (start it when you want it)"
 else
   log "4/4 no API container in this stack; skipping the health check"
 fi
