@@ -17,7 +17,8 @@
     "test": "pnpm -r test && pnpm test:tooling",
     "test:tooling": "vitest run tooling",
     "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test:unit": "pnpm -r test:unit"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,cjs}": [

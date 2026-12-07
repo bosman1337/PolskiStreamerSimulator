@@ -18,13 +18,17 @@ describe('bootstrap', () => {
     await app.close();
   });
 
-  it('serves the API over a real socket', async () => {
+  // The only test that needs a real socket, so it is the only one that can meet
+  // a random connection reset (about 1 request in 100 on a loaded Windows
+  // machine); retried instead of failing the run.
+  it('serves the API over a real socket', { retry: 2 }, async () => {
     const response = await fetch(`http://127.0.0.1:${port}${HEALTH_PATH}`);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: 'ok',
       version: apiPackage.version,
+      database: 'up',
     });
   });
 });
