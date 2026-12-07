@@ -187,12 +187,14 @@ jobs:
         # The default working directory is source/; the script lives in scripts/.
         working-directory: .
         run: ./scripts/smoke-api.sh pss-api:ci pss-api-migrate:ci
-      # The runtime image is ~536 MB; it was ~708 MB before the Prisma CLI was removed.
-      # 620 MB leaves room for normal dependency growth and catches that regression.
+      # Measured on this runner: the runtime image is ~363 MB. The Prisma CLI and Studio
+      # add ~170 MB (that was the 708 MB image on a developer machine, which reports
+      # larger sizes than the runner). 450 MB leaves ~85 MB for normal dependency
+      # growth and still catches that regression.
       - name: Check API image size
         if: matrix.app == 'api'
         working-directory: .
-        run: ./scripts/check-image-size.sh pss-api:ci 620
+        run: ./scripts/check-image-size.sh pss-api:ci 450
 
   # Static analysis and the coverage quality gate. The job waits for the gate result
   # and fails when the gate fails (80% coverage on new code, set by the "Sonar way" gate). It reuses the lcov reports of the
