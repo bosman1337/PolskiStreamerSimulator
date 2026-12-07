@@ -3,7 +3,7 @@
 #   ./scripts/smoke-api.sh <api-image> <migrate-image>
 # It starts a throwaway network with a database, applies the migrations with the
 # migrate image, starts the runtime image and expects GET /api/health to return
-# HTTP 200 with "database":"up". Everything is removed on exit. Used by CI
+# HTTP 200 with "status":"ok" and "database":"up". Everything is removed on exit. Used by CI
 # (job "docker (api)") and runnable locally after `docker build`.
 set -euo pipefail
 
@@ -59,6 +59,7 @@ for _ in $(seq 1 30); do
 done
 echo "$body"
 case "$body" in
-  *'"database":"up"'*) echo "Smoke test passed." ;;
-  *) echo "Health check did not report database:up" >&2; exit 1 ;;
+  *'"status":"ok"'*'"database":"up"'* | *'"database":"up"'*'"status":"ok"'*)
+    echo "Smoke test passed." ;;
+  *) echo "Health check did not report status ok and database up" >&2; exit 1 ;;
 esac
