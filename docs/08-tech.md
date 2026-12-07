@@ -255,7 +255,7 @@ environment variable.
 | Branching model | Git-flow | Decided |
 | Git-flow branches | `main` (production), `develop` (integration, dev environment), `feature/*` from `develop` and back into it, `release/*` from `develop` into `main` and back into `develop`, `hotfix/*` from `main` into `main` and back into `develop` | Decided |
 | Versions | Every merge into `main` is tagged with a version number | Decided |
-| Who merges | The owner merges pull requests | Decided |
+| Who merges | Decided by the owner on 2026-12-07: an agent may merge a pull request into `develop`, but only one that an independent reviewer has approved and, once the pull-request checks exist (OPS-7), only with green checks. The owner merges everything into `main` and every `release/*` branch | Decided |
 | Checks on every pull request | Lint, type check, unit tests, API tests, coverage threshold, build of all three apps; a failed check blocks the merge | Decided |
 | Pre-commit hook | Husky runs `lint --fix` and the tests before every commit; a failure stops the commit | Decided |
 | Pre-commit scope | Lint and auto-fix run on the staged files only (lint-staged); the tests run are the fast unit tests. API and end-to-end tests run in CI, so a commit stays quick | Decided |

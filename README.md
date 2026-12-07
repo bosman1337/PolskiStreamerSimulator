@@ -42,9 +42,9 @@ _To be added._
 
 ## How changes reach the environments
 
-The branching model and the rule that the owner merges pull requests are in use
-now. The automated pipeline described below is the **target process** and is
-**planned, not yet built**: `.github/workflows/` and `docker/` are still empty.
+The branching model and the merge rule below are in use now. The automated
+pipeline described below is the **target process** and is **planned, not yet
+built**: `.github/workflows/` and `docker/` are still empty.
 Checks and the SonarQube quality gate arrive in sprint 1 (OPS-7 to OPS-9) and
 deployment in sprint 2 (OPS-15 to OPS-18); see the [backlog](docs/11-backlog.md).
 Until then, no pull request is checked or deployed automatically.
@@ -61,7 +61,10 @@ The project uses Git-flow, and CI/CD will run on GitHub Actions.
 
 In use now:
 
-- Every change goes through a pull request, and **the owner merges pull requests.**
+- Every change goes through a pull request.
+- Merge rule (owner's decision, 2026-12-07): an agent may merge a pull request into
+  `develop`, but only one that an independent reviewer has approved. **The owner
+  merges everything into `main` and every `release/*` branch.**
 - A Husky pre-commit hook runs `eslint --fix` and `prettier --write` on the staged
   files (lint-staged) and then the fast unit tests, which run as a whole suite
   rather than on the staged files only. A failure stops the commit.
@@ -74,6 +77,7 @@ Planned (target process):
 - Every pull request will have to pass lint, type check, unit tests, API tests, the
   coverage threshold (at least 80% line coverage per app) and the build of all
   three apps, plus the SonarQube quality gate. A failed check will block the merge.
+- Merging into `develop` will also require green checks, once they exist (OPS-7).
 - Every merge into `main` will be tagged with a version number.
 - Deployment will build Docker images, push them to GitHub Container Registry, then
   restart the matching Docker Compose stack (`dev` or `prod`) on the VPS over SSH.
