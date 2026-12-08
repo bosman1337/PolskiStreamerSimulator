@@ -379,6 +379,34 @@ describe.skipIf(!hasTools)(
         expect(rcloneCalls(calls)).toEqual([]);
       });
 
+      it('--latest says so, with exit code 1, when the backup directory does not exist', () => {
+        const missing = join(work, 'no-such-dir');
+
+        const { status, output, calls } = run('backup-offsite.sh', [
+          '--stack',
+          'dev',
+          '--backup-dir',
+          missing,
+          '--config',
+          config,
+          '--latest',
+        ]);
+
+        expect(status).toBe(1);
+        expect(output).toContain('no-such-dir');
+        expect(rcloneCalls(calls)).toEqual([]);
+      });
+
+      it('accepts a rclone remote name with a dot or a plus', () => {
+        const dump = seed();
+        writeConfig({ target: 'b2.prod+eu:SENTINELBUCKET/dev' });
+
+        expect(offsite(['--file', dump]).status).toBe(0);
+        expect(remoteFiles()).toContain(
+          `b2.prod+eu__SENTINELBUCKET/dev/daily/${NAME}.age`,
+        );
+      });
+
       it('--file accepts a labelled dump of the stack (before a deployment)', () => {
         const dump = seed('pss-dev-predeploy-20261208T090000Z.dump');
 

@@ -41,8 +41,10 @@ server is a step for DevOps, done only with the owner's consent.
 
 ## Daily backup
 
-Copy `scripts/backup-db.sh` and `scripts/restore-db.sh` to `/srv/pss/scripts/` on the server
-(owner `pss-deploy`, mode 755). Then, as `pss-deploy`:
+Copy `scripts/backup-db.sh`, `scripts/restore-db.sh`, `scripts/backup-offsite.sh` and
+`scripts/backup-nightly.sh` to `/srv/pss/scripts/` on the server (owner `pss-deploy`,
+mode 755; the nightly script calls the other three from its own directory, so all four must
+sit together). Then, as `pss-deploy`:
 
 ```bash
 mkdir -p -m 700 /srv/pss/backups     # the cron log goes here; the stack directories are made by the script
@@ -98,7 +100,7 @@ copy off the server (next section).
 
 | File | Content |
 |------|---------|
-| `<stack>.env` | `PSS_OFFSITE_TARGET=<rclone remote>:<bucket>/<stack>` (required; the last part must be the stack, so dev cannot write into the prod folder) and optional `PSS_HC_PING_URL=https://hc-ping.com/<uuid>`. Read as `KEY=VALUE` lines, never run as a script. |
+| `<stack>.env` | `PSS_OFFSITE_TARGET=<rclone remote>:<bucket>/<stack>` (required; the remote name may have letters, digits and `_ . + -`; the last part must be the stack, so dev cannot write into the prod folder) and optional `PSS_HC_PING_URL=https://hc-ping.com/<uuid>`. Read as `KEY=VALUE` lines, never run as a script. |
 | `rclone.conf` | The rclone remote with the write-only B2 key. |
 | `age-recipients.txt` | The public `age1...` keys, one per line. |
 
@@ -121,18 +123,30 @@ exits with the code of the failed step (`backup-db.sh`: `1`, `2`, `75`) and ping
 healthchecks.io `/<code>`, which raises the alert; a ping that does not go through is only a
 line in the log and never fails the backup. Without `PSS_HC_PING_URL` nothing is pinged.
 
-**Restoring from the bucket** (on a machine with the private key, not on the server):
+**Restoring from the bucket.** Reading needs a key with read rights (the key on the
+server cannot read) and the private `age` key; both stay with the owner. A production dump
+holds real player data, so it is **never written to the disk of the owner's machine**: it is
+decrypted in a pipe, streamed straight to the server and restored there.
 
 ```bash
-rclone copyto <remote>:<bucket>/prod/daily/pss-prod-<time>.dump.age ./dump.age
-age --decrypt -i key.txt -o pss-prod-<time>.dump dump.age
-scripts/restore-db.sh --stack prod --allow-prod --file pss-prod-<time>.dump
+# On the owner's machine. <read-remote> uses the read key, key.txt is the private age key.
+rclone cat <read-remote>:<bucket>/prod/daily/pss-prod-<time>.dump.age \
+  | age --decrypt -i key.txt \
+  | ssh pss-deploy@<vps> 'umask 077; cat > /srv/pss/backups/prod/offsite-check.dump'
+
+# On the server (it asks you to type yes). The name does not start with pss-prod-, so the
+# daily cleanup never touches it: delete it yourself.
+/srv/pss/scripts/restore-db.sh --stack prod --allow-prod --file /srv/pss/backups/prod/offsite-check.dump
+rm /srv/pss/backups/prod/offsite-check.dump
 ```
 
-Check the copy once after the first install: decrypt a downloaded file and run
-`pg_restore --list` on it. The rclone flag set (`--no-check-dest` for a key that cannot
-list) was tested against a local remote; check it against the real write-only B2 key on dev
-before production.
+For dev the same works on the dev server; on any other machine use `umask 077` and delete
+the dump afterwards.
+
+Check the copy once after the first install: stream a dump to the server as above and run
+`pg_restore --list` on it (or restore it into dev). The rclone flag set (`--no-check-dest`
+for a key that cannot list) was tested against a local remote; check it against the real
+write-only B2 key on dev before production.
 
 ## Restore
 

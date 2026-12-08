@@ -109,7 +109,7 @@ target="$(env_value "$config" PSS_OFFSITE_TARGET)"
 [ -n "$target" ] || { fail "PSS_OFFSITE_TARGET is not set in the configuration file"; exit 1; }
 # <remote>:<bucket>[/path]/<stack>: a rclone remote (a plain path would copy to this disk)
 # and the last part must be the stack, so dev can never write into the prod folder.
-if ! [[ "$target" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || [[ "$target" == *'//'* ]] \
+if ! [[ "$target" =~ ^[A-Za-z0-9_][A-Za-z0-9_.+-]*:[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || [[ "$target" == *'//'* ]] \
    || [[ "$target" == *'/..'* ]] || [[ "${target##*/}" != "$stack" ]]; then
   fail "PSS_OFFSITE_TARGET must look like <remote>:<bucket>/${stack} (the last part is the stack)"
   exit 1
@@ -117,7 +117,8 @@ fi
 
 # --- the dump ----------------------------------------------------------------------------
 if [ "$latest" -eq 1 ]; then
-  file="$(find "$backup_dir" -maxdepth 1 -type f -name "pss-${stack}-[0-9]*.dump" 2>/dev/null | sort | tail -n 1)"
+  # find fails on a missing directory; with pipefail that would end the script silently.
+  file="$(find "$backup_dir" -maxdepth 1 -type f -name "pss-${stack}-[0-9]*.dump" 2>/dev/null | sort | tail -n 1)" || file=""
   [ -n "$file" ] || { fail "no dump pss-${stack}-<time>.dump in ${backup_dir}"; exit 1; }
 fi
 if ! [ -f "$file" ] || ! [ -r "$file" ]; then fail "cannot read the dump: $file"; exit 1; fi
