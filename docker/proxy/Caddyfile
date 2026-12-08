@@ -1,0 +1,77 @@
+# Single reverse proxy for both stacks (OPS-13).
+#
+#   <domain>            prod game      -> pss-prod-game:8080, /api/* -> pss-prod-api:3000
+#   admin.<domain>      prod admin     -> pss-prod-admin:8080, /api/* -> pss-prod-api:3000
+#   dev.<domain>        dev game       -> pss-dev-game:8080,  /api/* -> pss-dev-api:3000
+#   admin.dev.<domain>  dev admin      -> pss-dev-admin:8080, /api/* -> pss-dev-api:3000
+#   www.<domain>        301 -> https://<domain>
+#
+# The API serves everything under /api (global prefix), so the path is passed unchanged.
+# Upstreams are reached only over the external network `pss-proxy`, by the per-stack
+# aliases from docker/compose.{dev,prod}.yml. Variables (docker/proxy/README.md):
+#   PSS_DOMAIN       base domain, default polskistreamersimulator.pl
+#   PSS_ACME_EMAIL   contact for the certificate authority (expiry notices)
+#   PSS_CADDY_GLOBAL extra global option line; empty in production. For local tests only:
+#                    "local_certs" (internal CA, no ACME).
+{
+	email {$PSS_ACME_EMAIL}
+	{$PSS_CADDY_GLOBAL:}
+}
+
+# Headers shared by every site. HSTS has no includeSubDomains/preload on purpose:
+# www and the mail records still live on OVH hosting until the owner moves them.
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		# Same-origin SPA: scripts, styles and API calls come from the site itself.
+		# 'unsafe-inline' only for styles (React style attributes); no inline scripts.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+}
+
+# Not for search engines: admin panels and both dev hosts.
+(noindex) {
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+}
+
+# Routing of one site: /api to the API, everything else to the SPA container.
+(site) {
+	import common
+	handle /api/* {
+		reverse_proxy {args[0]}:3000
+	}
+	handle {
+		reverse_proxy {args[1]}:8080
+	}
+}
+
+{$PSS_DOMAIN:polskistreamersimulator.pl} {
+	import site pss-prod-api pss-prod-game
+}
+
+admin.{$PSS_DOMAIN:polskistreamersimulator.pl} {
+	import noindex
+	import site pss-prod-api pss-prod-admin
+}
+
+dev.{$PSS_DOMAIN:polskistreamersimulator.pl} {
+	import noindex
+	import site pss-dev-api pss-dev-game
+}
+
+admin.dev.{$PSS_DOMAIN:polskistreamersimulator.pl} {
+	import noindex
+	import site pss-dev-api pss-dev-admin
+}
+
+# www -> apex. The www DNS record still points to OVH hosting; this block gets traffic
+# (and a certificate) only after the owner moves that record to the VPS.
+www.{$PSS_DOMAIN:polskistreamersimulator.pl} {
+	redir https://{$PSS_DOMAIN:polskistreamersimulator.pl}{uri} permanent
+}

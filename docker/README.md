@@ -43,7 +43,7 @@ start without it.
 | prod | `pss-prod-game` (8080), `pss-prod-admin` (8080), `pss-prod-api` (3000) |
 
 The proxy sends `/api` to the API and everything else to `game` or `admin` by host name
-(OPS-13).
+(Caddy, see [proxy/README.md](proxy/README.md)).
 
 ### Deploy and migrations (`scripts/deploy-stack.sh`)
 
