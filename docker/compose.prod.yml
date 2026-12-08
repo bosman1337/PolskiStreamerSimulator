@@ -50,6 +50,10 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-pss}
       PORT: '3000'
+      # Believe X-Forwarded-For (the address of the visitor, set by Caddy) only on
+      # connections from a private address, i.e. from a container of the proxy network;
+      # from anywhere else the header is ignored. Narrower value: see docker/README.md.
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
     networks:
       backend:
       proxy:
