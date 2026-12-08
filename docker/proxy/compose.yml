@@ -1,0 +1,45 @@
+# The one reverse proxy (Caddy) for the dev and prod stacks (OPS-13).
+# On the server: /srv/pss/proxy/{compose.yml,Caddyfile,.env}. Needs the external network
+# once: `docker network create pss-proxy`. Usage, from that directory:
+#   docker compose up -d
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   # after a Caddyfile change
+# Variables: docker/proxy/README.md and docker/proxy/proxy.env.example.
+name: pss-proxy
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - '${PSS_HTTP_PORT:-80}:80'
+      - '${PSS_HTTPS_PORT:-443}:443'
+      - '${PSS_HTTPS_PORT:-443}:443/udp'
+    environment:
+      PSS_DOMAIN: ${PSS_DOMAIN:-polskistreamersimulator.pl}
+      PSS_ACME_EMAIL: ${PSS_ACME_EMAIL:?set PSS_ACME_EMAIL in .env}
+      PSS_CADDY_GLOBAL: ${PSS_CADDY_GLOBAL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the ACME account: keep this volume, losing it means re-issuing
+      # certificates (rate limits apply).
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [proxy]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    healthcheck:
+      test: ['CMD', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  proxy:
+    external: true
+    name: pss-proxy
