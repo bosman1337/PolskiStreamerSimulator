@@ -1,11 +1,12 @@
-# Backup of one stack; the instance name is the stack: pss-backup@prod.service.
+# Backup of one stack with off-site copy; the instance name is the stack: pss-backup@prod.service.
 # User unit of pss-deploy, see docker/backup/README.md for the install steps.
 [Unit]
-Description=Dump the %i database of Polski Streamer Simulator
+Description=Backup and off-site copy of the %i database of Polski Streamer Simulator
 
 [Service]
 Type=oneshot
 # Where the scripts are on the server (copied there by the deployment).
-ExecStart=/srv/pss/scripts/backup-db.sh --stack %i
+# backup-nightly.sh = backup-db.sh → backup-offsite.sh --latest → healthchecks.io ping.
+ExecStart=/srv/pss/scripts/backup-nightly.sh --stack %i
 # A failed run is shown by `systemctl --user status pss-backup@prod.service`
 # and by the exit code; the log is in `journalctl --user -u pss-backup@prod.service`.

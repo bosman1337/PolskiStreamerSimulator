@@ -12,6 +12,7 @@
 #   5. firewall (ufw): allows 22, 80 and 443 BEFORE it is switched on
 #   6. automatic security updates (unattended-upgrades)
 #   7. one folder per environment: /srv/pss/dev and /srv/pss/prod
+#   8. off-site backup tools (age, rclone) and the configuration directory /srv/pss/offsite
 #
 # What it does NOT do: it never touches k3s, WireGuard or other services. A previous
 # k3s/WireGuard installation was removed by hand on 2026-12-07 (one-off, not kept in the repo).
@@ -159,10 +160,18 @@ for env in ${ENVIRONMENTS}; do
   install -d -m 750 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" "${APP_ROOT}/${env}"
 done
 
+# --- 8. Off-site backup tools and configuration ------------------------------------------------
+log "Off-site backup (age, rclone, /srv/pss/offsite)"
+apt-get install -y -qq age rclone >/dev/null
+install -d -m 700 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" /srv/pss/offsite
+echo "Next: on the server, fill in /srv/pss/offsite/<stack>.env, rclone.conf, and age-recipients.txt"
+
 # --- Summary -----------------------------------------------------------------------------------------
 log "Summary"
 docker --version
 docker compose version
+age --version 2>&1 | sed -n 1p
+rclone version | sed -n 1p
 ufw status | sed -n '1,12p'
 printf 'sshd passwordauthentication: %s, kbdinteractiveauthentication: %s\n' \
   "$(sshd_value passwordauthentication)" "$(sshd_value kbdinteractiveauthentication)"
