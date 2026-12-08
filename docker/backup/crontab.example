@@ -1,11 +1,17 @@
-# Daily production backup, as a crontab of the deployment user (pss-deploy).
+# Daily backup with off-site copy, as a crontab of the deployment user (pss-deploy).
 # Install (no sudo): `crontab -e` as pss-deploy and paste the lines below.
 # Needs: the scripts copied to /srv/pss/scripts, the user in the `docker` group, the
 # cron service running (it is on a standard Ubuntu server). See docker/backup/README.md.
 #
-# 03:30 every day: dump the production database, delete dumps older than 14 days.
+# 03:30 every day: dump the database, delete local dumps older than 14 days, send a copy
+# off the server to B2 (encrypted), and ping healthchecks.io.
 # The output goes to a log next to the dumps; cron mails or loses it otherwise.
 # The shell opens the log BEFORE the script runs, so the directory of the log must exist
 # already: the `mkdir` makes it (mode 700) on the first run; the script itself creates
-# /srv/pss/backups/prod.
-30 3 * * * mkdir -p -m 700 /srv/pss/backups && /srv/pss/scripts/backup-db.sh --stack prod >> /srv/pss/backups/prod.log 2>&1
+# /srv/pss/backups/<stack>.
+#
+# Dev stack (manual or optional):
+# 30 2 * * * mkdir -p -m 700 /srv/pss/backups && /srv/pss/scripts/backup-nightly.sh --stack dev >> /srv/pss/backups/dev.log 2>&1
+#
+# Prod stack (daily at 03:30 UTC, adjust to your server timezone):
+30 3 * * * mkdir -p -m 700 /srv/pss/backups && /srv/pss/scripts/backup-nightly.sh --stack prod >> /srv/pss/backups/prod.log 2>&1

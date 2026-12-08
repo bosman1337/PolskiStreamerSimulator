@@ -148,6 +148,83 @@ Check the copy once after the first install: stream a dump to the server as abov
 for a key that cannot list) was tested against a local remote; check it against the real
 write-only B2 key on dev before production.
 
+## Setup steps for the owner
+
+1. **Backblaze B2:** Create an account and a private bucket in **EU Central** region with Object Lock
+   (compliance mode, 30 days default retention). Set three lifecycle rules:
+   - **Daily backup (all):** hide after 35 days, delete 1 day later.
+   - **Monthly backup (all):** hide after 400 days, delete 1 day later.
+   - **Unfinished uploads:** cancel after 7 days (the `daysFromStartingToCancelingUnfinishedLargeFiles` rule).
+
+2. **B2 Application Keys:** Create two keys:
+   - **Write key (for the server)**: capabilities `writeFiles`, `listBuckets`. Restrict to your bucket.
+   - **Read key (for you)**: capabilities `readFiles`, `listFiles`, `listBuckets`.
+
+3. **age key pair:** On your own computer (never on the server):
+   ```bash
+   age-keygen -o key.txt          # generates key.txt with both private and public
+   grep '^AGE-SECRET-KEY' key.txt  # private key: **save to password manager + offline backup**; clear from terminal history
+   age-keygen -y key.txt           # print the public key (the line starting with age1...)
+   # Pass the public key to DevOps. Store key.txt safely (password manager, encrypted backup) and delete the file.
+   rm key.txt
+   ```
+
+4. **healthchecks.io:** Create two checks:
+   - `pss-prod-backup`: cron, `30 3 * * *` (3:30 AM server time), 1-hour grace period, **enabled**.
+   - `pss-dev-backup`: manual or paused (no schedule; you will trigger it in the restore drill).
+
+5. **What you keep (never share); what DevOps gets:**
+   - **Keep:** private `age` key (password manager + offline backup), read-only B2 key (for restores), write-only B2 key and app ID, ping URLs from healthchecks.io
+   - **DevOps gets:** public age key (the line starting with `age1`), B2 bucket name
+
+6. **On the server:** DevOps runs `server-setup.sh` (adds `age`, `rclone`, `/srv/pss/offsite` with owner `pss-deploy`, mode 700).
+   Then you fill in the configuration files in `/srv/pss/offsite/` (DevOps provides templates):
+   - `dev.env` (mode 600): `PSS_OFFSITE_TARGET=b2:bucket/dev`, optional `PSS_HC_PING_URL`.
+   - `prod.env` (mode 600): same for prod; enable after first production deployment.
+   - `rclone.conf` (mode 600, owner `pss-deploy`): `[b2]` remote with the **write-only** key (no `bucket=` or `no_check_dest=` here).
+   - `age-recipients.txt` (mode 644): public key (the line starting with `age1`).
+
+7. **Configure rclone read key (for restores):** On your machine, set up a read-only remote to B2:
+   ```bash
+   mkdir -p ~/.config/rclone
+   cat >> ~/.config/rclone/rclone.conf <<'EOF'
+   [b2-read]
+   type = b2
+   account = <read-only-key-id>
+   key = <read-only-key>
+   EOF
+   chmod 600 ~/.config/rclone/rclone.conf
+   ```
+   (note: no `bucket =` line; the script provides the bucket in the rclone commands)
+
+8. **Acceptance criteria: restore drill on dev.** After the dev stack is deployed, test the full flow:
+   ```bash
+   # On the server: trigger a manual backup and confirm it reaches B2.
+   ssh pss-deploy@<vps> /srv/pss/scripts/backup-nightly.sh --stack dev    # exit 0
+   # Confirm: list the bucket from your machine with the read-only key to see dev/daily/pss-dev-<timestamp>.dump.age
+   rclone ls b2-read:bucket/dev/daily/
+   
+   # Retrieve the private key from your password manager to a temporary file.
+   # On your machine: retrieve, decrypt, and stream the dump to the server.
+   rclone cat b2-read:bucket/dev/daily/pss-dev-<timestamp>.dump.age \
+     | age -d -i /tmp/key.txt \
+     | ssh pss-deploy@<vps> 'umask 077; cat > /srv/pss/backups/dev/offsite-check.dump'
+   
+   # Securely delete the temporary key file.
+   shred -vfz -n 3 /tmp/key.txt
+   
+   # On the server: restore and verify.
+   ssh pss-deploy@<vps> /srv/pss/scripts/restore-db.sh --stack dev --file /srv/pss/backups/dev/offsite-check.dump --yes
+   
+   # Clean up the test dump.
+   ssh pss-deploy@<vps> rm /srv/pss/backups/dev/offsite-check.dump
+   ```
+   The backup succeeds (exit 0), the object appears in B2, retrieval and restore succeed, and your records match.
+
+9. **Enable the cron schedule (production only):** As `pss-deploy` on the server, `crontab -e` and add the line from
+   `crontab.example` for `pss-prod-backup`. **Dev backups are manual only** (the drill in step 8 is the test).
+   First runs: watch the logs in `/srv/pss/backups/prod.log`. With systemd timers, follow the instructions in `pss-backup@.timer`.
+
 ## Restore
 
 ```bash

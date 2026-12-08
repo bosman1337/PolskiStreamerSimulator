@@ -1,0 +1,14 @@
+# rclone configuration for Backblaze B2.
+# File: /srv/pss/offsite/rclone.conf
+# Owner: pss-deploy, mode 600 (must not be readable by group or others)
+#
+# This remote uses a B2 application key with WRITE-ONLY access to your bucket
+# (no read, no list, no delete). The script uses only 'copyto', never sync/move/delete.
+#
+# The script passes rclone flags like --no-check-dest, so do NOT set those here.
+
+[b2]
+type = b2
+account = 000d7f7c0000000000000001
+key = k000zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz
+hard_delete = false
