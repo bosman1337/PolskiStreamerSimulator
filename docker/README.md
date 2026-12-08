@@ -22,10 +22,38 @@ one-shot `migrate`.
 | `PSS_IMAGE_PREFIX` | Registry prefix. Images are `<prefix>-api`, `<prefix>-api-migrate`, `<prefix>-game`, `<prefix>-admin`. Example: `ghcr.io/bosman1337/pss`. |
 | `PSS_TAG` | Image tag to run (the commit SHA published by CI). Set by the deploy. |
 | `POSTGRES_USER`, `POSTGRES_DB` | Database user and name (default `pss`). |
+| `TRUST_PROXY` | Optional. Which connections may set the address of the visitor in `X-Forwarded-For` (default `uniquelocal`, see below). |
 | `POSTGRES_PASSWORD` | **Secret.** Embedded in `DATABASE_URL`, so use URL-safe characters only, for example `openssl rand -hex 24`. Compose refuses to start without it. |
 
 `DATABASE_URL` is built by Compose from these variables; the API needs it and does not
 start without it.
+
+### The address of the visitor (`TRUST_PROXY`)
+
+Behind Caddy every connection to the API comes from the proxy, so the API would see one
+address for everybody (logs, the per-IP rate limiting of docs/08). Caddy puts the real address
+in `X-Forwarded-For` (it replaces whatever the visitor sent), and the API believes that header
+**only when the connection comes from a trusted address**; from any other address the header
+is ignored. The variable `TRUST_PROXY` lists the trusted addresses:
+
+| Value | Meaning |
+|-------|---------|
+| not set (the API itself) | Trust nobody. This is what the local stack (`compose.local.yml`, ports on 127.0.0.1) uses. |
+| `uniquelocal` (default in `compose.dev.yml` and `compose.prod.yml`) | The private ranges `10/8`, `172.16/12`, `192.168/16` and `fc00::/7`: the addresses of Docker networks. |
+| `loopback`, `linklocal` | The other names Express knows. |
+| An address or a range, comma separated, for example `172.18.0.0/16` | Exactly those. |
+
+`true`, a number of hops and `/0` are refused at start (the API stops with a message): they
+would make the header trusted from anybody.
+
+The trade-off: the API has no published port and is reachable only over the `pss-proxy` and
+`backend` networks, so "private address" means "a container of this server", and Caddy is
+the only one that sends `X-Forwarded-For` there. But the `pss-proxy` network is shared by
+both stacks, so a compromised `game` or `admin` container could also claim another address
+(only for the API logs and the rate limit, not for authentication). To trust Caddy alone, create
+the network with a fixed subnet (`docker network create --subnet 172.30.0.0/24 pss-proxy`),
+give Caddy a fixed address in it and set `TRUST_PROXY` to that address. That needs a change on
+the server, so it is the owner's and DevOps' decision.
 
 ### Network and ports
 
