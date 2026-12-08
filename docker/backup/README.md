@@ -4,6 +4,7 @@
 |------|---------|
 | `../../scripts/backup-db.sh` | Dumps the database of one stack to a file outside the container; deletes dumps older than 14 days. |
 | `../../scripts/restore-db.sh` | Replaces the database of one stack with a dump; also "copy production to dev". |
+| `../../scripts/backup-offsite.sh`, `../../scripts/backup-nightly.sh` | The encrypted copy off the server (B2) and the nightly job with a healthchecks.io ping. See "Copy off the server". |
 | `crontab.example` | The daily schedule as a user crontab. **Recommended**: needs no `sudo`. |
 | `pss-backup@.service`, `pss-backup@.timer` | The same schedule as systemd user units. Needs one `sudo` step (see below). |
 
@@ -68,8 +69,70 @@ production (below). Also take a dump of production **before each production depl
 by redeploying the previous tag).
 
 **The dumps live on the same server as the database.** They protect against a deleted
-table or a bad migration, not against losing the machine. Copying them off the server
-(another host, object storage) is the owner's decision and is not part of these scripts.
+table or a bad migration, not against losing the machine. For that there is the encrypted
+copy off the server (next section).
+
+## Copy off the server
+
+| File | Purpose |
+|------|---------|
+| `../../scripts/backup-offsite.sh` | Encrypts one dump with `age` and writes it to a private Backblaze B2 bucket with `rclone`. |
+| `../../scripts/backup-nightly.sh` | The nightly job: ping, `backup-db.sh`, `backup-offsite.sh --latest`, ping (healthchecks.io). |
+
+- The dump is encrypted for the **public** keys in `age-recipients.txt`; the private key
+  is kept by the owner, never on the server. The script refuses a file that contains
+  `AGE-SECRET-KEY`. Without the private key a stolen bucket (or server) gives no data.
+- The server can only **add** files: the B2 application key has no right to read, list or
+  delete. The script uses only `rclone copyto` (never `sync`, `move`, `delete`, `purge`),
+  so a compromised server cannot erase the copies. Expiry is the lifecycle rule and the
+  Object Lock of the bucket (30 days), not a script.
+- Layout in the bucket: `<stack>/daily/<dump name>.age` for every run and
+  `<stack>/monthly/<dump name>.age` for the first successful upload of each month (the
+  marker `.offsite-monthly-YYYY-MM` in the backup directory; written only after the upload
+  worked, so a failed monthly upload is retried by the next run).
+- The encrypted file exists only as a temporary file (mode 600) next to the dump and is
+  removed on every exit. The local dump is never changed.
+
+**Configuration** (made by DevOps, mode 600, owner `pss-deploy`), default directory
+`/srv/pss/offsite` (`PSS_OFFSITE_DIR`, or `--config`):
+
+| File | Content |
+|------|---------|
+| `<stack>.env` | `PSS_OFFSITE_TARGET=<rclone remote>:<bucket>/<stack>` (required; the last part must be the stack, so dev cannot write into the prod folder) and optional `PSS_HC_PING_URL=https://hc-ping.com/<uuid>`. Read as `KEY=VALUE` lines, never run as a script. |
+| `rclone.conf` | The rclone remote with the write-only B2 key. |
+| `age-recipients.txt` | The public `age1...` keys, one per line. |
+
+The values are never printed or logged (the ping address contains a secret and is passed
+to `curl` on its standard input, not in the argument list).
+
+```bash
+scripts/backup-nightly.sh --stack prod              # what the schedule runs
+scripts/backup-offsite.sh --stack prod --latest     # only the copy (newest regular dump)
+scripts/backup-offsite.sh --stack prod --file /srv/pss/backups/prod/pss-prod-predeploy-<time>.dump
+```
+
+`--latest` takes the newest `pss-<stack>-<time>.dump` and skips the safety dumps and the
+labelled ones, as `restore-db.sh --copy-prod-to-dev` does; send a labelled dump with `--file`.
+
+**Exit codes** of `backup-offsite.sh`: `0` sent, `1` configuration problem or no dump,
+`2` wrong usage, `3` encryption failed, `4` upload failed, `75` another upload of the stack
+runs. On `3` and `4` the local dump exists and only the copy is missing. `backup-nightly.sh`
+exits with the code of the failed step (`backup-db.sh`: `1`, `2`, `75`) and pings
+healthchecks.io `/<code>`, which raises the alert; a ping that does not go through is only a
+line in the log and never fails the backup. Without `PSS_HC_PING_URL` nothing is pinged.
+
+**Restoring from the bucket** (on a machine with the private key, not on the server):
+
+```bash
+rclone copyto <remote>:<bucket>/prod/daily/pss-prod-<time>.dump.age ./dump.age
+age --decrypt -i key.txt -o pss-prod-<time>.dump dump.age
+scripts/restore-db.sh --stack prod --allow-prod --file pss-prod-<time>.dump
+```
+
+Check the copy once after the first install: decrypt a downloaded file and run
+`pg_restore --list` on it. The rclone flag set (`--no-check-dest` for a key that cannot
+list) was tested against a local remote; check it against the real write-only B2 key on dev
+before production.
 
 ## Restore
 
