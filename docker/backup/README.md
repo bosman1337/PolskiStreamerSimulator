@@ -150,15 +150,28 @@ write-only B2 key on dev before production.
 
 ## Setup steps for the owner
 
-1. **Backblaze B2:** Create an account and a private bucket in **EU Central** region with Object Lock
-   (compliance mode, 30 days default retention). Set three lifecycle rules:
-   - **Daily backup (all):** hide after 35 days, delete 1 day later.
-   - **Monthly backup (all):** hide after 400 days, delete 1 day later.
-   - **Unfinished uploads:** cancel after 7 days (the `daysFromStartingToCancelingUnfinishedLargeFiles` rule).
+1. **Backblaze B2:** Create an account and a private bucket with Object Lock (compliance mode,
+   30 days default retention). The region is fixed per account and cannot be changed later.
+   The current bucket `PolskiStreamerSimulator` is in **us-east-005 (USA)**: a deliberate owner
+   decision that differs from the ADR (EU Central). rclone's `b2` backend needs no region or
+   endpoint setting. Set these lifecycle rules (prefix → hide after → delete after hiding):
+   - `dev/` → 35 days → 1 day.
+   - `prod/daily/` → 35 days → 1 day.
+   - `prod/monthly/` → 400 days → 1 day.
+   - **Unfinished uploads:** cancel after 7 days (`daysFromStartingToCancelingUnfinishedLargeFiles`).
 
-2. **B2 Application Keys:** Create two keys:
+   The web console is unreliable here: the default retention may silently not be saved (check
+   with `b2_list_buckets`: `fileLockConfiguration.value.defaultRetention` must show
+   `compliance`, 30 days; it only applies to files uploaded afterwards), and the unfinished
+   uploads rule cannot be set there. Use the B2 API (`b2_update_bucket`) for both.
+
+2. **B2 Application Keys:** Create two keys **through the API** (`b2_create_key`, API v2, with
+   `bucketId` set). The console's "Write Only" preset also grants `deleteFiles` and
+   `bypassGovernance`, which defeats Object Lock.
    - **Write key (for the server)**: capabilities `writeFiles`, `listBuckets`. Restrict to your bucket.
    - **Read key (for you)**: capabilities `readFiles`, `listFiles`, `listBuckets`.
+
+   Never paste the master key or a key secret into chat, mail or tickets; a secret is shown only once.
 
 3. **age key pair:** On your own computer (never on the server):
    ```bash
@@ -170,7 +183,7 @@ write-only B2 key on dev before production.
    ```
 
 4. **healthchecks.io:** Create two checks:
-   - `pss-prod-backup`: cron, `30 3 * * *` (3:30 AM server time), 1-hour grace period, **enabled**.
+   - `pss-prod-backup`: cron, `30 3 * * *` (3:30 AM UTC; healthchecks.io interprets cron in the timezone set on the check, UTC by default), 1-hour grace period, **enabled**.
    - `pss-dev-backup`: manual or paused (no schedule; you will trigger it in the restore drill).
 
 5. **What you keep (never share); what DevOps gets:**
