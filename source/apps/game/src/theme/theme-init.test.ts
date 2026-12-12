@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import script from '../../public/theme-init.js?raw';
 import { THEMES, THEME_STORAGE_KEY } from './themes';
 
-// theme-init.js runs before React, straight from <head>; run it the same way here.
-function runScript() {
-  const element = document.createElement('script');
-  element.textContent = script;
-  document.head.append(element);
-  element.remove();
+// theme-init.js runs before React, straight from <head>. Importing it runs it, and
+// lets the coverage report count it.
+async function runScript() {
+  vi.resetModules();
+  await import('../../public/theme-init.js');
 }
 
 beforeEach(() => {
@@ -22,35 +20,35 @@ afterEach(() => {
 describe('theme-init.js', () => {
   it.each(THEMES.map((theme) => theme.id))(
     'puts the saved theme %s on the page',
-    (id) => {
+    async (id) => {
       window.localStorage.setItem(THEME_STORAGE_KEY, id);
 
-      runScript();
+      await runScript();
 
       expect(document.documentElement.dataset.theme).toBe(id);
     },
   );
 
-  it('keeps the default when nothing is saved', () => {
-    runScript();
+  it('keeps the default when nothing is saved', async () => {
+    await runScript();
 
     expect(document.documentElement.dataset.theme).toBe('ciemny');
   });
 
-  it('ignores a saved value that is not a theme', () => {
+  it('ignores a saved value that is not a theme', async () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'neon');
 
-    runScript();
+    await runScript();
 
     expect(document.documentElement.dataset.theme).toBe('ciemny');
   });
 
-  it('keeps the default when the browser blocks storage', () => {
+  it('keeps the default when the browser blocks storage', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
 
-    runScript();
+    await runScript();
 
     expect(document.documentElement.dataset.theme).toBe('ciemny');
   });
