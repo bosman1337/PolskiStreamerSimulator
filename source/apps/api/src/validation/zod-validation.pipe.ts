@@ -5,6 +5,11 @@ import {
   ValidationException,
 } from '../errors/api-error.js';
 
+/**
+ * The message of an issue goes to the client as it is. The messages Zod makes itself never
+ * repeat the input; a custom message (`.refine`, `.min(3, { message })`) must not either, since
+ * the request may hold personal data.
+ */
 /** A message is cut here, so a long text from a schema cannot fill a response. */
 const MAX_MESSAGE_LENGTH = 200;
 

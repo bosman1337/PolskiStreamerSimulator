@@ -41,7 +41,9 @@ their defaults there until the stack passes them.
   counts as its /64. Over the limit: 429 `too_many_requests` with `Retry-After`; every answer has
   `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. `@RateLimit({ max, windowSeconds })`
   gives a route its own rule, counted apart (for the admin login). The counters live in memory
-  of the one API process: a restart gives everybody a fresh window.
+  of the one API process: a restart gives everybody a fresh window, and with several API
+  processes every one of them would allow the full limit (move the counters to the database
+  or to the proxy before scaling out).
 - **Logs.** One JSON object per line on the standard output. One line per request: `method`,
   `route` (the pattern, for example `/api/careers/:id`, never the URL or its query), `status`,
   `durationMs`, `ip`, `requestId`. The API logs no bodies, headers, cookies or tokens, and a URL with

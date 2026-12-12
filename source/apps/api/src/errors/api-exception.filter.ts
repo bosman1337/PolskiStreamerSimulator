@@ -21,7 +21,6 @@ const MESSAGES: Record<number, string> = {
   [HttpStatus.UNAUTHORIZED]: 'Sign in to do this.',
   [HttpStatus.FORBIDDEN]: 'You are not allowed to do this.',
   [HttpStatus.NOT_FOUND]: 'Not found.',
-  [HttpStatus.METHOD_NOT_ALLOWED]: 'This method is not allowed here.',
   [HttpStatus.CONFLICT]: 'The request conflicts with the current state.',
   [HttpStatus.PAYLOAD_TOO_LARGE]: 'The request body is too large.',
   [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: 'The content type is not supported.',

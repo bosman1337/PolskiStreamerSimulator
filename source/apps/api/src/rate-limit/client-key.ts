@@ -41,6 +41,14 @@ export function clientKey(ip: string | undefined): string {
   if (!isIPv6(address)) return address;
   const groups = groupsOf(address);
   if (groups === undefined) return address.toLowerCase();
+  // The long form of an IPv4-mapped address, 0:0:0:0:0:ffff:cb00:7109.
+  if (
+    groups.slice(0, 5).every((group) => group === 0) &&
+    groups[5] === 0xffff
+  ) {
+    const [high = 0, low = 0] = groups.slice(6);
+    return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  }
   return `${groups
     .slice(0, 4)
     .map((group) => group.toString(16))

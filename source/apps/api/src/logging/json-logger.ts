@@ -21,6 +21,14 @@ export function redact(text: string): string {
   return text.replace(URL_CREDENTIALS, '$1***@');
 }
 
+/** The "at ..." lines of a stack, without the message line that comes first. */
+function frames(stack: string | undefined): string | undefined {
+  return stack
+    ?.split('\n')
+    .filter((line) => line.trimStart().startsWith('at '))
+    .join('\n');
+}
+
 function isStack(text: string): boolean {
   return /\n\s+at /.test(text);
 }
@@ -73,13 +81,14 @@ export class JsonLogger implements LoggerService {
     const strings = params.filter(
       (param): param is string => typeof param === 'string',
     );
+    // An Error is logged by its name and its stack frames, never by its message: the message
+    // of a library or database error can hold values of the request.
     const stack =
-      strings.find(isStack) ??
-      (message instanceof Error ? message.stack : undefined);
+      message instanceof Error ? frames(message.stack) : strings.find(isStack);
     const context = strings.filter((text) => !isStack(text)).at(-1);
     const text =
       message instanceof Error
-        ? message.message
+        ? message.name
         : typeof message === 'string'
           ? message
           : JSON.stringify(message);

@@ -70,7 +70,8 @@ describe('JsonLogger', () => {
     logger.error(new Error('boom'));
 
     const [entry] = entries();
-    expect(entry?.msg).toBe('boom');
+    expect(entry?.msg).toBe('Error');
+    expect(JSON.stringify(entry)).not.toContain('boom');
     expect(String(entry?.stack)).toContain('at ');
   });
 

@@ -11,6 +11,11 @@ describe('clientKey', () => {
     expect(clientKey('::FFFF:203.0.113.9')).toBe('203.0.113.9');
   });
 
+  it('counts the long form of an IPv4-mapped address as the IPv4 address too', () => {
+    expect(clientKey('0:0:0:0:0:ffff:cb00:7109')).toBe('203.0.113.9');
+    expect(clientKey('::ffff:cb00:7109')).toBe('203.0.113.9');
+  });
+
   it('counts the addresses of one /64 as one caller', () => {
     const key = clientKey('2001:db8:1:2:aaaa:bbbb:cccc:dddd');
 
