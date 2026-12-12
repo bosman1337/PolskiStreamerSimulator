@@ -85,7 +85,7 @@ export function applyOutcome(
  */
 export function acceptSponsor(
   state: CareerState,
-  sponsor: Sponsor,
+  sponsor: Pick<Sponsor, 'id' | 'name' | 'effects'>,
   statuses: Statuses,
   settings: GameplaySettings,
 ): CareerState {

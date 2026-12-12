@@ -1,4 +1,9 @@
-import type { NicknamePhrase } from '@pss/shared';
+import type {
+  CareerState,
+  NicknamePhrase,
+  Status,
+  StatusId,
+} from '@pss/shared';
 import {
   ContentError,
   drawCast,
@@ -42,4 +47,36 @@ export function drawNamedCast(
     }
     throw error;
   }
+}
+
+/** A status a call granted, with the names its description uses (`career_statuses.cast_names`). */
+export interface GrantedStatus {
+  statusId: StatusId;
+  cast: Cast;
+}
+
+/**
+ * The statuses `after` holds and `before` did not, in the order they were granted, each with the
+ * names its description needs that `start` (the cast of the step that grants them) lacks. One
+ * draw sequence per status, in grant order: it is part of the behaviour of the call. The caller
+ * has applied the effects, which refuse a status the content does not have, so every id exists.
+ */
+export function grantedStatuses(
+  before: Pick<CareerState, 'statusIds'>,
+  after: Pick<CareerState, 'statusIds'>,
+  statuses: ReadonlyMap<StatusId, Status>,
+  source: CastSource,
+  start: Cast,
+): GrantedStatus[] {
+  return after.statusIds
+    .filter((id) => !before.statusIds.includes(id))
+    .map((statusId) => ({
+      statusId,
+      cast: drawNamedCast(
+        `status ${statusId}`,
+        [statuses.get(statusId)!.description],
+        source,
+        start,
+      ),
+    }));
 }

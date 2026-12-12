@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { scriptedRandom } from '../../test/scripted-random.js';
 import { LIMITS, PHRASES } from '../../test/text-fixtures.js';
 import { ContentError, type Random } from '../rules/index.js';
-import { drawNamedCast } from './named-cast.js';
+import type { Status } from '@pss/shared';
+import { PARTNER_NETWORK } from '../../test/rules-fixtures.js';
+import { drawNamedCast, grantedStatuses } from './named-cast.js';
 
 const source = (random: Random = scriptedRandom()) => ({
   phrases: PHRASES,
@@ -53,5 +55,55 @@ describe('drawNamedCast', () => {
     expect(() =>
       drawNamedCast('situation s', ['{{nazwa}}'], source(broken)),
     ).toThrow(TypeError);
+  });
+});
+
+describe('grantedStatuses', () => {
+  const fanClub: Status = {
+    id: 'fan-club',
+    name: 'Fan klub',
+    description: '{{nazwa}} i {{nazwa2}} dołączają.',
+    effects: [],
+  };
+  const statuses = new Map([
+    [PARTNER_NETWORK.id, PARTNER_NETWORK],
+    [fanClub.id, fanClub],
+  ]);
+
+  it('lists the statuses the career gained, in the order it gained them', () => {
+    // The names of the fan club that the start lacks: the beginning, the ending, no number.
+    const random = scriptedRandom(2, 2, 100);
+
+    const granted = grantedStatuses(
+      { statusIds: [] },
+      { statusIds: ['fan-club', 'partner-network'] },
+      statuses,
+      source(random),
+      { nazwa: 'Wąsaty_Dzik77' },
+    );
+
+    random.assertDone();
+    expect(granted).toEqual([
+      {
+        statusId: 'fan-club',
+        cast: { nazwa: 'Wąsaty_Dzik77', nazwa2: 'Zgryźliwy_Bóbr' },
+      },
+      { statusId: 'partner-network', cast: { nazwa: 'Wąsaty_Dzik77' } },
+    ]);
+  });
+
+  it('skips a status the career already held, and draws nothing for it', () => {
+    const random = scriptedRandom();
+
+    const granted = grantedStatuses(
+      { statusIds: ['fan-club'] },
+      { statusIds: ['fan-club'] },
+      statuses,
+      source(random),
+      {},
+    );
+
+    expect(granted).toEqual([]);
+    expect(random.calls).toEqual([]);
   });
 });
