@@ -328,6 +328,8 @@ model CareerStatus {
   careerId     String   @map("career_id") @db.Uuid
   statusId     String   @map("status_id") @db.Uuid
   acquiredWeek Int      @map("acquired_week") @db.SmallInt
+  /// The names the texts of the status use (`{{nazwa}}`...), drawn when it was granted: `{}` when it needs none.
+  castNames    Json     @default("{}") @map("cast_names")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)

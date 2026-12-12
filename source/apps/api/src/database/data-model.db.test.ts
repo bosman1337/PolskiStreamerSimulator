@@ -894,6 +894,46 @@ describe('careers', () => {
     await refusedByForeignKey(`DELETE FROM statuses WHERE id = $1`, [statusId]);
   });
 
+  it('keeps the cast of a status as an object, empty when it names nobody', async () => {
+    const careerId = await career();
+    const statusId = await status();
+    await client.query(
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week) VALUES ($1, $2, 8)`,
+      [careerId, statusId],
+    );
+    expect(
+      (await one(`SELECT cast_names FROM career_statuses`)).cast_names,
+    ).toEqual({});
+
+    const other = await status();
+    await client.query(
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week, cast_names) VALUES ($1, $2, 9, $3)`,
+      [careerId, other, JSON.stringify({ nazwa: 'Wąsaty_Dzik' })],
+    );
+    expect(
+      (
+        await one(`SELECT cast_names FROM career_statuses WHERE status_id = $1`, [
+          other,
+        ])
+      ).cast_names,
+    ).toEqual({ nazwa: 'Wąsaty_Dzik' });
+  });
+
+  it.each([
+    ['a list', '[]'],
+    ['a string', '"nazwa"'],
+    ['a number', '3'],
+    ['null', 'null'],
+  ])('refuses a cast that is %s', async (_name, value) => {
+    const careerId = await career();
+    const statusId = await status();
+    await refused(
+      'career_statuses_cast_names_is_object',
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week, cast_names) VALUES ($1, $2, 8, $3::jsonb)`,
+      [careerId, statusId, value],
+    );
+  });
+
   it('deletes the log and the statuses of a deleted career', async () => {
     const careerId = await career();
     const situationId = await situation();
