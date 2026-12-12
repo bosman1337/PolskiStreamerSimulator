@@ -71,6 +71,7 @@ ranking.
 | Result of a career | A point score built from several components | Decided |
 | Components | Subscriptions, money, equipment levels, weeks survived | Decided |
 | Formula | Subscriptions × 10, plus money if positive (1 point per zł), plus 500 for every equipment level above 1, plus 100 for every week survived. The four weights are settings | Decided |
+| Weeks survived | The weeks whose settlement ran: 52 for a completed career, 11 for a career that ended at an outcome in week 12, 12 for bankruptcy in the settlement of week 12 | Decided (2026-12-12) |
 | Difficulty multiplier | The sum is multiplied by a constant that depends on the starting point: hardest ×2, medium ×1.4, easiest ×1 by default. The multipliers are settings the superadmin can change | Decided |
 | Example | 600 subscriptions, 3 000 zł, equipment at 3/3/2/2, full 52 weeks: 6 000 + 3 000 + 3 000 + 5 200 = 17 200. On the medium starting point: 17 200 × 1.4 = 24 080 points | — |
 | Rounding | The final score is rounded down to a whole number | Decided |
