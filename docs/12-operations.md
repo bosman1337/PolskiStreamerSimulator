@@ -1,0 +1,203 @@
+# Operations notes
+
+Short runbook for the owner and the team: how the game is deployed, rolled back,
+backed up and restored. No secret is written here: names of variables and files only.
+Details of the scripts are in [docker/README.md](../docker/README.md) and
+[docker/backup/README.md](../docker/backup/README.md).
+
+## The server at a glance
+
+| What | Where |
+|------|-------|
+| Server | One VPS (UTC). Accounts: an admin account with `sudo`, and `pss-deploy` (owns `/srv/pss`, in the `docker` group, used by CI and cron) |
+| Stacks | `/srv/pss/dev`, `/srv/pss/prod` (Compose + `.env`, mode 600), `/srv/pss/proxy` (Caddy, shared by dev and prod) |
+| Scripts | `/srv/pss/scripts` (copied from `scripts/` of the repository) |
+| Dumps | `/srv/pss/backups/{dev,prod}` (14 days), logs `prod.log` / `dev.log` there |
+| Off-site config | `/srv/pss/offsite` (`<stack>.env`, `rclone.conf`, `age-recipients.txt`, mode 600) |
+| Addresses | `polskistreamersimulator.pl` and `admin.` (prod), `dev.` and `admin.dev.` (dev). `www` stays on the OVH hosting (owner decision): do not point it at the VPS without the owner |
+| Images | `ghcr.io/bosman1337/pss-{api,api-migrate,game,admin}:<full commit SHA>` (on `main` also the version) |
+
+Run commands on the server as `pss-deploy`: `sudo -u pss-deploy -H bash -c 'cd /srv/pss/prod && ...'`.
+
+## Deploy
+
+Everything normal goes through Git. Nobody edits files on the server by hand.
+
+| Merge into | Workflow | Result |
+|------------|----------|--------|
+| `develop` | `publish-images`, then `deploy-dev` | dev updated, `/api/health` checked from outside |
+| `main` | `publish-images`, then `deploy-prod` | database dump, production updated, health checked, tag `v<version>` created |
+
+Each deploy runs `scripts/deploy-stack.sh`: pull, PostgreSQL, **migration first** (when it
+fails, exit 3, nothing is restarted and the old version keeps answering), start, wait for
+health checks. After a success `PSS_TAG` in the stack's `.env` follows the deployed commit.
+
+A release is a PR `develop` → `main` (the owner decides). Bump `version` in
+`source/package.json` first: the tag `v<version>` is created on the deployed commit and an
+existing tag on another commit only gives a warning.
+
+Manual deploy of one stack (the same script the workflows call):
+
+```bash
+sudo -u pss-deploy -H bash -c 'cd /srv/pss/prod && ./deploy-stack.sh --dir . --tag <full sha>'
+```
+
+Exit codes: `0` done, `1` preflight/pull/PostgreSQL, `3` migration failed, `4` stack
+unhealthy after the migration, `75` another deploy runs.
+
+## Rollback
+
+Look first: which commit runs now (`grep ^PSS_TAG /srv/pss/prod/.env`, never print the whole file).
+
+1. **Application, automatic.** When the new version is unhealthy (exit 4) the workflow
+   deploys the previous 40-character tag by itself and the run is red. The first deploy of
+   a stack has no previous version: nothing to go back to.
+2. **Application, manual (production).** GitHub → Actions → `deploy-prod` → *Run workflow*
+   on branch `main`, field `sha` = the full SHA of an earlier commit of `main`. It takes a
+   database dump first, then deploys that version and checks health. The tag is not
+   created for a rollback.
+3. **Application, by hand on the server**: `./deploy-stack.sh --dir . --tag <previous sha>`.
+4. **A rollback never reverts the database.** A migration that already ran stays. If the
+   old version cannot work on the new schema, restore the `predeploy` dump
+   (see Restore), after stopping to think about the data written since.
+5. **Everything off, production only.** Keeps the database volume (never `-v`):
+   `docker compose -f /srv/pss/prod/compose.yml --env-file /srv/pss/prod/.env down`.
+   Do **not** run `down` on `/srv/pss/proxy`: Caddy also serves dev. To take production
+   out of the proxy, remove the production blocks from `/srv/pss/proxy/Caddyfile` and
+   reload Caddy.
+6. **Schedule.** Remove only the production line from the crontab of `pss-deploy`
+   (`crontab -e`). `crontab -r` deletes all lines, dev included.
+
+## Backups
+
+- **Daily, local.** `pss-deploy` crontab, 03:30 UTC (the server is UTC):
+  `backup-nightly.sh --stack prod` → `backup-db.sh` (dump, 14 days) → `backup-offsite.sh`
+  → ping to healthchecks.io. Before each production deploy another dump is taken
+  (`pss-prod-predeploy-<time>.dump`).
+- **Off-site, encrypted.** The dump is encrypted with `age` for the public keys in
+  `age-recipients.txt` and written to a private Backblaze B2 bucket. The private `age` key
+  lives only with the owner, never on the server or in the repository.
+- **Region.** The bucket is in `us-east-005` (US). The ADR said EU Central; the US region is
+  a deliberate decision of the owner.
+- **Layout and expiry** (lifecycle rules plus Object Lock, compliance mode, 30 days default
+  retention): `dev/` 35 days, `prod/daily/` 35 days, `prod/monthly/` 400 days, hidden
+  versions deleted after 1 day, unfinished uploads after 7 days.
+- **Monitoring.** healthchecks.io checks `pss-prod-backup` (cron `30 3 * * *`, UTC, grace
+  1 h) and `pss-dev-backup` (paused; a ping resumes it, so pause it again after a dev test).
+
+### B2 keys
+
+| Key | Rights | Where it lives |
+|-----|--------|----------------|
+| `pss-offsite-write` | write files, list buckets. No read, no delete | `/srv/pss/offsite/rclone.conf` on the server |
+| `pss-offsite-read2` | read files, list files, list buckets | owner only; used for restore drills |
+
+Both are restricted to the one bucket. The server can only **add** copies:
+`backup-offsite.sh` uses `rclone copyto` and never `sync`, `move`, `delete`, `purge`. Never
+widen the write key; the B2 console "Write Only" preset adds delete rights, so create keys
+with the API (`b2_create_key` v2 with `bucketId`) and check the capabilities afterwards.
+The console is unreliable for lifecycle and default retention: confirm them with
+`b2_list_buckets` (`fileLockConfiguration.value.defaultRetention`), change with
+`b2_update_bucket`.
+
+### Rotations
+
+- **Replace a B2 key:** create the new key with the API, put it in
+  `/srv/pss/offsite/rclone.conf` (mode 600), run one backup by hand
+  (`backup-nightly.sh --stack dev`), delete the old key in B2.
+- **B2 master key:** regenerating it invalidates **every** application key, the one on the
+  server included. Plan it: regenerate, create the write and read keys again, update
+  `rclone.conf`, test with a backup. Do not do it without the owner.
+- **healthchecks.io ping URL:** the URL contains a secret. Rotate it in the check settings,
+  then replace `PSS_HC_PING_URL` in `/srv/pss/offsite/prod.env` (and `dev.env`). Never paste
+  the URL in a ticket, a chat or a command that gets logged. Test: run
+  `backup-nightly.sh --stack prod` and look at the check turning green.
+- **age key:** a new key pair means new backups are encrypted for the new public key (add it
+  to `age-recipients.txt`); old backups still need the old private key. Keep both.
+
+## Restore
+
+On the server, as `pss-deploy` (full description: `docker/backup/README.md`):
+
+```bash
+scripts/restore-db.sh --stack prod --allow-prod --file /srv/pss/backups/prod/pss-prod-<time>.dump
+```
+
+It validates the dump, asks for `yes`, takes a safety dump (`prerestore`, kept 60 days),
+stops the API, recreates the database, loads the dump, starts the API and waits for
+`/api/health`. If a step fails after the safety dump the API stays stopped and the message
+names the safety dump.
+
+Copy production data into dev: `scripts/restore-db.sh --copy-prod-to-dev` (dev must be on
+the same schema or newer).
+
+### Restore drill from the bucket (step by step)
+
+A production dump holds real player data: it is never written to the disk of the owner's
+machine. It is read, decrypted and streamed to the server in one pipe.
+
+1. Get the read key (`pss-offsite-read2`) into a temporary rclone config and the private
+   `age` identity (`key.txt`). Keep both out of the repository and of chats.
+2. List: `rclone lsl <read-remote>:<bucket>/prod/daily/`. Pick a file.
+3. Stream to the server:
+   ```bash
+   rclone cat <read-remote>:<bucket>/prod/daily/pss-prod-<time>.dump.age \
+     | age --decrypt -i key.txt \
+     | ssh pss-deploy@<vps> 'umask 077; cat > /srv/pss/backups/prod/offsite-check.dump'
+   ```
+4. Check on the server: `docker exec <pss-prod postgres container> pg_restore --list < offsite-check.dump | head`
+   or restore into **dev**: `scripts/restore-db.sh --stack dev --file <that file>`.
+   Restore into production only for a real recovery, with `--allow-prod`.
+5. Delete `offsite-check.dump` (the name does not start with `pss-prod-`, so the daily
+   cleanup will not remove it) and the temporary rclone config.
+6. A drill is done when a dump from the bucket loaded without errors and `/api/health` of
+   the target answered 200.
+
+## Superadmin password and secrets
+
+Secrets live only in `.env` files on the server (mode 600), never in Git, tickets or logs.
+
+- **Reset the superadmin password** (decided in `docs/10-admin-panel.md`): set a new
+  `SUPERADMIN_INITIAL_PASSWORD` in the production `.env`, set `SUPERADMIN_RESET=true`, start
+  the API once (`./deploy-stack.sh --dir . --tag <current sha>`), log in with the new
+  password (a change is forced), then remove `SUPERADMIN_RESET` from `.env` and deploy
+  again. *These variables exist in the design; the compose files pass them to the API only
+  once the admin panel work wires them in.* Check `docker/compose.prod.yml`
+  before relying on this.
+- **Change the database password:** the password is embedded in the volume at creation, so
+  changing `.env` alone breaks the API. Run `ALTER USER` in the database first, then edit
+  `POSTGRES_PASSWORD` (URL-safe: `openssl rand -hex 24`), then deploy. Do it in a quiet
+  moment and take a dump first.
+- **Change the session secret** (`SESSION_SECRET`, when wired in): edit `.env`, deploy.
+  All sessions end, everybody logs in again.
+- **Rotate a deploy key:** generate a new ed25519 key on a trusted machine, put the public
+  half (with the option `restrict`) in `~pss-deploy/.ssh/authorized_keys`, set the private
+  half as the environment secret `SSH_PRIVATE_KEY` (`dev` or `production`; pipe it from the
+  file, mind line endings: CRLF breaks the key), run one deploy, remove the old line, then
+  overwrite the private file with zeros and delete it.
+- A secret that appeared in a log, a chat or a ticket is rotated, not "hidden".
+
+## CI/CD access
+
+- **Environments** `dev` and `production` in GitHub hold the deploy credentials. Secrets:
+  `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS` (the pinned host key; a changed host key stops the
+  deploy on purpose). Variables: `SSH_HOST`, `SSH_USER`, `DEPLOY_PATH`, `DEV_BASE_URL` /
+  `PROD_BASE_URL`. `production` runs only from `main`.
+- **Separate keys** for dev and production, both with `restrict`, so a stolen dev key does
+  not reach production.
+- The workflows use no long-lived registry or repository token: `GITHUB_TOKEN` only, and
+  only the `tag` job of `deploy-prod` may write to the repository.
+- Dev deploys itself after every merge into `develop` (`deploy-dev`). If it fails with
+  `Permission denied (publickey)`, suspect the key secret (line endings) before the server.
+
+## After the acceptance of production and backups (notes)
+
+- `PSS_TAG` in `/srv/pss/prod/.env` must hold a **commit SHA**, not a name like `latest`:
+  a server restart then starts exactly the version that was deployed. Check it after a
+  manual change.
+- Rolling back only the application is the normal case; the whole of production is
+  taken down without touching the proxy or the volume (see Rollback, point 5).
+- `www.polskistreamersimulator.pl` is still on the OVH hosting. Caddy keeps retrying a
+  certificate for it and fails until DNS points to the VPS; those failures are harmless.
+- Watch after a release: the first nightly ping of `pss-prod-backup`, free disk space in
+  `/srv/pss/backups`, Caddy certificate renewals (automatic), `/api/health` of both hosts.
