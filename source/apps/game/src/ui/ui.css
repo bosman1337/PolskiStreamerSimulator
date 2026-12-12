@@ -6,7 +6,7 @@
  * look, never the layout. Taken from docs/mockups/index.html.
  */
 
-:where(.pss-btn, .pss-panel, .pss-stats, .pss-gear)
+:where(.pss-panel, .pss-stats, .pss-gear, .pss-tiers, .pss-stage)
   :where(h2, h3, p, dl, dd, ul) {
   margin: 0;
   padding: 0;
@@ -104,6 +104,7 @@
 
 /* ---------- Stats and the odklejka meter ---------- */
 .pss-stats {
+  margin: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -160,6 +161,8 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  margin: 0;
+  padding: 0;
   list-style: none;
   text-align: center;
 }
@@ -193,4 +196,188 @@
   border: 2px solid;
   border-color: #808080 #ffffff #ffffff #808080;
   border-radius: 0;
+}
+
+/* ---------- Choice card ---------- */
+.pss-choice-title {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.pss-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.pss-facts li {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+  padding: 2px 7px;
+}
+.pss-tiers {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  margin: 0 0 8px;
+  font-size: 0.88rem;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+  padding: 8px;
+}
+.pss-tier {
+  display: contents;
+}
+.pss-tiers dt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pss-tier--up {
+  color: var(--good);
+}
+.pss-tier--down {
+  color: var(--bad);
+}
+/* A locked choice is greyed out by stripes and says why in words. */
+.pss-choice--locked {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 9px,
+    var(--line) 9px 10px
+  );
+}
+.pss-lock {
+  margin-top: 6px;
+  padding: 8px;
+  background: var(--inset);
+  border: 1px dashed var(--ink);
+  font-size: 0.88rem;
+}
+[data-theme='win98'] .pss-facts li,
+[data-theme='win98'] .pss-tiers,
+[data-theme='win98'] .pss-lock {
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  border-radius: 0;
+}
+
+/* ---------- Stream window ---------- */
+.pss-live {
+  background: var(--live);
+  color: var(--live-ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.pss-live--off {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.pss-stage {
+  position: relative;
+  background: var(--stage);
+  color: var(--stage-ink);
+  border-radius: var(--radius);
+  padding: 12px;
+  min-height: 150px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.pss-stage--offline {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 110px;
+}
+.pss-cam {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 74px;
+  height: 56px;
+  background: #3a3f55;
+  border: 2px solid #ffffff;
+  overflow: hidden;
+}
+.pss-cam::before {
+  content: '';
+  position: absolute;
+  left: 26px;
+  top: 9px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #c9cee0;
+}
+.pss-cam::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 34px;
+  width: 50px;
+  height: 40px;
+  border-radius: 50% 50% 0 0;
+  background: #c9cee0;
+}
+.pss-alert {
+  position: relative;
+  max-width: 100%;
+  margin-top: 64px;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+.pss-stage--offline .pss-alert {
+  margin-top: 0;
+}
+[data-theme='ciemny'] .pss-stage {
+  border: 3px solid transparent;
+  background:
+    linear-gradient(var(--stage), var(--stage)) padding-box,
+    linear-gradient(90deg, #ff5cad, #4fe3e3, #ffd447, #ff5cad) border-box;
+}
+[data-theme='ciemny'] .pss-cam {
+  transform: rotate(2deg);
+  border-color: #ffd447;
+}
+[data-theme='jasny'] .pss-stage {
+  background: linear-gradient(160deg, #101a3a, #1d3a8a);
+}
+[data-theme='jasny'] .pss-cam {
+  border-radius: 10px;
+}
+[data-theme='win98'] .pss-live--off {
+  border-radius: 0;
+}
+[data-theme='win98'] .pss-stage {
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  font-family: 'Courier New', monospace;
+}
+
+/* ---------- Chat ---------- */
+.pss-chat h3 {
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.pss-chat ul {
+  list-style: none;
+}
+.pss-chat li {
+  font-size: 0.88rem;
+  padding: 1px 0;
+}
+.pss-chat b {
+  color: var(--second);
+}
+[data-theme='win98'] .pss-chat b {
+  color: #000080;
 }
