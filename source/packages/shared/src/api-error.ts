@@ -32,6 +32,13 @@ export const API_ERROR_CODES = [
   'service_unavailable',
   'gateway_timeout',
   'server_error',
+  // Admin authentication (ADM-1, docs/14-admin-auth.md).
+  'invalid_credentials',
+  'account_locked',
+  'password_change_required',
+  'wrong_current_password',
+  'password_too_short',
+  'password_not_new',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

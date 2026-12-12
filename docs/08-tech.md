@@ -160,7 +160,7 @@ cannot be skipped, repeated or re-rolled.
 - The request and response shapes, error codes included, are the types in
   `packages/shared` (`game-api.ts`, `api-error.ts`).
 
-Admin, behind login: authentication (login, logout, change password), create, read,
+Admin, behind login: authentication (login, logout, change password; the calls and errors are in [14-admin-auth.md](14-admin-auth.md)), create, read,
 update and delete for situations, statuses, sponsors, phrases, chat messages and
 masked words, ranking moderation, and for the superadmin only: admin accounts and
 game settings.
