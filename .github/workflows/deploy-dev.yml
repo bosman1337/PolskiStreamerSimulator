@@ -136,7 +136,7 @@ jobs:
           ssh -F "${RUNNER_TEMP}/ssh/config" target bash -s -- "${DEPLOY_PATH}" "${SHA}" <<'REMOTE'
           set -u
           dir="$1"; sha="$2"
-          cd "$dir"
+          cd "$dir" || exit 1
           old="$(sed -n 's/^PSS_TAG=//p' .env | tail -n 1)"
           ./deploy-stack.sh --dir . --tag "$sha"
           rc=$?
