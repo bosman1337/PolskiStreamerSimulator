@@ -8,9 +8,9 @@ import {
   type EquipmentLevels,
   type EquipmentSettings,
   type ResultTier,
-  type SituationType,
+  type RolledChoice,
 } from '@pss/shared';
-import type { RandomInt } from './random.js';
+import type { Random } from './random.js';
 
 // The check procedure of docs/03-stats-and-dice.md:
 //   1. roll one d20;
@@ -18,15 +18,8 @@ import type { RandomInt } from './random.js';
 //      the modifier;
 //   3. otherwise roll + modifier at or above the threshold is a success, below it a failure.
 
-/** One d20 from the injected source. */
-export function rollD20(random: RandomInt): number {
-  const roll = random(1, DIE_SIDES);
-  assertRoll(roll);
-  return roll;
-}
-
-/** The result tier of a roll. */
-export function checkTier(
+/** The tier of a natural roll (rule 3). */
+export function resultTier(
   roll: number,
   modifier: number,
   threshold: number,
@@ -38,22 +31,19 @@ export function checkTier(
 }
 
 /**
- * Chance of a success or a critical success in whole percent: the natural 20 always counts,
- * the natural 1 never does, and each of the rolls 2 to 19 counts when roll + modifier reaches
- * the threshold. Every roll is 5%, so it goes from 5 to 95. At threshold 12 it is 45% with
- * +0 and 65% with +4 (the table of docs/03-stats-and-dice.md).
+ * The success chance in whole percent: the share of the 20 faces for which `resultTier` gives a
+ * success or a critical success, counted through `resultTier` so the chance and the roll never
+ * disagree. It moves in steps of 5, from 5 (the natural 20 always succeeds) to 95 (the natural 1
+ * always fails). At threshold 12 it is 45% with +0 and 65% with +4 (docs/03-stats-and-dice.md).
  */
 export function successChancePercent(
   threshold: number,
   modifier: number,
 ): number {
-  let winning = 1; // the natural 20
-  for (
-    let roll = CRITICAL_FAILURE_ROLL + 1;
-    roll < CRITICAL_SUCCESS_ROLL;
-    roll++
-  ) {
-    if (roll + modifier >= threshold) winning += 1;
+  let winning = 0;
+  for (let roll = 1; roll <= DIE_SIDES; roll++) {
+    const tier = resultTier(roll, modifier, threshold);
+    if (tier === 'success' || tier === 'criticalSuccess') winning += 1;
   }
   return (winning * 100) / DIE_SIDES;
 }
@@ -79,45 +69,37 @@ export function rollModifier(
 
 /** What the player sees about a rolled choice before taking it. */
 export function checkFacts(
-  situationType: SituationType,
-  threshold: number,
+  choice: Pick<RolledChoice, 'situationType' | 'threshold'>,
   levels: EquipmentLevels,
   equipment: Pick<EquipmentSettings, 'maxLevel' | 'rollModifiers'>,
 ): CheckFacts {
-  const item = EQUIPMENT_FOR_SITUATION_TYPE[situationType];
+  const item = EQUIPMENT_FOR_SITUATION_TYPE[choice.situationType];
   const modifier = rollModifier(levels[item], equipment);
   return {
-    situationType,
+    situationType: choice.situationType,
     item,
-    threshold,
+    threshold: choice.threshold,
     modifier,
-    chancePercent: successChancePercent(threshold, modifier),
+    chancePercent: successChancePercent(choice.threshold, modifier),
   };
 }
 
-/** Rolls the d20 and decides the tier for a rolled choice. */
-export function performCheck(
-  situationType: SituationType,
-  threshold: number,
-  levels: EquipmentLevels,
-  equipment: Pick<EquipmentSettings, 'maxLevel' | 'rollModifiers'>,
-  random: RandomInt,
-): CheckResult {
-  const { item, modifier } = checkFacts(
-    situationType,
-    threshold,
-    levels,
-    equipment,
-  );
-  const roll = rollD20(random);
+/**
+ * Rolls the check of a choice with the facts the player saw: one draw, `random.int(1, 20)`.
+ * The modifier is taken from `facts` as given: equipment changes only between streams, never
+ * between seeing a choice and taking it.
+ */
+export function rollCheck(facts: CheckFacts, random: Random): CheckResult {
+  const roll = random.int(1, DIE_SIDES);
+  const tier = resultTier(roll, facts.modifier, facts.threshold);
   return {
-    situationType,
-    item,
-    threshold,
-    modifier,
+    situationType: facts.situationType,
+    item: facts.item,
+    threshold: facts.threshold,
+    modifier: facts.modifier,
     roll,
-    total: roll + modifier,
-    tier: checkTier(roll, modifier, threshold),
+    total: roll + facts.modifier,
+    tier,
   };
 }
 
