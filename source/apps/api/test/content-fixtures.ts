@@ -25,6 +25,20 @@ export interface SituationOptions {
   label?: string;
   /** The text of every outcome of the rolled choice. */
   outcomeText?: string;
+  /** The number to reach with d20 + modifier (12 by default). */
+  threshold?: number;
+  /** The effects of a result tier of the rolled choice; the rest has none (success: +10 subscriptions). */
+  tierEffects?: Partial<
+    Record<
+      'critical_failure' | 'failure' | 'success' | 'critical_success',
+      unknown[]
+    >
+  >;
+  /** The effects of the choice without a roll (-2% subscriptions by default). */
+  skipEffects?: unknown[];
+  /** The status the rolled choice needs, and the odklejka range it needs. */
+  requiredStatusId?: string;
+  requiredOdklejka?: [number, number];
 }
 
 const SUCCESS_EFFECTS = JSON.stringify([{ kind: 'subscriptions', amount: 10 }]);
@@ -56,9 +70,17 @@ export async function insertSituation(
   const id = situationRows[0].id as string;
 
   const { rows: rolled } = await sql.query(
-    `INSERT INTO choices (situation_id, position, label, situation_type, threshold, cost)
-     VALUES ($1, 1, $2, 'talking', 12, $3) RETURNING id`,
-    [id, options.label ?? 'Odbierasz', options.cost ?? 0],
+    `INSERT INTO choices (situation_id, position, label, situation_type, threshold, cost, required_status_id, odklejka_min, odklejka_max)
+     VALUES ($1, 1, $2, 'talking', $4, $3, $5, $6, $7) RETURNING id`,
+    [
+      id,
+      options.label ?? 'Odbierasz',
+      options.cost ?? 0,
+      options.threshold ?? 12,
+      options.requiredStatusId ?? null,
+      options.requiredOdklejka?.[0] ?? null,
+      options.requiredOdklejka?.[1] ?? null,
+    ],
   );
   const rolledChoiceId = rolled[0].id as string;
   for (const tier of [
@@ -66,14 +88,17 @@ export async function insertSituation(
     'failure',
     'success',
     'critical_success',
-  ]) {
+  ] as const) {
     await sql.query(
       `INSERT INTO outcomes (choice_id, tier, text, effects) VALUES ($1, $2::result_tier, $3, $4::jsonb)`,
       [
         rolledChoiceId,
         tier,
         options.outcomeText ?? `Wynik: ${tier}`,
-        tier === 'success' ? SUCCESS_EFFECTS : '[]',
+        JSON.stringify(
+          options.tierEffects?.[tier] ??
+            (tier === 'success' ? JSON.parse(SUCCESS_EFFECTS) : []),
+        ),
       ],
     );
   }
@@ -86,7 +111,10 @@ export async function insertSituation(
   const skipChoiceId = skip[0].id as string;
   await sql.query(
     `INSERT INTO outcomes (choice_id, tier, text, effects) VALUES ($1, NULL, 'Pominięte.', $2::jsonb)`,
-    [skipChoiceId, SKIP_EFFECTS],
+    [
+      skipChoiceId,
+      JSON.stringify(options.skipEffects ?? JSON.parse(SKIP_EFFECTS)),
+    ],
   );
   return { id, rolledChoiceId, skipChoiceId };
 }

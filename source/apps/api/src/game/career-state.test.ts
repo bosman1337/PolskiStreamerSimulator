@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
-import { careerStateColumns, careerStateOf } from './career-state.js';
+import {
+  CareerRowError,
+  careerStateColumns,
+  careerStateOf,
+} from './career-state.js';
 import { duelState } from '../../test/rules-fixtures.js';
 
 const ROW = {
@@ -29,7 +33,12 @@ describe('careerStateOf', () => {
   it('refuses active effects that are not a list', () => {
     expect(() =>
       careerStateOf({ ...ROW, activeEffects: {} } as typeof ROW, []),
-    ).toThrow('the active effects of the career cannot be read');
+    ).toThrow(
+      new CareerRowError('the active effects of the career cannot be read'),
+    );
+    expect(() =>
+      careerStateOf({ ...ROW, activeEffects: {} } as typeof ROW, []),
+    ).toThrow(CareerRowError);
   });
 });
 

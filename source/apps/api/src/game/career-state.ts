@@ -34,7 +34,7 @@ export function careerStateOf(
   statusIds: readonly StatusId[],
 ): CareerState {
   if (!Array.isArray(row.activeEffects)) {
-    throw new Error('the active effects of the career cannot be read');
+    throw new CareerRowError('the active effects of the career cannot be read');
   }
   return {
     week: row.week,
@@ -78,4 +78,9 @@ export function careerStateColumns(state: CareerState, now: Date) {
     endReason: state.endReason,
     endedAt: state.endReason === null ? null : now,
   };
+}
+
+/** A career row whose stored JSON is not what the rules expect: a bug, never a state to repair. */
+export class CareerRowError extends Error {
+  override readonly name = 'CareerRowError';
 }

@@ -36,6 +36,8 @@ import {
   weeksSurvived,
   type Cast,
 } from '../rules/index.js';
+import { blockersOf } from './choice-policy.js';
+import { effectViewOf } from './effect-view.js';
 import type { StoredStep } from './step-record.js';
 
 // Turns a career row and its stored step into the CareerView the game draws
@@ -169,20 +171,9 @@ function effectView(
   weeks: number | null,
   input: ViewInput,
 ): EffectView {
-  switch (effect.kind) {
-    case 'grantStatus':
-      return {
-        ...effect,
-        statusName: texts(input).name(
-          lookup(input.statuses, effect.statusId).name,
-        ),
-      };
-    case 'growth':
-    case 'weeklyPayment':
-      return { ...effect, weeks: 'weeks' in effect ? effect.weeks : weeks };
-    default:
-      return effect;
-  }
+  return effectViewOf(effect, weeks, (id) =>
+    texts(input).name(lookup(input.statuses, id).name),
+  );
 }
 
 /** An effect that was stored as the player saw it: only the status name can be masked. */
@@ -210,27 +201,17 @@ function statusView(id: StatusId, input: ViewInput): StatusView {
 
 /** Why the choice cannot be taken now; empty when it can. */
 function locksOf(choice: Choice, input: ViewInput): ChoiceLock[] {
-  const { stats, statusIds } = input.career.state;
-  const locks: ChoiceLock[] = [];
-  const { odklejka, statusId } = choice.requirements;
-  if (
-    odklejka !== null &&
-    (stats.odklejka < odklejka.from || stats.odklejka > odklejka.to)
-  ) {
-    locks.push({ reason: 'odklejka', required: odklejka });
-  }
-  if (statusId !== null && !statusIds.includes(statusId)) {
-    locks.push({
-      reason: 'status',
-      statusId,
-      statusName: texts(input).name(lookup(input.statuses, statusId).name),
-    });
-  }
-  // A choice that costs nothing can always be taken, whatever the money (docs/02-core-loop.md).
-  if (choice.cost > 0 && choice.cost > stats.money) {
-    locks.push({ reason: 'money', cost: choice.cost });
-  }
-  return locks;
+  return blockersOf(choice, input.career.state).map((blocker) =>
+    blocker.reason === 'status'
+      ? {
+          reason: 'status',
+          statusId: blocker.statusId,
+          statusName: texts(input).name(
+            lookup(input.statuses, blocker.statusId).name,
+          ),
+        }
+      : blocker,
+  );
 }
 
 function choiceView(choice: Choice, cast: Cast, input: ViewInput): ChoiceView {

@@ -7,8 +7,6 @@ import type {
   Sponsor,
 } from '@pss/shared';
 import {
-  ContentError,
-  drawCast,
   drawSituation,
   drawSponsorOffer,
   settleWeek,
@@ -16,6 +14,7 @@ import {
   type NicknameLimits,
   type Random,
 } from '../rules/index.js';
+import { drawNamedCast } from './named-cast.js';
 import type { StoredStep } from './step-record.js';
 
 // How a week opens, docs/02-core-loop.md, "Week sequence": the sponsor check, then the week's
@@ -140,28 +139,16 @@ export function situationTexts(
   ];
 }
 
-/**
- * The names the texts of one situation or sponsor offer need. A fault of the content is
- * re-thrown naming the content (`situation <id>`), so the log says what to fix; the message
- * never holds the nickname of the player.
- */
+/** The names the texts of one situation or sponsor offer need (see `drawNamedCast`). */
 function castFor(
   what: string,
   texts: readonly string[],
   input: WeekInput,
 ): Cast {
-  try {
-    return drawCast(
-      texts,
-      input.content.phrases,
-      input.nickname,
-      input.limits,
-      input.random,
-    );
-  } catch (error) {
-    if (error instanceof ContentError) {
-      throw new ContentError(`${what}: ${error.message}`, { cause: error });
-    }
-    throw error;
-  }
+  return drawNamedCast(what, texts, {
+    phrases: input.content.phrases,
+    nickname: input.nickname,
+    limits: input.limits,
+    random: input.random,
+  });
 }

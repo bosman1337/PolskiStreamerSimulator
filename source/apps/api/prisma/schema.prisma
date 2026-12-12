@@ -306,7 +306,8 @@ model Career {
   /// and cannot be told from the effects: a sponsor can have one-off effects only.
   activeSponsor     Json?      @map("active_sponsor")
   /// The step to take next, with the situation as the player saw it. After the end of the career,
-  /// its summary. Empty only for a career made before the first step existed.
+  /// its summary, and before it the outcome that ended it. Empty only for a career made before the
+  /// first step existed.
   pendingStep       Json?      @map("pending_step")
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)

@@ -81,7 +81,7 @@ export class ContentService {
   }
 
   /** The nickname phrases in text order, so a draw of index n always means the same phrase. */
-  async phrases(): Promise<NicknamePhrase[]> {
+  phrases(): Promise<NicknamePhrase[]> {
     return this.database.client.nicknamePhrase.findMany({
       orderBy: [{ text: 'asc' }, { id: 'asc' }],
       select: { id: true, text: true, kind: true },

@@ -11,23 +11,27 @@ import {
 } from '@nestjs/common';
 import type {
   CareerView,
+  ChoiceRequest,
   CreateCareerRequest,
   CreateCareerResponse,
 } from '@pss/shared';
 import type { Request } from 'express';
 import { RateLimit } from '../rate-limit/rate-limit.decorators.js';
 import { CareersService } from './careers.service.js';
+import { choicePipe } from './choice-request.schema.js';
 import { createCareerPipe } from './create-career.schema.js';
 import { CurrentCareerService } from './current-career.service.js';
 import { START_CAREER_RATE_LIMIT } from './game-policy.js';
 import { streamerModeRequested } from './streamer-mode.js';
+import { TakeChoiceService } from './take-choice.service.js';
 
-/** The calls about careers. The calls that move the current career on come with CAR-3 and CAR-4. */
+/** The calls about careers. The calls that move the career on from CAR-4 join the choice here. */
 @Controller('careers')
 export class CareersController {
   constructor(
     private readonly careers: CareersService,
     private readonly current: CurrentCareerService,
+    private readonly choices: TakeChoiceService,
   ) {}
 
   /**
@@ -57,5 +61,24 @@ export class CareersController {
     @Req() request: Request,
   ): Promise<CareerView> {
     return this.current.view(authorization, streamerModeRequested(request));
+  }
+
+  /**
+   * `POST /api/careers/current/choice`: takes a choice of the pending situation and answers with
+   * the career, whose pending step is now the outcome. A repeat of the call gets the same answer.
+   */
+  @Post('current/choice')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async choose(
+    @Headers('authorization') authorization: string | undefined,
+    @Body(choicePipe) body: ChoiceRequest,
+    @Req() request: Request,
+  ): Promise<CareerView> {
+    return this.choices.take(
+      authorization,
+      body,
+      streamerModeRequested(request),
+    );
   }
 }

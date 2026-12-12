@@ -86,7 +86,7 @@ fit is an error, never a guess).
   drawn number always means the same situation, sponsor or phrase. Hidden and disabled content is never
   drawn.
 
-### Showing the career and moving it on (`current-career.service.ts`, `step-protocol.ts`, `career-moves.ts`, `career-call.ts`)
+### Showing the career and moving it on (`career-access.ts`, `career-viewer.ts`, `step-protocol.ts`, `career-moves.ts`, `career-call.ts`)
 
 - `GET /api/careers/current`: the career of the token `Authorization: Bearer <token>` (the scheme name
   is not case sensitive, the token is) and the step it has to take next, as a `CareerView`. A header
@@ -95,7 +95,7 @@ fit is an error, never a guess).
   too (its pending step is the summary), is never cached (`Cache-Control: no-store`) and writes
   nothing. With `x-streamer-mode: 1` every text is masked. A career with no readable step is a 500: it
   can only be a career made before CAR-2 (CAR-7 deletes those). A text the view cannot fill (a held
-  status that names a character, until CAR-3 keeps the names in `career_statuses.cast_names`) is a
+  status whose stored names do not fill its description) is a
   `ContentError`: 503 `service_unavailable` and a `warn`, like the start of a career.
 - `judgeCall(career, call, fits)` is the rule of every call that moves a career on (CAR-3, CAR-4): a call
   made from the current revision on a step it fits runs; a repeat of the call that made the current step
@@ -113,6 +113,32 @@ fit is an error, never a guess).
   a race read the career once more and judge again. A double click is two requests at once; the one that
   lost is a repeat of the call that won, so it gets the current state (`ran: false`), not a 409. A
   different call that lost is 409. The endpoint builds its answer from the result.
+
+### Taking a choice (`take-choice.service.ts`, `choice-turn.ts`, `choice-policy.ts`)
+
+- `POST /api/careers/current/choice` with `{ revision, choiceId }` (strict: no other field) takes a
+  choice of the pending situation and answers 200 with the `CareerView` after it, whose step is the
+  `outcome`. `Cache-Control: no-store`, `x-streamer-mode` as for GET. Errors: 401 (the token, as for
+  GET), 400 `validation_failed` (a body of the wrong shape, or a `choiceId` that is not a choice of the
+  pending situation, with `details[0].path = "choiceId"`), 409 `conflict` (a revision or a step the call
+  does not fit, or a different call that lost a race), 422 `unprocessable` (the choice is locked now:
+  odklejka outside its range, a status the career lacks, a cost above the money; the `locks` of the
+  situation step say which, and a free choice is never locked by money), 503 `service_unavailable` (a
+  status the choice grants has a description that cannot be given its names; nothing is stored).
+- `blockersOf` is the one rule for what stops a choice; the locks of the view and this call both use it.
+- `takeChoice` is pure: pay the cost (whatever the result), roll the d20 for a choice with a roll
+  (`rollCheck`, one draw, the first of the call), apply the effects of the outcome that came up
+  (`applyOutcome`: bankruptcy or `endCareer` end the career), and for every status the outcome granted,
+  in the order granted, draw the names its description needs that the step's cast lacks
+  (`drawCast` with the cast of the step as `start`). The result is the new state, the stored outcome
+  (`StoredOutcome`, texts as templates, status names raw) and the granted statuses with their casts.
+- The write is one transaction: `moveCareer` first (new state, the outcome as the pending step, the
+  call), then the `career_log` row (`step_number` = rows of the career + 1; `roll`, `modifier`,
+  `threshold`, `result_tier` are NULL for a choice without a roll; `outcome` is the stored outcome;
+  `choice_id` is NULL when an edit in the panel has deleted the choice since the situation was drawn),
+  then the `career_statuses` rows (`acquired_week` = the week of the choice, `cast_names` = the cast).
+- The outcome is stored before it is answered, so GET shows the same outcome and a repeat of the call
+  (a double click included) gets it again without rolling or paying again.
 
 ## Foundations of every route
 
