@@ -381,3 +381,282 @@
 [data-theme='win98'] .pss-chat b {
   color: #000080;
 }
+
+/* ---------- Text field ---------- */
+.pss-field {
+  display: grid;
+  gap: 4px;
+}
+.pss-field > label,
+.pss-group-legend {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.pss-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pss-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--bad);
+}
+.pss-text-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  background: var(--inset);
+  border: 1px solid var(--ink);
+  border-radius: calc(var(--radius) / 2);
+  padding: 10px;
+}
+/* An invalid field has a thick frame as well as the written error. */
+.pss-text-input--error {
+  border-width: 3px;
+  border-color: var(--bad);
+}
+[data-theme='win98'] .pss-text-input {
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  border-radius: 0;
+}
+
+[data-theme='win98'] .pss-text-input--error {
+  border-width: 3px;
+  border-color: var(--bad);
+}
+
+/* ---------- Option card ---------- */
+.pss-group {
+  display: grid;
+  gap: 6px;
+}
+.pss-group-options {
+  display: grid;
+  gap: 6px;
+}
+.pss-group-options--inline {
+  grid-template-columns: 1fr 1fr;
+}
+.pss-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  align-items: start;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+  padding: 10px;
+  cursor: pointer;
+}
+.pss-option:has([data-state='checked']) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.pss-option-radio {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--inset);
+  cursor: pointer;
+}
+.pss-option-radio:focus-visible {
+  outline: 3px solid var(--second);
+  outline-offset: 2px;
+}
+.pss-option-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.pss-option b {
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+.pss-option small {
+  grid-column: 2;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+[data-theme='win98'] .pss-option {
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  border-radius: 0;
+}
+
+/* ---------- Switch ---------- */
+.pss-switch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+}
+.pss-switch label {
+  grid-column: 1;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pss-switch small {
+  grid-column: 1;
+}
+.pss-switch-control {
+  all: unset;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  box-sizing: border-box;
+  position: relative;
+  width: 48px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: var(--inset);
+  cursor: pointer;
+}
+.pss-switch-control:focus-visible {
+  outline: 3px solid var(--second);
+  outline-offset: 2px;
+}
+.pss-switch-control[data-state='checked'] {
+  background: var(--accent);
+}
+.pss-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.pss-switch-thumb[data-state='checked'] {
+  left: 25px;
+  background: var(--accent-ink);
+}
+/* In Win98 the switch is a check box: a tick says "on", not only the colour. */
+[data-theme='win98'] .pss-switch-control {
+  width: 20px;
+  height: 20px;
+  border: 2px solid;
+  border-color: #808080 #ffffff #ffffff #808080;
+  border-radius: 0;
+  background: #ffffff;
+}
+[data-theme='win98'] .pss-switch-control[data-state='checked'] {
+  background: #ffffff;
+}
+[data-theme='win98'] .pss-switch-thumb {
+  top: -2px;
+  left: 2px;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: #000000;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+[data-theme='win98'] .pss-switch-thumb[data-state='checked']::before {
+  content: '✓';
+}
+[data-theme='win98'] .pss-switch-thumb[data-state='checked'] {
+  left: 2px;
+  background: none;
+}
+
+/* ---------- Dialog ---------- */
+.pss-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--stage);
+  opacity: 0.85;
+}
+[data-theme='win98'] .pss-backdrop {
+  background: #008080;
+  opacity: 1;
+}
+.pss-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(92vw, 28rem);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 12px;
+  color: var(--ink);
+  font-family: var(--font);
+}
+.pss-dialog-title {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+[data-theme='win98'] .pss-dialog {
+  border-color: #ffffff #000000 #000000 #ffffff;
+  padding: 3px;
+}
+[data-theme='win98'] .pss-dialog > :not(.pss-dialog-title) {
+  margin-inline: 5px;
+}
+[data-theme='win98'] .pss-dialog-title {
+  margin: 0;
+  background: linear-gradient(90deg, var(--deco), #0b62b8);
+  color: var(--deco-ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  padding: 3px 4px;
+}
+
+/* ---------- Table ---------- */
+.pss-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.pss-table th {
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+  padding: 0 6px 4px;
+}
+.pss-table tbody th,
+.pss-table td {
+  padding: 7px 6px;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  font-size: 0.92rem;
+  font-weight: 400;
+  color: var(--ink);
+}
+.pss-table .pss-table--end {
+  text-align: right;
+  white-space: nowrap;
+}
+.pss-table tr > :first-child {
+  font-family: var(--display);
+  font-weight: 700;
+}
+/* The player's own row has a heavier frame, so it stands out without colour. */
+.pss-table .pss-table-own > * {
+  background: var(--inset);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.pss-empty {
+  margin: 0;
+  color: var(--ink-soft);
+}

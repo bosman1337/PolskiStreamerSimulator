@@ -16,7 +16,7 @@ export function LiveBadge({ offline = false }: LiveBadgeProps) {
 }
 
 export type StreamWindowProps = {
-  /** The text of the event on the stream. */
+  /** The text of the event on the stream. It sits in a paragraph, so inline content only. */
   children: ReactNode;
   /** The offline look has no camera picture and centres the text. */
   offline?: boolean;
