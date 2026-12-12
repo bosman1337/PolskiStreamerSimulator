@@ -38,6 +38,27 @@ the route has `@AllowPasswordChangePending()`) and 403 `forbidden` for another r
 origin on a call that changes something. The password hash is Argon2id; the session cookie is
 http-only and `SameSite=Strict`, and the database holds only an HMAC of its token.
 
+## Game API: the start of a career (`src/game/`)
+
+The calls are in [docs/08-tech.md](../../../docs/08-tech.md), the types in `@pss/shared`
+(`game-api.ts`). `GameModule` has the three calls that need no career token:
+
+- `GET /api/config`: the newest version of the gameplay settings (career length, starting odklejka,
+  the starting points) and the nickname limits and support link of the settings that are not
+  versioned. `settingsVersion` is the id of the row in `settings_versions`.
+- `GET /api/nickname`: a nickname from the phrase list within the limits, made with the rules module.
+  With the header `x-streamer-mode: 1` it is never one that the mode would mask. A list that cannot
+  make a nickname is 503 `service_unavailable`: the player can type one.
+- `POST /api/careers`: checks the nickname (3-20 code points by default, no control or invisible
+  characters), the gender and the starting point against the newest settings, stores the career with
+  the starting point's money, equipment, subscriptions and the starting odklejka, tied to that settings
+  version, and answers 201 with the career token only. The token is 256 random bits; the database holds
+  its SHA-256 and nothing else. Limited to 20 a minute per address. The first step of the career is
+  made with the career in CAR-2: until then a career has no pending step.
+
+Chance comes through the `RANDOM` token (`SecureRandom`, `crypto.randomInt(min, max + 1)`), so a test
+gives it scripted draws (`test/game-app.ts` starts the whole app on a database with one).
+
 ## Foundations of every route
 
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected
