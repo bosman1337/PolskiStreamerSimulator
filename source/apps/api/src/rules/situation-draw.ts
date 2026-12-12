@@ -113,9 +113,11 @@ export function drawSituation(
   }
   if (fallback.length > 0) {
     const pool = priorityFirst(fallback, (item) => item.situation.priority);
-    return pool.reduce((first, next) =>
-      next.lastPosition < first.lastPosition ? next : first,
-    ).situation;
+    // The entries of the log have distinct positions, so the earliest one is unique.
+    const longestAgo = [...pool].sort(
+      (x, y) => x.lastPosition - y.lastPosition,
+    )[0]!;
+    return longestAgo.situation;
   }
   return null;
 }

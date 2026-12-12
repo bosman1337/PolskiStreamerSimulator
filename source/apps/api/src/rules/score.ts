@@ -39,8 +39,10 @@ export function calculateScore(
   if (stats.subscriptions < 0) {
     throw new RangeError(`subscriptions ${stats.subscriptions} are below 0`);
   }
-  if (weeksSurvived < 0) {
-    throw new RangeError(`weeks survived ${weeksSurvived} are below 0`);
+  if (!Number.isInteger(weeksSurvived) || weeksSurvived < 0) {
+    throw new RangeError(
+      `weeks survived ${weeksSurvived} are not a whole number from 0`,
+    );
   }
   const equipmentValue = EQUIPMENT_ITEMS.reduce((sum, item) => {
     const level = stats.equipment[item];

@@ -155,6 +155,7 @@ describe('calculateScore refuses what cannot be', () => {
       140,
     ],
     ['-1 weeks survived', EXAMPLE, -1, 140],
+    ['1.5 weeks survived', EXAMPLE, 1.5, 140],
     ['the multiplier 1.4', EXAMPLE, 52, 1.4],
   ])('%s', (_name, stats, weeks, multiplier) => {
     expect(() => calculateScore(stats, weeks, WEIGHTS, multiplier)).toThrow(
