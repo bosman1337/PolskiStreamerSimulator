@@ -382,7 +382,7 @@ describe('GET /api/careers/current', () => {
           'service_unavailable',
         );
         expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
-          'a career cannot be shown: the cast has no name for {{nazwa}}',
+          `a career cannot be shown: status ${rows[0].id}: the cast has no name for {{nazwa}}`,
         ]);
       } finally {
         warn.mockRestore();

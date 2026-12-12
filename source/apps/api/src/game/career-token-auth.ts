@@ -5,7 +5,7 @@ import { ApiException } from '../errors/api-error.js';
 // base64url characters (career-token.ts), so anything else is refused without a lookup. The
 // scheme name is not case sensitive (RFC 9110 section 11.1); the token is.
 
-const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/i;
+const BEARER = /^Bearer ([a-z0-9_-]{43})$/i;
 
 /** The token of an `Authorization` header, or null when it is missing or does not look like one. */
 export function readCareerToken(header: string | undefined): string | null {

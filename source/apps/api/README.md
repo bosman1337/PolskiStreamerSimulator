@@ -114,8 +114,6 @@ fit is an error, never a guess).
   lost is a repeat of the call that won, so it gets the current state (`ran: false`), not a 409. A
   different call that lost is 409. The endpoint builds its answer from the result.
 
-  writes the log and the statuses of the call, so they are taken back together.
-
 ## Foundations of every route
 
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected
