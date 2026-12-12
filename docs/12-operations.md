@@ -12,8 +12,8 @@ Details of the scripts are in [docker/README.md](../docker/README.md) and
 | Server | One VPS (UTC). Accounts: an admin account with `sudo`, and `pss-deploy` (owns `/srv/pss`, in the `docker` group, used by CI and cron) |
 | Stacks | `/srv/pss/dev`, `/srv/pss/prod` (Compose + `.env`, mode 600), `/srv/pss/proxy` (Caddy, shared by dev and prod) |
 | Scripts | `/srv/pss/scripts` (copied from `scripts/` of the repository) |
-| Dumps | `/srv/pss/backups/{dev,prod}` (14 days), logs `prod.log` / `dev.log` there |
-| Off-site config | `/srv/pss/offsite` (`<stack>.env`, `rclone.conf`, `age-recipients.txt`, mode 600) |
+| Dumps | `/srv/pss/backups/{dev,prod}` (14 days), log `prod.log` there (dev has no cron job yet) |
+| Off-site config | `/srv/pss/offsite` (`<stack>.env`, `rclone.conf`: mode 600; `age-recipients.txt` holds public keys only: 644) |
 | Addresses | `polskistreamersimulator.pl` and `admin.` (prod), `dev.` and `admin.dev.` (dev). `www` stays on the OVH hosting (owner decision): do not point it at the VPS without the owner |
 | Images | `ghcr.io/bosman1337/pss-{api,api-migrate,game,admin}:<full commit SHA>` (on `main` also the version) |
 
@@ -30,7 +30,9 @@ Everything normal goes through Git. Nobody edits files on the server by hand.
 
 Each deploy runs `scripts/deploy-stack.sh`: pull, PostgreSQL, **migration first** (when it
 fails, exit 3, nothing is restarted and the old version keeps answering), start, wait for
-health checks. After a success `PSS_TAG` in the stack's `.env` follows the deployed commit.
+health checks.
+The **workflows** also take a database dump before a production deploy and, after a success,
+set `PSS_TAG` in the stack's `.env` to the deployed commit. The script itself does neither.
 
 A release is a PR `develop` → `main` (the owner decides). Bump `version` in
 `source/package.json` first: the tag `v<version>` is created on the deployed commit and an
@@ -39,8 +41,12 @@ existing tag on another commit only gives a warning.
 Manual deploy of one stack (the same script the workflows call):
 
 ```bash
+sudo -u pss-deploy -H bash -c 'cd /srv/pss/prod && /srv/pss/scripts/backup-db.sh --stack prod --label predeploy'
 sudo -u pss-deploy -H bash -c 'cd /srv/pss/prod && ./deploy-stack.sh --dir . --tag <full sha>'
 ```
+
+By hand, take the dump yourself (first command) and, after a success, write the new commit
+into `PSS_TAG=` in `/srv/pss/prod/.env`, so a server restart starts the version that runs.
 
 Exit codes: `0` done, `1` preflight/pull/PostgreSQL, `3` migration failed, `4` stack
 unhealthy after the migration, `75` another deploy runs.
@@ -66,7 +72,7 @@ Look first: which commit runs now (`grep ^PSS_TAG /srv/pss/prod/.env`, never pri
    out of the proxy, remove the production blocks from `/srv/pss/proxy/Caddyfile` and
    reload Caddy.
 6. **Schedule.** Remove only the production line from the crontab of `pss-deploy`
-   (`crontab -e`). `crontab -r` deletes all lines, dev included.
+   (`crontab -e`). `crontab -r` deletes every line of the crontab. Today there is only the production line.
 
 ## Backups
 
@@ -98,7 +104,8 @@ widen the write key; the B2 console "Write Only" preset adds delete rights, so c
 with the API (`b2_create_key` v2 with `bucketId`) and check the capabilities afterwards.
 The console is unreliable for lifecycle and default retention: confirm them with
 `b2_list_buckets` (`fileLockConfiguration.value.defaultRetention`), change with
-`b2_update_bucket`.
+`b2_update_bucket`. Both need a key with bucket-admin rights (the account owner's key);
+the write and read keys cannot do it. Use that key only for the call and do not store it.
 
 ### Rotations
 
@@ -108,10 +115,11 @@ The console is unreliable for lifecycle and default retention: confirm them with
 - **B2 master key:** regenerating it invalidates **every** application key, the one on the
   server included. Plan it: regenerate, create the write and read keys again, update
   `rclone.conf`, test with a backup. Do not do it without the owner.
-- **healthchecks.io ping URL:** the URL contains a secret. Rotate it in the check settings,
-  then replace `PSS_HC_PING_URL` in `/srv/pss/offsite/prod.env` (and `dev.env`). Never paste
+- **healthchecks.io ping URL:** the URL contains a secret and the UUID of a check cannot be
+  changed. Create a **new check** (same schedule: `30 3 * * *` UTC, grace 1 h), then replace `PSS_HC_PING_URL` in `/srv/pss/offsite/prod.env` (and `dev.env`). Never paste
   the URL in a ticket, a chat or a command that gets logged. Test: run
-  `backup-nightly.sh --stack prod` and look at the check turning green.
+  `backup-nightly.sh --stack prod` and look at the new check turning green, then delete the
+  old check. A project ping key is a secret as well.
 - **age key:** a new key pair means new backups are encrypted for the new public key (add it
   to `age-recipients.txt`); old backups still need the old private key. Keep both.
 

@@ -21,7 +21,7 @@ builder's.
 
 ## Document map
 
-All ten documents were approved by the owner on 2026-12-07.
+Documents 01-11 were approved by the owner on 2026-12-07.
 
 | # | Document | Covers | Status |
 |---|----------|--------|--------|
