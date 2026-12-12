@@ -1,0 +1,27 @@
+import type { GameplaySettings } from '@pss/shared';
+
+/**
+ * The gameplay settings of version 1: the defaults of docs/03-stats-and-dice.md and
+ * docs/05-career.md, the same values as the API-1 seed (docs/13-rules.md, "Test fixtures").
+ */
+export const DEFAULT_SETTINGS: GameplaySettings = {
+  careerLengthWeeks: 52,
+  bankruptcyLimit: -1000,
+  extraSituationChancePercent: 25,
+  incomePerSubscription: 2,
+  livingCosts: 200,
+  baseGrowthPercent: 2,
+  baseGrowthMinimum: 2,
+  startingOdklejka: 50,
+  sponsorChancePercent: 75,
+  sponsorIntervalWeeks: 4,
+  sponsorDurationWeeks: 4,
+  statusOfferRetryWeeks: 8,
+  equipment: {
+    maxLevel: 5,
+    upgradePrices: [500, 1500, 4000, 10000],
+    rollModifiers: [0, 1, 2, 3, 4],
+  },
+  startingPoints: [],
+  scoreWeights: { subscription: 10, money: 1, equipmentLevel: 500, week: 100 },
+};

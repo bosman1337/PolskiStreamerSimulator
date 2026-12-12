@@ -86,6 +86,14 @@ adds tables and rows; the previous API version does not read or write any of the
 503 `{ status: "error", version, database: "down" }` when `SELECT 1` does not
 succeed within 2 seconds.
 
+## Game rules (`src/rules/`)
+
+The rules of docs/03-stats-and-dice.md, 04-events.md and 05-career.md as pure code: no framework, no database, no clock. Chance is always passed in as a `Random` (`{ int(min, max) }`), so a test fixes every roll with `scriptedRandom(...)` (`test/scripted-random.ts`); the server passes a cryptographically secure source. Numbers come from the gameplay settings of `@pss/shared`, never from constants.
+
+| Part                                                        | Where      |
+| ----------------------------------------------------------- | ---------- |
+| RUL-1 the check: tiers, success chance, check facts, a roll | `check.ts` |
+
 ## Tests
 
 | Command          | Needs PostgreSQL             | Used by             |
