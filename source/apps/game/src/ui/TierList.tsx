@@ -32,7 +32,7 @@ export function TierList({ rows }: TierListProps) {
       {rows.map((row) => {
         const { label, direction, critical } = describe(row);
         return (
-          <div key={row.kind} className="pss-tier">
+          <div key={`${row.kind}-${row.effect}`} className="pss-tier">
             <dt className={`pss-tier--${direction}`}>
               <span aria-hidden="true">{tierMark(direction, critical)} </span>
               {label}
