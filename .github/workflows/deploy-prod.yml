@@ -1,0 +1,263 @@
+# Deploys the production stack (OPS-17).
+#
+#   push to main -> publish-images (checks + smoke + push to GHCR) -> this workflow
+#   manual run (workflow_dispatch, ref main) with `sha` -> redeploys an earlier version
+#
+# It is deploy-dev.yml for production, with these differences:
+#   * a database dump is taken on the server BEFORE every deploy (scripts/backup-db.sh,
+#     label "predeploy"); when the dump fails nothing is deployed;
+#   * the manual run is the rollback: it deploys a commit that is already on main (its
+#     images exist in GHCR) with the same steps, dump included;
+#   * after a successful deploy from a push the version tag v<version> (from
+#     source/package.json) is created on that commit. Only that last job may write.
+#
+# About rollbacks: they change the images, never the database. A migration that already
+# ran stays. A rollback past a destructive migration needs the predeploy dump
+# (docs/12-operations.md). On the first deploy there is no previous version, so an
+# unhealthy stack cannot go back automatically.
+#
+# Secrets and variables live in the GitHub Environment `production` (set by the owner,
+# limited to the branch main, own SSH key, not the key of dev):
+#   secrets:   SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
+#   variables: SSH_HOST, SSH_USER (pss-deploy), DEPLOY_PATH (/srv/pss/prod),
+#              PROD_BASE_URL (https://polskistreamersimulator.pl)
+# Without SSH_HOST the deploy is skipped with a notice. The key is written to a
+# temporary file with mode 600 on this runner only; nothing is printed. The host key is
+# pinned (StrictHostKeyChecking yes + SSH_KNOWN_HOSTS).
+name: deploy-prod
+
+on:
+  workflow_run:
+    workflows: [publish-images]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full commit SHA on main to deploy (rollback target)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One production deploy at a time; a running deploy is never cancelled half way.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy (production)
+    if: >-
+      github.repository == 'bosman1337/PolskiStreamerSimulator' &&
+      (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    outputs:
+      deployed: ${{ steps.result.outputs.deployed }}
+    env:
+      SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && 'rollback' || 'release' }}
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      PROD_BASE_URL: ${{ vars.PROD_BASE_URL }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          set -eu
+          case "${SHA}" in
+            *[!0-9a-f]*|"") echo "::error::not a commit SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" -eq 40 ] || { echo "::error::not a full (40 character) commit SHA"; exit 1; }
+          if [ -z "${SSH_HOST}" ]; then
+            echo "::notice::SSH_HOST is not set in the 'production' environment: deploy skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          : "${SSH_USER:?set SSH_USER in the production environment}"
+          : "${DEPLOY_PATH:?set DEPLOY_PATH in the production environment}"
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      # A slow older publish must never overwrite a newer deploy; a rollback target must
+      # be a commit of main (its images were published by a push to main).
+      - name: Check the commit against main
+        if: steps.config.outputs.run == 'true'
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if [ "${MODE}" = release ]; then
+            head="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+            if [ "${head}" != "${SHA}" ]; then
+              echo "::notice::main is at ${head}, not ${SHA}: a newer deploy follows, this one is skipped."
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${SHA}" --jq .status)"
+            case "${status}" in
+              identical|behind) ;;
+              *) echo "::error::${SHA} is not a commit of main (compare status: ${status})"; exit 1 ;;
+            esac
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the deployed commit
+        if: steps.head.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      - name: Prepare SSH
+        if: steps.head.outputs.run == 'true'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          : "${SSH_PRIVATE_KEY:?set SSH_PRIVATE_KEY in the production environment}"
+          : "${SSH_KNOWN_HOSTS:?set SSH_KNOWN_HOSTS in the production environment}"
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/ssh"
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > "${RUNNER_TEMP}/ssh/key"
+          printf '%s\n' "${SSH_KNOWN_HOSTS}" > "${RUNNER_TEMP}/ssh/known_hosts"
+          cat > "${RUNNER_TEMP}/ssh/config" <<EOF
+          Host target
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            IdentityFile ${RUNNER_TEMP}/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile ${RUNNER_TEMP}/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 15
+            ServerAliveInterval 15
+          EOF
+          ssh-keygen -l -f "${RUNNER_TEMP}/ssh/key" > /dev/null
+
+      # Dump first: when it fails the deploy does not start. The script and its lock are
+      # the ones of the nightly backup, so the two never run at the same time.
+      - name: Dump the database before the deploy
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          ssh -F "${RUNNER_TEMP}/ssh/config" target \
+            "/srv/pss/scripts/backup-db.sh --stack prod --label predeploy"
+
+      # The compose file and the deploy script come from the deployed commit, so the
+      # server never runs files that differ from the images.
+      - name: Upload compose file and deploy script
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          S="ssh -F ${RUNNER_TEMP}/ssh/config"
+          scp -F "${RUNNER_TEMP}/ssh/config" docker/compose.prod.yml "target:${DEPLOY_PATH}/compose.yml"
+          scp -F "${RUNNER_TEMP}/ssh/config" scripts/deploy-stack.sh "target:${DEPLOY_PATH}/deploy-stack.sh"
+          ${S} target "chmod 750 '${DEPLOY_PATH}/deploy-stack.sh'"
+
+      - name: Deploy
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          ssh -F "${RUNNER_TEMP}/ssh/config" target bash -s -- "${DEPLOY_PATH}" "${SHA}" <<'REMOTE'
+          set -u
+          dir="$1"; sha="$2"
+          cd "$dir" || exit 1
+          old="$(sed -n 's/^PSS_TAG=//p' .env | tail -n 1)"
+          echo "[deploy] version before this deploy: ${old:-none}"
+          ./deploy-stack.sh --dir . --tag "$sha"
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            # Keep the version across a server restart: PSS_TAG in .env follows the deploy.
+            if grep -q '^PSS_TAG=' .env; then
+              sed -i "s/^PSS_TAG=.*/PSS_TAG=${sha}/" .env
+            else
+              printf 'PSS_TAG=%s\n' "$sha" >> .env
+            fi
+            exit 0
+          fi
+          if [ "$rc" -eq 4 ]; then
+            if printf '%s' "$old" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "[deploy] new version unhealthy; deploying the previous one: ${old}"
+              ./deploy-stack.sh --dir . --tag "$old" || echo "[deploy] ROLLBACK FAILED, look at the server"
+            else
+              echo "[deploy] no previous version to go back to (first deploy)"
+            fi
+          fi
+          exit "$rc"
+          REMOTE
+
+      # From outside, through the proxy and TLS: the real path a visitor takes.
+      - name: Check the public health endpoint
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          if [ -z "${PROD_BASE_URL}" ]; then
+            echo "::warning::PROD_BASE_URL is not set: the public check was skipped."
+            exit 0
+          fi
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 "${PROD_BASE_URL%/}/api/health" | grep -q '"status":"ok"'; then
+              echo "production is healthy at ${PROD_BASE_URL}"
+              exit 0
+            fi
+            echo "attempt ${i}: not healthy yet"
+            sleep 10
+          done
+          echo "::error::${PROD_BASE_URL}/api/health did not report ok"
+          exit 1
+
+      - name: Record the result
+        id: result
+        if: steps.head.outputs.run == 'true'
+        run: echo "deployed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/ssh"
+
+  # Version tag v<version> on the deployed commit. Only after a successful deploy of a
+  # push to main (never after a rollback); the only job with permission to write.
+  tag:
+    name: tag version
+    needs: deploy
+    if: needs.deploy.outputs.deployed == 'true' && github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Create the version tag
+        run: |
+          set -eu
+          version="$(gh api "repos/${GITHUB_REPOSITORY}/contents/source/package.json?ref=${SHA}" \
+            -H 'Accept: application/vnd.github.raw+json' | jq -r .version)"
+          case "${version}" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::package.json has no usable version: ${version}"; exit 1 ;;
+          esac
+          tag="v${version}"
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha 2>/dev/null || true)"
+          if [ -z "${existing}" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" > /dev/null
+            echo "Created tag ${tag} on ${SHA}"
+          elif [ "${existing}" = "${SHA}" ]; then
+            echo "Tag ${tag} already on ${SHA}"
+          else
+            echo "::warning::tag ${tag} already exists on another commit (${existing}); bump the version in source/package.json for the next release."
+          fi
