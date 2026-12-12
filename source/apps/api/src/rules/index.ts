@@ -2,6 +2,4 @@
 // framework, no database, no clock and no randomness of its own (docs/08-tech.md). Chance is
 // passed in as a Random, so tests script every roll.
 export * from './check.js';
-export * from './percent.js';
 export type * from './random.js';
-export * from './score.js';

@@ -88,12 +88,11 @@ succeed within 2 seconds.
 
 ## Game rules (`src/rules/`)
 
-The rules of docs/03-stats-and-dice.md, 04-events.md and 05-career.md as pure code: no framework, no database, no clock. Chance is always passed in as a `Random` (`{ int(min, max) }`), so a test fixes every roll with `scriptedRandom(...)` (`test/scripted-random.ts`); the server passes a cryptographically secure source. Numbers come from the gameplay settings of `@pss/shared`, never from constants, and a percentage of a whole number is always `percentOfRoundedDown` (+14% of 320 is +44, -5% of 330 is -17).
+The rules of docs/03-stats-and-dice.md, 04-events.md and 05-career.md as pure code: no framework, no database, no clock. Chance is always passed in as a `Random` (`{ int(min, max) }`), so a test fixes every roll with `scriptedRandom(...)` (`test/scripted-random.ts`); the server passes a cryptographically secure source. Numbers come from the gameplay settings of `@pss/shared`, never from constants.
 
 | Part                                                        | Where      |
 | ----------------------------------------------------------- | ---------- |
 | RUL-1 the check: tiers, success chance, check facts, a roll | `check.ts` |
-| RUL-6 the score, with the documented example of 24 080      | `score.ts` |
 
 ## Tests
 
