@@ -57,3 +57,22 @@ describe(`GET ${HEALTH_PATH}`, () => {
     expect(response.status).toBe(404);
   });
 });
+
+describe(`GET ${HEALTH_PATH} and the rate limit`, () => {
+  it('is never limited: Compose and the deploy workflow call it often', async () => {
+    const running = await startApp(true);
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 400; i++)
+      statuses.push((await get(running, HEALTH_PATH)).status);
+
+    expect(new Set(statuses)).toEqual(new Set([200]));
+  });
+
+  it('keeps the status report as the body of a 503, not the error format', async () => {
+    const response = await get(await startApp(false), HEALTH_PATH);
+
+    expect(response.status).toBe(503);
+    expect(response.body).not.toHaveProperty('statusCode');
+  });
+});

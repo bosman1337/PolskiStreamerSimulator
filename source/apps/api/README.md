@@ -3,6 +3,53 @@
 NestJS API. Needs PostgreSQL and the `DATABASE_URL` environment variable; it
 refuses to start without it.
 
+## Configuration
+
+The environment is read and checked once, at the start (`src/config/app-config.ts`). A
+wrong or missing value stops the start with a list of **all** the problems, one per line,
+and exit code 1. The messages name the variable and the rule, never the value (a connection
+string holds a password).
+
+| Variable                      | Default                    | Meaning                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                | none, **required**         | PostgreSQL connection URL.                                                                                                                                                                                                                                                                                                                                                 |
+| `PORT`                        | `3000`                     | Port to listen on (0 to 65535).                                                                                                                                                                                                                                                                                                                                            |
+| `TRUST_PROXY`                 | none (no proxy is trusted) | Which connections may set the visitor's address in `X-Forwarded-For`; see docker/README.md. The rate limit counts that address.                                                                                                                                                                                                                                            |
+| `GAME_ORIGIN`, `ADMIN_ORIGIN` | none                       | Origins (`https://host[:port]`, no path, no trailing slash) of pages that may call the API from a browser (CORS, with credentials). The game and the panel are served from the API's own host, where CORS is not needed, so in production leave them unset. Outside production, when neither is set, the Vite dev servers `http://localhost:5173` and `:5174` are allowed. |
+| `RATE_LIMIT_MAX`              | `300`                      | Calls per visitor per window (1 to 100000).                                                                                                                                                                                                                                                                                                                                |
+| `RATE_LIMIT_WINDOW_SECONDS`   | `60`                       | Length of the window (1 to 3600).                                                                                                                                                                                                                                                                                                                                          |
+| `NODE_ENV`                    | none                       | `production` in the Docker images.                                                                                                                                                                                                                                                                                                                                         |
+
+Docker Compose passes `DATABASE_URL`, `PORT` and `TRUST_PROXY` only; the other variables use
+their defaults there until the stack passes them.
+
+## Foundations of every route
+
+- **Error format.** Every error, from a controller, a guard, the body parser or an unexpected
+  failure, is `{ statusCode, error, message, details?, requestId? }`. `error` is a machine-readable
+  code (`not_found`, `validation_failed`, `too_many_requests`, `internal_error`, or one of its own
+  from `ApiException`). `message` is fixed text that never contains a value from the request;
+  a 500 shows only `Something went wrong on the server.` and its stack goes to the log.
+  `requestId` is also the `X-Request-Id` response header; the API makes it, it never takes one
+  from the caller. `GET /api/health` keeps its own status body, also for 503.
+- **Validation.** `@Body(new ZodValidationPipe(schema))` (also `@Query`, `@Param`) checks a request
+  with a zod schema and passes the parsed value on. A failure is 400 `validation_failed` with
+  `details: [{ path, message }]` and never repeats the rejected value. Use `.strict()` for a body so
+  extra fields are refused. A JSON body is limited to 16 kB; the parser is strict (an object or an array).
+- **Rate limit.** Per visitor, on every route except `GET /api/health` (`@SkipRateLimit()`). The
+  visitor is `request.ip`, so it is right only when `TRUST_PROXY` lists the proxy; an IPv6 address
+  counts as its /64. Over the limit: 429 `too_many_requests` with `Retry-After`; every answer has
+  `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. `@RateLimit({ max, windowSeconds })`
+  gives a route its own rule, counted apart (for the admin login). The counters live in memory
+  of the one API process: a restart gives everybody a fresh window, and with several API
+  processes every one of them would allow the full limit (move the counters to the database
+  or to the proxy before scaling out).
+- **Logs.** One JSON object per line on the standard output. One line per request: `method`,
+  `route` (the pattern, for example `/api/careers/:id`, never the URL or its query), `status`,
+  `durationMs`, `ip`, `requestId`. The API logs no bodies, headers, cookies or tokens, and a URL with
+  credentials in any log text is cut to `scheme://***@`. The address of the visitor is the only
+  personal datum in the log (docs/08-tech.md).
+
 ## Database (Prisma)
 
 | Command            | What it does                                                                                                  |
@@ -10,6 +57,30 @@ refuses to start without it.
 | `pnpm migrate`     | Applies the committed migrations (`prisma migrate deploy`). What deployments run.                             |
 | `pnpm migrate:dev` | Creates and applies a new migration after you changed `prisma/schema.prisma`.                                 |
 | `pnpm generate`    | Generates the typed client into `src/generated/` (git-ignored). `build`, `typecheck` and `test` run it first. |
+
+### Data model
+
+`prisma/schema.prisma` holds every table of the data model in `docs/08-tech.md`. The
+migration `20261212010000_data_model` creates them and the rules Prisma cannot express
+(CHECK constraints, two partial unique indexes: at most one superadmin, at most one outcome without
+a tier per choice; the rest of the rules between choices, outcomes and the log are kept by the API); `20261212020000_seed_settings` adds settings version 1 and the settings that
+are not versioned. `src/database/data-model.db.test.ts` proves each rule.
+
+| Decision                                                                                                                                                                                                                                                                  | Why                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Settings, effects, the pending step and the logged outcome are JSONB (`settings_versions.settings`, `*.effects`, `careers.active_effects`, `careers.pending_step`, `career_log.outcome`). Their shape is a type in `@pss/shared`; the database checks only object or list | The rules read each of them as a whole and never filter on a field. A new effect or setting needs no migration |
+| `settings_versions` rows are never edited; the newest id is the current version                                                                                                                                                                                           | A career and a ranking entry point at the version they were played on                                          |
+| `career_statuses` is a table (the outline listed "held statuses" as a column of `careers`)                                                                                                                                                                                | A foreign key keeps a held status pointing at a real status                                                    |
+| `careers.version` counts every change of the state; the Prisma field is `revision` (the API's name, `version` alone is mistaken for the settings version)                                                                                                                 | A call from a tab that is behind can be rejected                                                               |
+| `careers.active_sponsor` (JSONB, `{ sponsorId, name, weeksLeft }` or null) holds the sponsor that pays now                                                                                                                                                                | It blocks new offers and cannot be told from `active_effects`: a sponsor can have one-off effects only         |
+| The Prisma enums name four values in camelCase (`chatHandling`, `criticalFailure`, `criticalSuccess`, `endedByOutcome`) and map them with `@map`                                                                                                                          | The database keeps snake_case; the code sees the values of `@pss/shared` and no SQL differs                    |
+| Situations, statuses and sponsors have `deleted_at` and are never physically removed while a log or an entry points at them (the foreign keys are `RESTRICT`)                                                                                                             | Docs: a deleted one is hidden so logs behind ranking entries stay readable                                     |
+| `career_log.choice_id` is cleared (`SET NULL`) when a choice is deleted; the logged outcome keeps the text                                                                                                                                                                | Editing a situation may replace its choices                                                                    |
+| Multipliers are whole percents (`140` is ×1.4)                                                                                                                                                                                                                            | No floating point in settings or in the ranking                                                                |
+| Admin logins and masked words are lower case (CHECK)                                                                                                                                                                                                                      | "Admin" and "admin" are one login                                                                              |
+
+Applying the migrations to a database that is at the previous schema (deploys do this) only
+adds tables and rows; the previous API version does not read or write any of them.
 
 `GET /api/health` answers 200 `{ status: "ok", version, database: "up" }`, or
 503 `{ status: "error", version, database: "down" }` when `SELECT 1` does not
