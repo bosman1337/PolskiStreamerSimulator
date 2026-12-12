@@ -38,16 +38,16 @@ enum SituationType {
   talking
   appearance
   gaming
-  chat_handling
+  chatHandling @map("chat_handling")
 
   @@map("situation_type")
 }
 
 enum ResultTier {
-  critical_failure
+  criticalFailure @map("critical_failure")
   failure
   success
-  critical_success
+  criticalSuccess @map("critical_success")
 
   @@map("result_tier")
 }
@@ -79,7 +79,7 @@ enum Gender {
 enum EndReason {
   completed
   bankruptcy
-  career_ending_outcome
+  endedByOutcome @map("career_ending_outcome")
 
   @@map("end_reason")
 }
@@ -288,7 +288,8 @@ model Career {
   startingPoint     String     @map("starting_point")
   settingsVersionId Int        @map("settings_version_id")
   /// Counts every change of the state; a call from a tab that is behind is rejected.
-  version           Int        @default(0)
+  /// The API calls it `revision`: `version` alone is mistaken for the settings version.
+  revision          Int        @default(0) @map("version")
   week              Int        @default(1) @db.SmallInt
   money             Int
   subscriptions     Int
@@ -299,6 +300,9 @@ model Career {
   odklejka          Int        @db.SmallInt
   activeEffects     Json       @default("[]") @map("active_effects")
   /// The step to take next, with the situation as the player saw it. Empty when ended.
+  /// The sponsor that pays now, `{ sponsorId, name, weeksLeft }`, or null. It blocks new offers
+  /// and cannot be told from the effects: a sponsor can have one-off effects only.
+  activeSponsor     Json?      @map("active_sponsor")
   pendingStep       Json?      @map("pending_step")
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)

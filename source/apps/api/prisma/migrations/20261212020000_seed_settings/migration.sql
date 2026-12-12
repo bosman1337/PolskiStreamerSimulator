@@ -21,6 +21,7 @@ SELECT $json${
   "sponsorChancePercent": 75,
   "sponsorIntervalWeeks": 4,
   "sponsorDurationWeeks": 4,
+  "statusOfferRetryWeeks": 8,
   "equipment": {
     "maxLevel": 5,
     "upgradePrices": [500, 1500, 4000, 10000],

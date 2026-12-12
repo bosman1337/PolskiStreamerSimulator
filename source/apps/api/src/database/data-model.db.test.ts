@@ -240,6 +240,7 @@ describe('the seed', () => {
       sponsorChancePercent: 75,
       sponsorIntervalWeeks: 4,
       sponsorDurationWeeks: 4,
+      statusOfferRetryWeeks: 8,
       equipment: {
         maxLevel: 5,
         upgradePrices: [500, 1500, 4000, 10000],
@@ -799,13 +800,14 @@ describe('careers', () => {
 
     expect(
       await one(
-        `SELECT week, version, active_effects, pending_step, end_reason, ended_at FROM careers WHERE id = $1`,
+        `SELECT week, version, active_effects, active_sponsor, pending_step, end_reason, ended_at FROM careers WHERE id = $1`,
         [id],
       ),
     ).toEqual({
       week: 1,
       version: 0,
       active_effects: [],
+      active_sponsor: null,
       pending_step: null,
       end_reason: null,
       ended_at: null,
@@ -846,6 +848,11 @@ describe('careers', () => {
       'careers_subscriptions_not_negative',
     ],
     ['week 0', { week: 0 }, 'careers_week_positive'],
+    [
+      'an active sponsor that is not an object',
+      { active_sponsor: JSON.stringify('Sponsor') },
+      'careers_active_sponsor_is_object',
+    ],
     ['an empty nickname', { nickname: '' }, 'careers_nickname_not_empty'],
     [
       'a reason without an end time',

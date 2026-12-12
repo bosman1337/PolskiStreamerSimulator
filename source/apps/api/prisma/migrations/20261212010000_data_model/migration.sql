@@ -198,6 +198,7 @@ CREATE TABLE "careers" (
     "monitor_level" SMALLINT NOT NULL,
     "odklejka" SMALLINT NOT NULL,
     "active_effects" JSONB NOT NULL DEFAULT '[]',
+    "active_sponsor" JSONB,
     "pending_step" JSONB,
     "end_reason" "end_reason",
     "ended_at" TIMESTAMPTZ(3),
@@ -452,6 +453,7 @@ ALTER TABLE "careers"
   ),
   ADD CONSTRAINT "careers_odklejka_range" CHECK ("odklejka" BETWEEN 0 AND 100),
   ADD CONSTRAINT "careers_active_effects_is_list" CHECK (jsonb_typeof("active_effects") = 'array'),
+  ADD CONSTRAINT "careers_active_sponsor_is_object" CHECK ("active_sponsor" IS NULL OR jsonb_typeof("active_sponsor") = 'object'),
   ADD CONSTRAINT "careers_pending_step_is_object" CHECK ("pending_step" IS NULL OR jsonb_typeof("pending_step") = 'object'),
   -- An ended career has both the reason and the time; a running one has neither.
   ADD CONSTRAINT "careers_end_fields_together" CHECK (("end_reason" IS NULL) = ("ended_at" IS NULL));
