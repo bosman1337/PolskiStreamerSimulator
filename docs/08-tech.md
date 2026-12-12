@@ -155,6 +155,10 @@ cannot be skipped, repeated or re-rolled.
   the game shows the current step again. A repeat of the last accepted call (a lost
   answer, a double click) is not run twice: it gets the current state.
 - Every such call answers with the whole career state and its pending step.
+- `POST /api/careers` answers with the career token only. The game keeps it and loads
+  the career with `GET /api/careers/current`, the call it also uses to continue a
+  career. The career is created together with its first step, so an unfinished career
+  always has a pending step.
 - The career token travels as `Authorization: Bearer <token>`, streamer-friendly mode
   as the header `x-streamer-mode: 1`.
 - The request and response shapes, error codes included, are the types in

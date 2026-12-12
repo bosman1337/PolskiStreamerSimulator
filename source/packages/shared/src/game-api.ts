@@ -81,10 +81,12 @@ export interface CreateCareerRequest {
   startingPointId: StartingPointId;
 }
 
-/** The token is sent only once, here; the server keeps only its hash. */
+/**
+ * The token is sent only once, here; the server keeps only its hash. The game keeps it and
+ * loads the career with GET /api/careers/current, the call it also uses to continue a career.
+ */
 export interface CreateCareerResponse {
   token: string;
-  career: CareerView;
 }
 
 /**

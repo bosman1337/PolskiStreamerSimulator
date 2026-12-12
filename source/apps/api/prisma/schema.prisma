@@ -299,10 +299,10 @@ model Career {
   monitorLevel      Int        @map("monitor_level") @db.SmallInt
   odklejka          Int        @db.SmallInt
   activeEffects     Json       @default("[]") @map("active_effects")
-  /// The step to take next, with the situation as the player saw it. Empty when ended.
   /// The sponsor that pays now, `{ sponsorId, name, weeksLeft }`, or null. It blocks new offers
   /// and cannot be told from the effects: a sponsor can have one-off effects only.
   activeSponsor     Json?      @map("active_sponsor")
+  /// The step to take next, with the situation as the player saw it. Empty when ended.
   pendingStep       Json?      @map("pending_step")
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)
