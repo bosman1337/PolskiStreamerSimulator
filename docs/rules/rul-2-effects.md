@@ -131,7 +131,7 @@ export function applyOutcome(
 /** Accepts a sponsor's offer (rule 9). */
 export function acceptSponsor(
   state: CareerState,
-  sponsor: Sponsor,
+  sponsor: Pick<Sponsor, 'id' | 'name' | 'effects'>,
   statuses: ReadonlyMap<StatusId, Status>,
   settings: GameplaySettings,
 ): CareerState;
@@ -197,6 +197,12 @@ the editor's averages in SIT-2.
    `{ sponsorId: sponsor.id, name: sponsor.name, weeksLeft: sponsorDurationWeeks }`.
 4. It ends the career as `applyOutcome` does: an `endCareer` effect gives
    `endedByOutcome`, otherwise `checkBankruptcy` runs (rule 10).
+5. When the terms end the career, the state stays as steps 2 and 3 left it:
+   `activeSponsor` is set and the effects stay. The final stats count for the score,
+   as after an outcome that ends the career (call 2). Decided 2026-12-13 (CAR-4).
+
+It reads only the sponsor's `id`, `name` and `effects`. The API passes the offer
+stored with the pending step, which holds no odklejka range.
 
 ### `checkBankruptcy`
 

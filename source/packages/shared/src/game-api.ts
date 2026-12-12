@@ -114,7 +114,11 @@ export interface ChoiceRequest extends StepRequest {
 /** POST …/continue on an `outcome` step. */
 export type ContinueRequest = StepRequest;
 
-/** POST …/purchase on a `betweenStreams` step: the next level of one item. */
+/**
+ * POST …/purchase on a `betweenStreams` step: the next level of one item. The
+ * step stays, at the next revision, so the player may buy again. An item at the
+ * maximum level, or one the money does not cover, is 422 (`unprocessable`).
+ */
 export interface PurchaseRequest extends StepRequest {
   item: EquipmentItem;
 }
@@ -247,6 +251,10 @@ export interface ShopItem {
 /** After the week's situations: the weekly settlement and the shop. */
 export interface BetweenStreamsStep {
   kind: 'betweenStreams';
+  /**
+   * The week's settlement as it ran. It stays the same while the player buys;
+   * the money left after purchases is in `CareerView.stats`.
+   */
   settlement: WeeklySettlement;
   shop: ShopItem[];
 }
@@ -272,11 +280,16 @@ export type RankingSubmission = RankingNotSubmitted | RankingSubmitted;
 export interface SummaryStep {
   kind: 'summary';
   endReason: EndReason;
-  /** The outcome's text when an outcome ended the career; otherwise null. */
+  /**
+   * The text of the outcome the career ended at (an `endCareer` effect, or
+   * bankruptcy right after the outcome). null when a settlement or a sponsor's
+   * terms ended it.
+   */
   endingText: string | null;
   /**
    * The settlement that ended the career: the last week's, or the one that
-   * took money below the bankruptcy limit. null when it ended at an outcome.
+   * took money below the bankruptcy limit. null when the career ended before
+   * the week's settlement: at an outcome or at a sponsor's terms.
    */
   lastSettlement: WeeklySettlement | null;
   weeksSurvived: number;
@@ -319,6 +332,10 @@ export interface CareerView {
   /** Weekly effects working now, with the weeks they have left. */
   activeEffects: ActiveEffect[];
   statuses: StatusView[];
+  /**
+   * On the summary: the sponsor whose deal was running when the career ended,
+   * also when its own terms ended it (RUL-2, `acceptSponsor`).
+   */
   activeSponsor: ActiveSponsor | null;
   step: PendingStep;
 }
