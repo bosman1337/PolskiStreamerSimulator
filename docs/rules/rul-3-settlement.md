@@ -234,8 +234,9 @@ The hard start with no effects at all:
 | Subscriptions after | 12 | 14 | 16 | 18 | 20 | 22 | 24 |
 | Money after | −176 | −348 | −516 | −680 | −840 | −996 | −1148 |
 
-The career ends with `bankruptcy` in the settlement of week 7. That is the week the
-simulation of `03` names for the hard start with living costs alone.
+The career ends with `bankruptcy` in the settlement of week 7. These are the 200 zł
+of living costs of version 1, the test fixtures; with the 130 zł of version 2 the same
+career goes bankrupt in week 12.
 
 | State before the settlement | `endReason` after it |
 |-----------------------------|----------------------|
