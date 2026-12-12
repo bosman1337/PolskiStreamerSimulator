@@ -16,9 +16,9 @@ export type DialogProps = {
 };
 
 /**
- * A modal dialog. The focus stays inside until it is closed and goes back to
- * what had it before (Radix does this); the rest of the page is hidden from
- * assistive technology while it is open.
+ * A modal dialog. Radix keeps the focus inside until it is closed and hides the
+ * rest of the page from assistive technology; this component hands the focus back
+ * to what had it before, because Radix does that only for its own trigger.
  */
 export function Dialog({
   open,
