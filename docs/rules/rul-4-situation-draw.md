@@ -34,29 +34,23 @@ Sources:
    eligible again after `statusOfferRetryWeeks` weeks (8 by default), as long as
    the player still does not hold the status (`04`, `03`). It then counts as
    unused.
-5. When no unused situation is eligible, the game takes the eligible situation used
-   longest ago (`04`, `02`). This takes no draw.
+5. When no unused situation is eligible, the game takes an eligible used situation
+   (`04`, `02`). The owner decided the details on 2026-12-12:
+   - the priority ones come first, then the one used longest ago;
+   - a situation that offers a status never comes back this way, only by rule 4.
+
+   This takes no draw.
 6. When nothing at all is eligible, the week has no situation and passes with the
    settlement alone (`02`).
 7. After the outcome of the week's situation, if the career goes on, the chance
    `extraSituationChancePercent` (25% by default) gives one more situation. It is
    drawn by the same rules (`02`, step 5).
 
-## Open: waiting for the owner (asked 2026-12-12)
-
-Rule 5 leaves two gaps.
-
-| Gap | Recommendation |
-|-----|----------------|
-| (a) Does priority count among the used situations? | Yes. Among the used situations the priority ones come first, then the one used longest ago |
-| (b) May a situation that offers a status come back through rule 5? | No. It comes back only by rule 4: never before the 8 weeks, never while the status is held |
-
-The lines below that depend on the answers are marked **(open)**.
-
 ## Architect's calls
 
-These fill gaps in the documents. They were reported to the owner through
-chief-of-staff on 2026-12-12.
+These fill gaps in the documents. The owner accepted calls 1–3 on 2026-12-12,
+through chief-of-staff. Calls 4 and 5 are details of the contract with CAR-2 and
+CAR-3.
 
 1. A situation drawn in the current week is not eligible again in that week. So the
    extra situation never repeats the week's first one. If nothing else is eligible,
@@ -134,8 +128,8 @@ export function rollExtraSituation(
    - take the priority ones if there are any, otherwise all of them;
    - return the item at `random.int(0, n − 1)`.
 4. Otherwise the fallback is every situation that is eligible, used, and offers no
-   status **(open b)**. If there is any:
-   - take the priority ones if there are any, otherwise all of them **(open a)**;
+   status (rule 5). If there is any:
+   - take the priority ones if there are any, otherwise all of them (rule 5);
    - return the one whose last entry comes first in `history`. This takes no draw.
 5. Otherwise it returns null, with no draw.
 
@@ -172,7 +166,7 @@ It makes one draw and returns `random.int(1, 100) <= extraSituationChancePercent
 | A situation that offers only statuses the player holds | Never drawn (call 2) |
 | A situation that offers two statuses, one of them held | Still eligible (call 2) |
 | A situation drawn in the current week | Not drawn again this week (call 1) |
-| A status offer drawn 7 weeks ago, status not held | Not drawn, and not the fallback either **(open b)** |
+| A status offer drawn 7 weeks ago, status not held | Not drawn, and not the fallback either (rule 5) |
 | A single candidate | Still one draw: `random.int(0, 0)` |
 | No candidates and no fallback | null, with no draw |
 | A `history` entry for a situation that is not in the list, such as a removed one | Ignored |
@@ -217,16 +211,16 @@ is written as (situation, week), oldest first.
 | 2 | 2 | 50 | — | (`partner-invite`, 2) | [1] | `first-stream` | The extra situation: the candidates are `duel` and `first-stream` (call 1). [0] gives `duel` |
 | 3 | 6 | 65 | — | (`partner-invite`, 2), (`first-stream`, 2), (`duel`, 3) | [0] | `gala` | The odklejka range. `first-stream` is outside its weeks |
 | 4 | 10 | 50 | — | `H` | [0] | `partner-invite` | The status offer is back after 8 weeks (call 3) |
-| 5 | 9 | 65 | — | `H` | none | `duel` | After 7 weeks `partner-invite` is not back yet, and nothing unused is eligible. The fallback takes `duel` (week 3) before `gala` (week 6) **(open b)** |
+| 5 | 9 | 65 | — | `H` | none | `duel` | After 7 weeks `partner-invite` is not back yet, and nothing unused is eligible. The fallback takes `duel` (week 3) before `gala` (week 6) (rule 5) |
 | 6 | 12 | 50 | `partner-network` | `H`, (`partner-invite`, 10) | [0] | `partner-meetup` | The required status |
 | 7 | 13 | 50 | `partner-network` | `H`, (`partner-invite`, 10), (`partner-meetup`, 12) | none | `duel` | The fallback. `partner-invite` is never drawn again because its status is held (call 2) |
 
-### The open questions
+### The fallback (rule 5)
 
 | # | Content | Week | History | Result |
 |---|---------|------|---------|--------|
-| 8 | `breaking-news` (priority, offers no status), `duel` | 5 | (`duel`, 1), (`breaking-news`, 2) | `breaking-news`, although `duel` was drawn longer ago **(open a)** |
-| 9 | `duel`, `partner-invite` | 5 | (`partner-invite`, 1), (`duel`, 2) | `duel`, although `partner-invite` was drawn longer ago **(open b)** |
+| 8 | `breaking-news` (priority, offers no status), `duel` | 5 | (`duel`, 1), (`breaking-news`, 2) | `breaking-news`, although `duel` was drawn longer ago (rule 5) |
+| 9 | `duel`, `partner-invite` | 5 | (`partner-invite`, 1), (`duel`, 2) | `duel`, although `partner-invite` was drawn longer ago (rule 5) |
 
 ### More edges
 

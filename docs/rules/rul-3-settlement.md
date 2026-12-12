@@ -45,18 +45,21 @@ Sources:
       (`checkBankruptcy`, RUL-2);
    2. otherwise the settlement of the last week (`careerLengthWeeks`) ends it as
       `completed`.
-7. Money has no lower limit in the settlement. Living costs and the weekly penalty
-   of an outcome may take it below 0 (`02`). Whether the negative weekly payment of
-   a sponsor or a status may do the same is the open question of RUL-2
-   **(open)**. This specification counts it like any other payment, as
-   recommended.
+7. Money has no lower limit in the settlement. These may take it below 0 (`02`,
+   RUL-2 rule 10):
+   - living costs;
+   - an outcome's weekly penalty;
+   - the negative weekly payment of a sponsor or a status.
 
 ## Architect's calls
 
-These fill gaps in the documents. They were reported to the owner through
-chief-of-staff on 2026-12-12.
+These fill gaps in the documents.
+- The owner decided call 1 on 2026-12-12, through chief-of-staff.
+- The owner raised no objection to call 2.
+- Calls 3 and 4 are details of the contract with CAR-3 and CAR-4.
 
-1. The growth is rounded half up: 2.5 becomes 3. Computed with whole numbers:
+1. The growth is rounded half up: 2.5 becomes 3. `03` rounds the growth "to a whole
+   number", and one-off changes "down". Computed with whole numbers:
    - N = max(subscriptions × base percentage, minimum × 100) × (100 + sum of
      effects);
    - growth = 0 when N is 0 or less, otherwise `Math.floor((N + 5000) / 10000)`.

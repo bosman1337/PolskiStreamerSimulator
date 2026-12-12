@@ -56,7 +56,10 @@ One turn is one in-game week.
 
 - Buying equipment and paying the cost of a choice are possible only if the player
   has the money; neither can take money below 0.
-- Money goes below 0 only through weekly living costs and penalties from outcomes.
+- Money goes below 0 only through weekly living costs and penalties: those of
+  outcomes, and the money effects of sponsors and statuses (decided 2026-12-12).
+  Bankruptcy is checked right after a sponsor is accepted; the player sees the
+  full terms first and may decline.
 - Every situation must contain at least one choice with no up-front cost and no
   requirements, so the player can always act. The situation editor enforces this.
 - No choice is free of consequences. The safest choice, including a choice without
