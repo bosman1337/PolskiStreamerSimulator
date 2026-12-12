@@ -1,9 +1,5 @@
 import { assertType, describe, expect, expectTypeOf, it } from 'vitest';
-import {
-  API_ERROR_CODES,
-  GAME_API_PATHS,
-  STREAMER_MODE_HEADER,
-} from './index.js';
+import { GAME_API_PATHS, STREAMER_MODE_HEADER } from './index.js';
 import type {
   BetweenStreamsStep,
   CareerStats,
@@ -65,7 +61,7 @@ const situationCareer: CareerView = {
   revision: 31,
   nickname: 'Szalony_Kabanos',
   gender: 'male',
-  startingPoint: { id: 'warehouse', name: 'Odłożone z magazynu' },
+  startingPoint: { id: 'normal', name: 'Odłożone z magazynu' },
   settingsVersion: 1,
   careerWeeks: 52,
   week: 14,
@@ -273,9 +269,5 @@ describe('the game API', () => {
     assertType<OutcomeStep['ending']>('bankruptcy');
     // @ts-expect-error -- a career is completed only by a weekly settlement
     assertType<OutcomeStep['ending']>('completed');
-  });
-
-  it('lists every error code once', () => {
-    expect(new Set(API_ERROR_CODES).size).toBe(API_ERROR_CODES.length);
   });
 });

@@ -22,7 +22,7 @@ describe('settings', () => {
       ],
       startingPoints: [
         {
-          id: 'laptop',
+          id: 'hard',
           name: 'Laptop w pokoju u rodziców',
           money: 0,
           equipment: { microphone: 1, camera: 1, computer: 1, monitor: 1 },
@@ -30,7 +30,7 @@ describe('settings', () => {
           scoreMultiplierPercent: 200,
         },
         {
-          id: 'warehouse',
+          id: 'normal',
           name: 'Odłożone z magazynu',
           money: 1500,
           equipment: { microphone: 1, camera: 1, computer: 1, monitor: 1 },
@@ -38,7 +38,7 @@ describe('settings', () => {
           scoreMultiplierPercent: 140,
         },
         {
-          id: 'rich-parents',
+          id: 'easy',
           name: 'Bogaci starzy',
           money: 6000,
           equipment: { microphone: 2, camera: 2, computer: 2, monitor: 2 },

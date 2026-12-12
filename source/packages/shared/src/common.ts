@@ -32,7 +32,8 @@ export type CareerId = string;
 export type RankingEntryId = string;
 
 /**
- * Key of a starting point. Starting points live in the gameplay settings, so
- * the key is unique within one settings version.
+ * Key of a starting point, e.g. `hard`, `normal` or `easy`. Starting points
+ * live in the gameplay settings, so the key is unique within one settings
+ * version; their names can change, their keys do not.
  */
 export type StartingPointId = string;

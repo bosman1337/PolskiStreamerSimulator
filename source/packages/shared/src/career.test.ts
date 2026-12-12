@@ -44,7 +44,7 @@ describe('career', () => {
       careerId: 'career-1',
       nick: 'Szalony_Kabanos',
       settingsVersion: 1,
-      startingPointId: 'warehouse',
+      startingPointId: 'normal',
       score: {
         subscriptions: { value: 600, weight: 10, points: 6000 },
         money: { value: 3000, weight: 1, points: 3000 },
