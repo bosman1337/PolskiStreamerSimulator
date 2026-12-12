@@ -43,9 +43,12 @@ export function subscriptionsPercentChange(
   return percent > 0 ? Math.max(change, minimum) : Math.min(change, -minimum);
 }
 
-/** Pays the cost of a choice: the player can only take a choice they can afford. */
+/**
+ * Pays the cost of a choice. A choice with a cost needs the money for it; a free choice can be
+ * taken at any money, below 0 too, so the player can always act (docs/02-core-loop.md).
+ */
 export function payChoiceCost(state: CareerState, cost: number): CareerState {
-  if (cost < 0 || cost > state.stats.money) {
+  if (cost < 0 || (cost > 0 && cost > state.stats.money)) {
     throw new RangeError(
       `a cost of ${cost} cannot be paid with ${state.stats.money}`,
     );
