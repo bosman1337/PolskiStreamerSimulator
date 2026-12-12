@@ -79,3 +79,17 @@ plus this proxy with `PSS_DOMAIN=pss.test PSS_CADDY_GLOBAL=local_certs`, request
 header set per host, noindex only on admin and dev, 308 http to https with path and query, `301`
 for www, gzip, a stopped dev API gives 502 on `dev.` while prod stays 200, no stack publishes a
 port, `caddy reload` works.
+
+## First start: ACME staging, then production
+
+Let's Encrypt production has strict rate limits. Start the first time against the staging
+CA, check that all names get a (test) certificate, then switch. In `/srv/pss/proxy/.env`:
+
+```
+PSS_CADDY_GLOBAL=acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+```
+
+`docker compose up -d`, then `docker compose logs caddy | grep -i "certificate obtained"`
+(browsers will not trust staging certificates; use `curl -k`). To switch: set
+`PSS_CADDY_GLOBAL=` (empty), then `docker compose down && docker volume rm pss-proxy_caddy_data
+&& docker compose up -d` so the staging certificates are not reused.
