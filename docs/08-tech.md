@@ -139,10 +139,10 @@ Game, public, identified by the career token:
 | `GET /api/nickname` | A generated nickname |
 | `POST /api/careers` | Start a career: nickname, gender, starting point |
 | `GET /api/careers/current` | Current state and the pending step (sponsor offer, situation, outcome, between streams, summary) |
-| `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer |
+| `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer; then the rest of the week, or the summary when the accepted terms ended the career |
 | `POST /api/careers/current/choice` | Take a choice; the server rolls and returns the outcome |
-| `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop |
-| `POST /api/careers/current/purchase` | Buy an equipment upgrade |
+| `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop, or the summary when the outcome or the settlement ended the career |
+| `POST /api/careers/current/purchase` | Buy the next level of one equipment item; the step stays, so the player may buy again |
 | `POST /api/careers/current/next-week` | Close the week and move on |
 | `POST /api/careers/current/ranking` | Submit the finished career with a nick |
 | `GET /api/ranking` | The ranking table, current or archived |
