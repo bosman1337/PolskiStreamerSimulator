@@ -378,7 +378,7 @@ CREATE UNIQUE INDEX "admins_one_superadmin" ON "admins" ("role") WHERE "role" = 
 CREATE UNIQUE INDEX "outcomes_one_untiered" ON "outcomes" ("choice_id") WHERE "tier" IS NULL;
 
 ALTER TABLE "admins"
-  ADD CONSTRAINT "admins_login_lowercase" CHECK ("login" <> '' AND "login" = lower("login")),
+  ADD CONSTRAINT "admins_login_lowercase" CHECK (char_length("login") > 0 AND "login" = lower("login")),
   ADD CONSTRAINT "admins_failed_logins_not_negative" CHECK ("failed_logins" >= 0);
 
 ALTER TABLE "admin_sessions"
@@ -388,19 +388,19 @@ ALTER TABLE "settings_versions"
   ADD CONSTRAINT "settings_versions_settings_is_object" CHECK (jsonb_typeof("settings") = 'object');
 
 ALTER TABLE "other_settings"
-  ADD CONSTRAINT "other_settings_key_not_empty" CHECK ("key" <> '');
+  ADD CONSTRAINT "other_settings_key_not_empty" CHECK (char_length("key") > 0);
 
 ALTER TABLE "statuses"
-  ADD CONSTRAINT "statuses_name_not_empty" CHECK ("name" <> ''),
+  ADD CONSTRAINT "statuses_name_not_empty" CHECK (char_length("name") > 0),
   ADD CONSTRAINT "statuses_effects_is_list" CHECK (jsonb_typeof("effects") = 'array');
 
 ALTER TABLE "sponsors"
-  ADD CONSTRAINT "sponsors_name_not_empty" CHECK ("name" <> ''),
+  ADD CONSTRAINT "sponsors_name_not_empty" CHECK (char_length("name") > 0),
   ADD CONSTRAINT "sponsors_effects_is_list" CHECK (jsonb_typeof("effects") = 'array'),
   ADD CONSTRAINT "sponsors_odklejka_range" CHECK ("odklejka_min" >= 0 AND "odklejka_max" <= 100 AND "odklejka_min" <= "odklejka_max");
 
 ALTER TABLE "situations"
-  ADD CONSTRAINT "situations_text_not_empty" CHECK ("internal_title" <> '' AND "text" <> ''),
+  ADD CONSTRAINT "situations_text_not_empty" CHECK (char_length("internal_title") > 0 AND char_length("text") > 0),
   ADD CONSTRAINT "situations_odklejka_range" CHECK ("odklejka_min" >= 0 AND "odklejka_max" <= 100 AND "odklejka_min" <= "odklejka_max"),
   ADD CONSTRAINT "situations_week_range" CHECK (
     ("week_min" IS NULL OR "week_min" >= 1)
@@ -409,7 +409,7 @@ ALTER TABLE "situations"
   );
 
 ALTER TABLE "choices"
-  ADD CONSTRAINT "choices_label_not_empty" CHECK ("label" <> ''),
+  ADD CONSTRAINT "choices_label_not_empty" CHECK (char_length("label") > 0),
   ADD CONSTRAINT "choices_position_positive" CHECK ("position" >= 1),
   ADD CONSTRAINT "choices_cost_not_negative" CHECK ("cost" >= 0),
   -- A rolled choice has a threshold and the type of the equipment that modifies the roll;
@@ -426,21 +426,21 @@ ALTER TABLE "choices"
   );
 
 ALTER TABLE "outcomes"
-  ADD CONSTRAINT "outcomes_text_not_empty" CHECK ("text" <> ''),
+  ADD CONSTRAINT "outcomes_text_not_empty" CHECK (char_length("text") > 0),
   ADD CONSTRAINT "outcomes_effects_is_list" CHECK (jsonb_typeof("effects") = 'array');
 
 ALTER TABLE "nickname_phrases"
-  ADD CONSTRAINT "nickname_phrases_text_not_empty" CHECK ("text" <> '');
+  ADD CONSTRAINT "nickname_phrases_text_not_empty" CHECK (char_length("text") > 0);
 
 ALTER TABLE "chat_messages"
-  ADD CONSTRAINT "chat_messages_text_not_empty" CHECK ("text" <> ''),
+  ADD CONSTRAINT "chat_messages_text_not_empty" CHECK (char_length("text") > 0),
   ADD CONSTRAINT "chat_messages_odklejka_range" CHECK ("odklejka_min" >= 0 AND "odklejka_max" <= 100 AND "odklejka_min" <= "odklejka_max");
 
 ALTER TABLE "masked_words"
-  ADD CONSTRAINT "masked_words_word_lowercase" CHECK ("word" <> '' AND "word" = lower("word"));
+  ADD CONSTRAINT "masked_words_word_lowercase" CHECK (char_length("word") > 0 AND "word" = lower("word"));
 
 ALTER TABLE "careers"
-  ADD CONSTRAINT "careers_nickname_not_empty" CHECK ("nickname" <> ''),
+  ADD CONSTRAINT "careers_nickname_not_empty" CHECK (char_length("nickname") > 0),
   ADD CONSTRAINT "careers_version_not_negative" CHECK ("version" >= 0),
   ADD CONSTRAINT "careers_week_positive" CHECK ("week" >= 1),
   ADD CONSTRAINT "careers_subscriptions_not_negative" CHECK ("subscriptions" >= 0),
@@ -468,7 +468,7 @@ ALTER TABLE "career_log"
   ADD CONSTRAINT "career_log_outcome_is_object" CHECK (jsonb_typeof("outcome") = 'object');
 
 ALTER TABLE "ranking_entries"
-  ADD CONSTRAINT "ranking_entries_nick_not_empty" CHECK ("nick" <> ''),
+  ADD CONSTRAINT "ranking_entries_nick_not_empty" CHECK (char_length("nick") > 0),
   ADD CONSTRAINT "ranking_entries_points_not_negative" CHECK (
     "score" >= 0 AND "points_subscriptions" >= 0 AND "points_money" >= 0
     AND "points_equipment" >= 0 AND "points_weeks" >= 0
