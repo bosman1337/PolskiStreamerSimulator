@@ -59,8 +59,11 @@ describe('parseOptions', () => {
 });
 
 describe('loadSettings', () => {
-  it('reads version 1 of the seed migration without a file', async () => {
-    expect(await loadSettings(null)).toEqual(DEFAULT_SETTINGS);
+  it('reads the newest version of the settings migrations without a file', async () => {
+    expect(await loadSettings(null)).toEqual({
+      ...DEFAULT_SETTINGS,
+      livingCosts: 130,
+    });
   });
 
   it('reads a settings file', async () => {
@@ -86,13 +89,13 @@ describe('simulate', () => {
 
   it('reports both kinds of content on every starting point', () => {
     const report = simulate(DEFAULT_SETTINGS, options);
-    expect(report).toContain('- Settings: version 1 (the seed migration)');
+    expect(report).toContain('- Settings: version 2 (the settings migrations)');
     expect(report).toContain('- Careers: 3 per starting point and content');
     expect(report).toContain(
       '## Typical effects: bankruptcy only through living costs',
     );
     expect(report).toContain(
-      '## Typical effects with money penalties: −100 zł on a failure, −300 zł on a critical failure',
+      '## Typical effects with money penalties in risky choices (threshold 16 or more): −100 zł on a failure, −300 zł on a critical failure',
     );
     expect(report).toContain(
       '| Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |',
