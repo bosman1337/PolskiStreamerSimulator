@@ -147,6 +147,7 @@ jobs:
             else
               printf 'PSS_TAG=%s\n' "$sha" >> .env
             fi
+            grep -qx "PSS_TAG=${sha}" .env || { echo "[deploy] PSS_TAG in .env was not updated"; exit 1; }
             exit 0
           fi
           if [ "$rc" -eq 4 ]; then

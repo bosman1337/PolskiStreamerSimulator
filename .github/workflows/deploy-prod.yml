@@ -210,6 +210,7 @@ jobs:
             else
               printf 'PSS_TAG=%s\n' "$sha" >> .env
             fi
+            grep -qx "PSS_TAG=${sha}" .env || { echo "[deploy] PSS_TAG in .env was not updated"; exit 1; }
             exit 0
           fi
           if [ "$rc" -eq 4 ]; then
@@ -280,6 +281,7 @@ jobs:
           existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha 2>/dev/null)" || existing=""
           if [ -z "${existing}" ]; then
             gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" > /dev/null
+            [ "$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha)" = "${SHA}" ] || { echo "::error::tag ${tag} was not created on ${SHA}"; exit 1; }
             echo "Created tag ${tag} on ${SHA}"
           elif [ "${existing}" = "${SHA}" ]; then
             echo "Tag ${tag} already on ${SHA}"
