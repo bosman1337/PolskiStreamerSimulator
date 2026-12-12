@@ -23,6 +23,9 @@ one-shot `migrate`.
 | `PSS_TAG` | Image tag to run (the commit SHA published by CI). Set by the deploy. |
 | `POSTGRES_USER`, `POSTGRES_DB` | Database user and name (default `pss`). |
 | `TRUST_PROXY` | Optional. Which connections may set the address of the visitor in `X-Forwarded-For` (default `uniquelocal`, see below). |
+| `SESSION_SECRET` | **Secret.** Keys the hash of the admin session tokens, at least 32 characters (`openssl rand -hex 32`). Compose refuses to start without it; the API refuses a shorter one. A new value ends every admin session. |
+| `SUPERADMIN_LOGIN`, `SUPERADMIN_INITIAL_PASSWORD` | The superadmin of the admin panel, made at the first start when there is none ([14-admin-auth.md](../docs/14-admin-auth.md)). The password is **secret**, at least 12 characters, and the owner must replace it at the first login. Without both the API still starts when a superadmin exists; in production it does not start when there is none. May be removed from `.env` once the owner has set a password of their own. |
+| `SUPERADMIN_RESET` | Optional. `true` for one start restores the superadmin password from `SUPERADMIN_INITIAL_PASSWORD` and forces a change ([12-operations.md](../docs/12-operations.md)). Remove it afterwards. |
 | `POSTGRES_PASSWORD` | **Secret.** Embedded in `DATABASE_URL`, so use URL-safe characters only, for example `openssl rand -hex 24`. Compose refuses to start without it. |
 
 `DATABASE_URL` is built by Compose from these variables; the API needs it and does not

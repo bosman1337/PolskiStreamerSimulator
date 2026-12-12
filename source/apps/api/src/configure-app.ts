@@ -34,7 +34,13 @@ export function configureApp<T extends INestApplication>(
   if (origins.length > 0) {
     // Cookies of the admin panel may go along; only the listed origins get an answer a
     // browser accepts. Requests of other kinds (curl, the game on the same host) are untouched.
-    app.enableCors({ origin: origins, credentials: true, maxAge: 600 });
+    app.enableCors({
+      origin: origins,
+      credentials: true,
+      // The panel reads how long a locked account has to wait.
+      exposedHeaders: ['Retry-After'],
+      maxAge: 600,
+    });
   }
 
   (app as unknown as NestExpressApplication).useBodyParser('json', {

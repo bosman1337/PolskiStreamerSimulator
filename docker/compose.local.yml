@@ -43,6 +43,13 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:-pss}@postgres:5432/${POSTGRES_DB:-pss}
       PORT: '3000'
+      # Admin sign-in (docs/14-admin-auth.md). These defaults are for this machine only: the
+      # database is empty and the port is bound to 127.0.0.1. Change the first password at
+      # the first login (it is forced).
+      SESSION_SECRET: ${SESSION_SECRET:-local-development-session-secret-not-for-production}
+      SUPERADMIN_LOGIN: ${SUPERADMIN_LOGIN:-admin}
+      SUPERADMIN_INITIAL_PASSWORD: ${SUPERADMIN_INITIAL_PASSWORD:-local-first-password-change-it}
+      SUPERADMIN_RESET: ${SUPERADMIN_RESET:-false}
     ports:
       - '127.0.0.1:${API_PORT:-3000}:3000'
     depends_on:

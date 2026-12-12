@@ -99,10 +99,12 @@ expired; say so) and `password_change_required` as "show the change screen".
 - If the panel is served from another origin than the API, the origin must be in
   `ADMIN_ORIGIN` (CORS with credentials) and the panel must send `credentials: 'include'`.
   `Retry-After` is exposed to it.
-- A call with another method than GET, HEAD or OPTIONS is refused (403 `forbidden`) when
-  it carries an `Origin` header that is neither the API's own origin nor one of
-  `GAME_ORIGIN` and `ADMIN_ORIGIN`. A call without `Origin` (curl, a server) is judged by
-  the cookie alone.
+- A call with another method than GET, HEAD or OPTIONS is refused (403 `forbidden`) when it carries an
+  `Origin` header that is neither the API's own origin nor `ADMIN_ORIGIN`. **`GAME_ORIGIN` is not
+  allowed here**: the game is same-site with the API, so `SameSite=Strict` does not keep a page of
+  the game from sending the cookie, and the origin check is what stops it. (`GAME_ORIGIN` still
+  counts for CORS in general.) The cookie has no `Domain`, so it goes only to the host the panel
+  signed in on. A call without `Origin` (curl, a server) is judged by the cookie alone.
 
 ## The superadmin account
 
@@ -125,6 +127,8 @@ previous version keeps running. Outside production it starts and writes a warnin
 
 ## For the next tasks
 
-`apps/api/src/admin/` exports `AdminAuthGuard` with the decorators `@AdminRoute()`,
-`@Roles('superadmin')` and `@CurrentAdmin()`. A controller that is not public takes the
-guard and nothing else; the rules of the table above then apply to it.
+`apps/api/src/admin/` exports `AdminModule`, the decorators `@AdminRoute()`,
+`@Roles('superadmin')` and `@CurrentAdmin()`, and `PasswordService` (Argon2id), `normalizeLogin` and
+`loginProblem` (the login rules, for creating an admin). A module with admin routes imports
+`AdminModule`; a controller that is not public takes `@AdminRoute()` and nothing else, and the
+rules of the table above then apply to it.

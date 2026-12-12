@@ -30,13 +30,15 @@ export function codeForStatus(status: number): ApiErrorCode {
 
 /**
  * An error with a code of its own, for the cases a client has to tell apart (for example
- * `step_out_of_order`). Throw it from a controller or a service.
+ * `step_out_of_order`). Throw it from a controller or a service. `headers` go out with the
+ * answer (for example `Retry-After`).
  */
 export class ApiException extends HttpException {
   constructor(
     status: number,
     readonly code: ApiErrorCode,
     message: string,
+    readonly headers: Readonly<Record<string, string>> = {},
   ) {
     super({ code, message }, status);
   }
