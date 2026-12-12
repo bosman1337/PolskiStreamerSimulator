@@ -38,3 +38,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 11 | [11-backlog.md](11-backlog.md) | Epics, tasks and sprints | approved |
 | 12 | [12-operations.md](12-operations.md) | Deploy, rollback, backups, restore, secrets | working notes |
 | 13 | [13-rules.md](13-rules.md) | The rules module: conventions, and the specification of each rule (RUL-1 to RUL-7) in [rules/](rules/) | specification |
+| 14 | [14-admin-auth.md](14-admin-auth.md) | Admin authentication: calls, errors, cookie, lockout, the superadmin account (ADM-1) | contract |

@@ -13,3 +13,4 @@ export * from './content.js';
 export * from './career.js';
 export * from './game-api.js';
 export * from './api-error.js';
+export * from './admin-auth.js';
