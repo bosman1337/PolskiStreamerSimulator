@@ -183,6 +183,11 @@ showed that hard choices then never paid off, so it was replaced.
 
 ## Simulation check
 
+**Superseded on 2026-12-12.** The simulation on the rules module
+([15-balance-simulation.md](15-balance-simulation.md), RUL-8) does not confirm the numbers
+below: with these defaults far more careers go bankrupt. The defaults stay until the
+owner decides; this section remains as the record of how they were first chosen.
+
 The defaults above were run through a simulation of 20 000 careers per starting
 point. The simulated player buys the cheapest missing equipment level whenever it
 is affordable, and each situation offers two rolled choices of random difficulty
