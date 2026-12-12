@@ -9,7 +9,7 @@ import {
   situation,
 } from '../../test/situation-fixtures.js';
 import { LIMITS, PHRASES } from '../../test/text-fixtures.js';
-import { settleWeek } from '../rules/index.js';
+import { ContentError, settleWeek } from '../rules/index.js';
 import {
   openSituation,
   openWeek,
@@ -233,5 +233,61 @@ describe('situationTexts', () => {
     );
 
     expect(texts).toEqual(['T', 'A', 'skip text', 'B', 'cf', 'f', 's', 'cs']);
+  });
+});
+
+describe('a fault of the content', () => {
+  it('names the situation whose text cannot be filled, and keeps the cause', () => {
+    const broken = situation('broken', { text: '{{nazwa4}} dzwoni' });
+    const content = { situations: [broken], sponsors: [], phrases: PHRASES };
+
+    const attempt = () =>
+      openWeek(input({ content, random: scriptedRandom(0) }));
+
+    expect(attempt).toThrow(ContentError);
+    expect(attempt).toThrow('situation broken: unknown placeholder {{nazwa4}}');
+    try {
+      attempt();
+    } catch (error) {
+      expect((error as ContentError).cause).toBeInstanceOf(ContentError);
+    }
+  });
+
+  it('names the sponsor whose description cannot be filled', () => {
+    const content = {
+      situations: [DUEL],
+      sponsors: [{ ...BYK, description: '{{nazwa4}}' }],
+      phrases: PHRASES,
+    };
+    expect(() =>
+      openWeek(
+        input({
+          state: careerAt(4),
+          content,
+          random: scriptedRandom(75, 0),
+        }),
+      ),
+    ).toThrow('sponsor byk: unknown placeholder {{nazwa4}}');
+  });
+
+  it('names the situation when there are too few phrases for its names', () => {
+    const talking = situation('talking', { text: '{{nazwa}}' });
+    const content = { situations: [talking], sponsors: [], phrases: [] };
+    expect(() =>
+      openWeek(input({ content, random: scriptedRandom(0) })),
+    ).toThrow(
+      'situation talking: the phrase list needs a beginning and an ending',
+    );
+  });
+
+  it('does not make a ContentError of another error', () => {
+    const talking = situation('talking', { text: '{{nazwa}}' });
+    const content = { situations: [talking], sponsors: [], phrases: PHRASES };
+    // The script gives 7 where the situation draw accepts only 0: a RangeError of the test
+    // random stands for any bug.
+    const attempt = () =>
+      openWeek(input({ content, random: scriptedRandom(7) }));
+    expect(attempt).toThrow(RangeError);
+    expect(attempt).not.toThrow(ContentError);
   });
 });

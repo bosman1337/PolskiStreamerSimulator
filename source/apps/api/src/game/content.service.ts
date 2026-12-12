@@ -72,25 +72,12 @@ export class ContentService {
     const rows = await this.database.client.status.findMany({
       where: { id: { in: [...ids] } },
     });
-    return new Map(
-      rows.map((row) => [
-        row.id,
-        {
-          id: row.id,
-          name: row.name,
-          description: row.description,
-          effects: statusEffectsSchema.parse(row.effects),
-        },
-      ]),
-    );
+    return statusMap(rows);
   }
 
   /** Every status, hidden ones too: an outcome may grant a status the rules then look up. */
   async allStatuses(): Promise<ReadonlyMap<StatusId, Status>> {
-    const rows = await this.database.client.status.findMany({
-      select: { id: true },
-    });
-    return this.statuses(rows.map((row) => row.id));
+    return statusMap(await this.database.client.status.findMany());
   }
 
   /** The nickname phrases in text order, so a draw of index n always means the same phrase. */
@@ -191,4 +178,25 @@ function choiceOf(
     threshold: choice.threshold,
     outcomes,
   };
+}
+
+function statusMap(
+  rows: readonly {
+    id: string;
+    name: string;
+    description: string;
+    effects: unknown;
+  }[],
+): ReadonlyMap<StatusId, Status> {
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        effects: statusEffectsSchema.parse(row.effects),
+      },
+    ]),
+  );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedRandom } from '../../../test/scripted-random.js';
 import { LIMITS, MASKED, PHRASES } from '../../../test/text-fixtures.js';
+import { ContentError } from '../content-error.js';
 import { generateNickname, NICKNAME_ATTEMPTS } from './nickname.js';
 
 const only = (...texts: [string, 'beginning' | 'ending'][]) =>
@@ -119,7 +120,7 @@ describe('generateNickname (rul-7 table)', () => {
         phrases: only(['A', 'beginning'], ['B', 'ending']),
         limits: { nicknameMinLength: 4 },
       }),
-    ).toThrow(Error);
+    ).toThrow(ContentError);
   });
 
   it.each([

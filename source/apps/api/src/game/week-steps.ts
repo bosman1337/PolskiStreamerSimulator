@@ -7,10 +7,12 @@ import type {
   Sponsor,
 } from '@pss/shared';
 import {
+  ContentError,
   drawCast,
   drawSituation,
   drawSponsorOffer,
   settleWeek,
+  type Cast,
   type NicknameLimits,
   type Random,
 } from '../rules/index.js';
@@ -66,13 +68,7 @@ export function openWeek(input: WeekInput): Opened {
         description: offer.description,
         effects: offer.effects,
       },
-      cast: drawCast(
-        [offer.description],
-        input.content.phrases,
-        input.nickname,
-        input.limits,
-        input.random,
-      ),
+      cast: castFor(`sponsor ${offer.id}`, [offer.description], input),
     },
   };
 }
@@ -100,12 +96,10 @@ export function openSituation(input: WeekInput, extra: boolean): Opened {
         text: situation.text,
         choices: situation.choices,
       },
-      cast: drawCast(
+      cast: castFor(
+        `situation ${situation.id}`,
         situationTexts(situation),
-        input.content.phrases,
-        input.nickname,
-        input.limits,
-        input.random,
+        input,
       ),
     },
   };
@@ -144,4 +138,30 @@ export function situationTexts(
         : [choice.outcome.text]),
     ]),
   ];
+}
+
+/**
+ * The names the texts of one situation or sponsor offer need. A fault of the content is
+ * re-thrown naming the content (`situation <id>`), so the log says what to fix; the message
+ * never holds the nickname of the player.
+ */
+function castFor(
+  what: string,
+  texts: readonly string[],
+  input: WeekInput,
+): Cast {
+  try {
+    return drawCast(
+      texts,
+      input.content.phrases,
+      input.nickname,
+      input.limits,
+      input.random,
+    );
+  } catch (error) {
+    if (error instanceof ContentError) {
+      throw new ContentError(`${what}: ${error.message}`, { cause: error });
+    }
+    throw error;
+  }
 }

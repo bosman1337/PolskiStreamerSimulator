@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import type { ApiErrorBody, GameConfig, NicknameResponse } from '@pss/shared';
 import pg from 'pg';
 import {
@@ -9,17 +9,16 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../test/default-settings.js';
 import { call, startGameApp } from '../../test/game-app.js';
+import type { Random } from '../rules/index.js';
 import {
   createIsolatedDatabase,
   type IsolatedDatabase,
 } from '../../test/isolated-database.js';
-import {
-  scriptedRandom,
-  type ScriptedRandom,
-} from '../../test/scripted-random.js';
+import { scriptedRandom } from '../../test/scripted-random.js';
 
 // The start of the game API through the whole app on a database of its own (careers are
 // committed here, and the other DB tests count rows): `GET /api/config`, `GET /api/nickname`.
@@ -41,7 +40,7 @@ afterAll(async () => {
 
 let app: INestApplication | undefined;
 
-async function start(random: ScriptedRandom): Promise<INestApplication> {
+async function start(random: Random): Promise<INestApplication> {
   app = await startGameApp(database.url, random);
   return app;
 }
@@ -232,6 +231,36 @@ describe('GET /api/nickname', () => {
     const application = await start(scriptedRandom());
     const response = await get(application, '/api/nickname');
     expect(response.status).toBe(503);
+  });
+
+  it('logs what is missing when the list cannot make a nickname', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const application = await start(scriptedRandom());
+      await get(application, '/api/nickname');
+      expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
+        'no nickname can be generated: the phrase list needs a beginning and an ending',
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('answers 500, not 503, for an error that is no fault of the content', async () => {
+    await addPhrases([
+      ['beginning', 'Szalony'],
+      ['ending', 'Kabanos'],
+    ]);
+    const application = await start({
+      int: () => {
+        throw new TypeError('a bug');
+      },
+    });
+    const response = await get(application, '/api/nickname');
+    expect(response.status).toBe(500);
+    expect((response.body as ApiErrorBody).error).toBe('internal_error');
   });
 
   it('answers 503 when every candidate is outside the limits', async () => {

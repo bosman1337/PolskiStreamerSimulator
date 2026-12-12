@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   CareerState,
   CreateCareerRequest,
@@ -8,7 +8,7 @@ import type {
 import { DatabaseService } from '../database/database.service.js';
 import { ApiException, ValidationException } from '../errors/api-error.js';
 import { Prisma, type Career } from '../generated/prisma/client.js';
-import type { Random } from '../rules/index.js';
+import { ContentError, type Random } from '../rules/index.js';
 import { careerStateColumns } from './career-state.js';
 import { hashCareerToken, newCareerToken } from './career-token.js';
 import { ContentService } from './content.service.js';
@@ -46,6 +46,8 @@ function startingState(
 
 @Injectable()
 export class CareersService {
+  private readonly logger = new Logger(CareersService.name);
+
   constructor(
     private readonly database: DatabaseService,
     private readonly settings: GameSettingsService,
@@ -103,9 +105,10 @@ export class CareersService {
         random: this.random,
       });
     } catch (error) {
-      // A RangeError is a broken precondition, a bug. Any other error is the content: a text
-      // with an unknown placeholder or a phrase list too small for the names it needs.
-      if (error instanceof RangeError || !(error instanceof Error)) throw error;
+      // Only a fault of the content is the admin's to fix without a release: 503, and the log
+      // says which content it was. Any other error is a bug and stays a 500.
+      if (!(error instanceof ContentError)) throw error;
+      this.logger.warn(`a career cannot be started: ${error.message}`);
       throw new ApiException(
         HttpStatus.SERVICE_UNAVAILABLE,
         'service_unavailable',

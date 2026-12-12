@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import type { ApiErrorBody, CreateCareerRequest } from '@pss/shared';
 import pg from 'pg';
 import {
@@ -9,10 +9,12 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { DEFAULT_SETTINGS } from '../../test/default-settings.js';
 import { insertPhrases, insertSituation } from '../../test/content-fixtures.js';
 import { call, startGameApp } from '../../test/game-app.js';
+import type { Random } from '../rules/index.js';
 import {
   createIsolatedDatabase,
   type IsolatedDatabase,
@@ -348,16 +350,81 @@ describe('the first step of a career', () => {
       expect(rows[0].n).toBe(0);
     }
 
-    it('answers 503 and stores no career for a text with an unknown placeholder', async () => {
-      await insertSituation(sql, { text: '{{nieznany}} dzwoni' });
-      await expectNothingStored(await start(0));
+    it('answers 503 and stores no career for a text with an unknown placeholder, and logs which situation it was', async () => {
+      const { id } = await insertSituation(sql, {
+        text: '{{nieznany}} dzwoni',
+      });
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      try {
+        await expectNothingStored(await start(0));
+        const logged = warn.mock.calls.map((call) => String(call[0]));
+        expect(logged).toEqual([
+          `a career cannot be started: situation ${id}: unknown placeholder {{nieznany}}`,
+        ]);
+        // The nickname of the player is never in it.
+        expect(logged.join()).not.toContain(VALID.nickname);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
-    it('answers 503 and stores no career when there are too few phrases for the names', async () => {
-      await insertSituation(sql, { text: '{{nazwa}} dzwoni' });
-      await expectNothingStored(await start(0));
+    it('answers 503 and stores no career when there are too few phrases for the names, and logs it', async () => {
+      const { id } = await insertSituation(sql, { text: '{{nazwa}} dzwoni' });
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      try {
+        await expectNothingStored(await start(0));
+        expect(String(warn.mock.calls[0]?.[0])).toBe(
+          `a career cannot be started: situation ${id}: the phrase list needs a beginning and an ending`,
+        );
+      } finally {
+        warn.mockRestore();
+      }
     });
 
+    it('names the sponsor when its description is the fault', async () => {
+      await sql.query(
+        `INSERT INTO settings_versions (settings, created_by_login)
+         SELECT jsonb_set(settings, '{sponsorIntervalWeeks}', '1'::jsonb), 'owner'
+         FROM settings_versions WHERE id = 1`,
+      );
+      await insertSituation(sql);
+      const { rows } = await sql.query(
+        `INSERT INTO sponsors (name, description) VALUES ('Cola', '{{nieznany}}') RETURNING id`,
+      );
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {});
+      try {
+        // The chance succeeds, then the only sponsor.
+        await expectNothingStored(await start(1, 0));
+        expect(String(warn.mock.calls[0]?.[0])).toBe(
+          `a career cannot be started: sponsor ${rows[0].id}: unknown placeholder {{nieznany}}`,
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('answers 500, not 503, for an error that is no fault of the content', async () => {
+      await insertSituation(sql);
+      const failing: Random = {
+        int: () => {
+          throw new TypeError('a bug');
+        },
+      };
+      app = await startGameApp(database.url, failing);
+      const response = await call(app, 'POST', '/api/careers', { body: VALID });
+      expect(response.status).toBe(500);
+      expect((response.body as ApiErrorBody).error).toBe('internal_error');
+      const { rows } = await sql.query(
+        'SELECT count(*)::int AS n FROM careers',
+      );
+      expect(rows[0].n).toBe(0);
+    });
     it('answers 500 and stores no career when an effect of a drawable situation is not one', async () => {
       const { rolledChoiceId } = await insertSituation(sql);
       await sql.query(

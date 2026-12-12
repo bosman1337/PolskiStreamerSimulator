@@ -48,7 +48,10 @@ The calls are in [docs/08-tech.md](../../../docs/08-tech.md), the types in `@pss
   versioned. `settingsVersion` is the id of the row in `settings_versions`.
 - `GET /api/nickname`: a nickname from the phrase list within the limits, made with the rules module.
   With the header `x-streamer-mode: 1` it is never one that the mode would mask. A list that cannot
-  make a nickname is 503 `service_unavailable`: the player can type one.
+  make a nickname is 503 `service_unavailable`: the player can type one. Only a `ContentError` of the
+  rules (an unknown placeholder, a name the cast lacks, a phrase list too small) is that 503, and the
+  log gets a `warn` naming the content (`situation <id>: ...`, never the nickname of the player);
+  any other error is a 500.
 - `POST /api/careers`: checks the nickname (3-20 code points by default, no control or invisible
   characters), the gender and the starting point against the newest settings, stores the career with
   the starting point's money, equipment, subscriptions and the starting odklejka, tied to that settings
