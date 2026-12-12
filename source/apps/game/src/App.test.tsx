@@ -1,59 +1,118 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { StepKind } from '@pss/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import { CAREER_TOKEN_KEY, STREAMER_MODE_KEY } from './game/storage';
+import {
+  CAREER_TOKEN_KEY,
+  ENTRY_ACCEPTED_KEY,
+  STREAMER_MODE_KEY,
+} from './game/storage';
 import { expectAccessibleInEveryTheme } from './test/a11y';
 import { careerAt } from './test/career';
-import { headersOf, stubFetch } from './test/fetch';
+import { api, gameConfig } from './test/config';
+import { callsOf, headersOf, routeFetch, stubFetch } from './test/fetch';
 
-const api = {
-  ok: (body: unknown) => Promise.resolve(Response.json(body)),
-  error: (status: number, error: string) =>
-    Promise.resolve(
-      Response.json({ statusCode: status, error, message: 'x' }, { status }),
-    ),
-  unreachable: () => Promise.reject(new TypeError('Failed to fetch')),
-};
+const unreachable = () => Promise.reject(new TypeError('Failed to fetch'));
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
+});
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-describe('App', () => {
-  it('shows the heading and lets the player pick the theme', () => {
-    stubFetch(() => api.unreachable());
+/** The player has been through the warning before. */
+function returningPlayer(token?: string) {
+  window.localStorage.setItem(ENTRY_ACCEPTED_KEY, '1');
+  if (token) window.localStorage.setItem(CAREER_TOKEN_KEY, token);
+}
+
+function continueButton(week = 14) {
+  return screen.findByRole('button', {
+    name: `Kontynuuj karierę, tydzień ${week}`,
+  });
+}
+
+describe('App: the entry warning', () => {
+  it('shows the warning before anything else on the first visit', () => {
+    stubFetch(unreachable);
     render(<App />);
 
     expect(
-      screen.getByRole('heading', { name: 'Polski Streamer Simulator' }),
+      screen.getByRole('dialog', { name: 'Gra tylko dla dorosłych' }),
     ).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Motyw' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Polski Streamer Simulator',
+        hidden: true,
+      }),
+    ).toBeTruthy();
   });
 
-  it('asks the API for nothing when the browser holds no career token', () => {
-    const fetchMock = stubFetch(() => api.unreachable());
+  it('remembers the answer: the menu is there at once on the next visit', async () => {
+    stubFetch(unreachable);
+    const { unmount } = render(<App />);
+
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: 'Rozumiem, wchodzę' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.localStorage.getItem(ENTRY_ACCEPTED_KEY)).toBe('1');
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+    // The warning was the first screen: the focus goes to the menu behind it.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Menu główne' }),
+    );
+
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('turns the streamer-friendly mode on from the warning', async () => {
+    stubFetch(unreachable);
     render(<App />);
 
-    expect(screen.getByText('Nie masz rozpoczętej kariery.')).toBeTruthy();
+    await userEvent
+      .setup({ delay: null })
+      .click(
+        screen.getByRole('switch', { name: 'Tryb przyjazny dla streamera' }),
+      );
+
+    expect(window.localStorage.getItem(STREAMER_MODE_KEY)).toBe('1');
+  });
+
+  it('has no accessibility violations in any theme', async () => {
+    stubFetch(unreachable);
+    await expectAccessibleInEveryTheme(<App />);
+  });
+});
+
+describe('App: the menu', () => {
+  it('asks the API for nothing when there is no career token', () => {
+    returningPlayer();
+    const fetchMock = stubFetch(unreachable);
+    render(<App />);
+
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Kontynuuj/ })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('waits for the career, then follows its pending step', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
-    const fetchMock = stubFetch(() => api.ok(careerAt('situation')));
+  it('offers to continue the career in progress', async () => {
+    returningPlayer('tok-1');
+    const fetchMock = routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('situation')),
+    });
     render(<App />);
 
     expect(screen.getByRole('status').textContent).toContain('Wczytuję');
-    expect(
-      await screen.findByRole('region', { name: 'Sytuacja' }),
-    ).toBeTruthy();
-    expect(screen.getByText(/Tydzień 14 z 52/)).toBeTruthy();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/careers/current');
+    expect(await continueButton()).toBeTruthy();
     expect(headersOf(fetchMock)).toEqual({ Authorization: 'Bearer tok-1' });
   });
 
@@ -63,22 +122,28 @@ describe('App', () => {
     ['outcome', 'Wynik rzutu'],
     ['betweenStreams', 'Między streamami'],
     ['summary', 'Koniec kariery'],
-  ])('shows the screen of the %s step', async (kind, name) => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
-    stubFetch(() => api.ok(careerAt(kind)));
+  ])('continues to the screen of the %s step', async (kind, name) => {
+    returningPlayer('tok-1');
+    routeFetch({ 'GET /api/careers/current': () => api.ok(careerAt(kind)) });
     render(<App />);
 
-    expect(await screen.findByRole('region', { name })).toBeTruthy();
-    expect(screen.getByRole('heading', { name, level: 2 })).toBeTruthy();
+    await userEvent.setup({ delay: null }).click(await continueButton());
+
+    expect(screen.getByRole('region', { name })).toBeTruthy();
+    const heading = screen.getByRole('heading', { name, level: 2 });
+    // The button that was pressed is gone: the focus moves to the step.
+    expect(document.activeElement).toBe(heading);
   });
 
   it('asks the API to mask words when streamer-friendly mode is on', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
+    returningPlayer('tok-1');
     window.localStorage.setItem(STREAMER_MODE_KEY, '1');
-    const fetchMock = stubFetch(() => api.ok(careerAt('situation')));
+    const fetchMock = routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('situation')),
+    });
     render(<App />);
 
-    await screen.findByRole('region', { name: 'Sytuacja' });
+    await continueButton();
 
     expect(headersOf(fetchMock)).toEqual({
       Authorization: 'Bearer tok-1',
@@ -90,52 +155,148 @@ describe('App', () => {
     [401, 'unauthorized'],
     [404, 'not_found'],
   ])('forgets a token the server does not know (%i)', async (status, code) => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'old');
-    stubFetch(() => api.error(status, code));
+    returningPlayer('old');
+    routeFetch({ 'GET /api/careers/current': () => api.error(status, code) });
     render(<App />);
 
-    expect(
-      await screen.findByText('Nie masz rozpoczętej kariery.'),
-    ).toBeTruthy();
-    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull();
-  });
-
-  it('tells about a connection error and loads again on retry', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
-    let fail = true;
-    const fetchMock = stubFetch(() =>
-      fail ? api.unreachable() : api.ok(careerAt('outcome')),
+    await waitFor(() =>
+      expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull(),
     );
-    render(<App />);
-
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Nie udało się połączyć z serwerem.',
-    );
-    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('tok-1');
-
-    fail = false;
-    await userEvent
-      .setup({ delay: null })
-      .click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
-
-    expect(
-      await screen.findByRole('region', { name: 'Wynik rzutu' }),
-    ).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('button', { name: /Kontynuuj/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
   });
 
   it('treats a server error as a connection error and keeps the token', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
-    stubFetch(() => api.error(500, 'internal_error'));
+    returningPlayer('tok-1');
+    routeFetch({
+      'GET /api/careers/current': () => api.error(500, 'internal_error'),
+    });
     render(<App />);
 
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('tok-1');
   });
 
+  it('returns to the menu from a step', async () => {
+    returningPlayer('tok-1');
+    routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('situation')),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await continueButton());
+
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+
+    expect(await continueButton()).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Menu główne' }),
+    );
+  });
+
   it('has no accessibility violations in any theme', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
-    stubFetch(() => api.ok(careerAt('situation')));
+    returningPlayer();
+    stubFetch(unreachable);
     await expectAccessibleInEveryTheme(<App />);
+  });
+});
+
+describe('App: settings', () => {
+  it('opens from the menu, moves the focus there and goes back', async () => {
+    returningPlayer();
+    stubFetch(unreachable);
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(screen.getByRole('button', { name: 'Ustawienia' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Ustawienia' }),
+    );
+    expect(screen.queryByRole('button', { name: 'Nowa kariera' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+  });
+
+  it('asks for the career again with the new mode', async () => {
+    returningPlayer('tok-1');
+    const fetchMock = routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('situation')),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await continueButton();
+
+    await user.click(screen.getByRole('button', { name: 'Ustawienia' }));
+    await user.click(screen.getByRole('switch'));
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    await continueButton();
+    expect(callsOf(fetchMock)).toHaveLength(2);
+    expect(headersOf(fetchMock, 1)['x-streamer-mode']).toBe('1');
+  });
+
+  it('has no accessibility violations in any theme', async () => {
+    returningPlayer();
+    stubFetch(unreachable);
+    const open = async () =>
+      userEvent
+        .setup({ delay: null })
+        .click(screen.getByRole('button', { name: 'Ustawienia' }));
+    await expectAccessibleInEveryTheme(<App />, open);
+  });
+});
+
+describe('App: a new career', () => {
+  it('goes from the menu through the form to the first step', async () => {
+    returningPlayer();
+    const fetchMock = routeFetch({
+      'GET /api/config': () => api.ok(gameConfig),
+      'GET /api/nickname': () => api.ok({ nickname: 'Szalony_Kabanos' }),
+      'POST /api/careers': () => api.ok({ token: 'new-token' }),
+      'GET /api/careers/current': () => api.ok(careerAt('betweenStreams', 1)),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(screen.getByRole('button', { name: 'Nowa kariera' }));
+    expect(await screen.findByDisplayValue('Szalony_Kabanos')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Nowa kariera' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Zaczynam karierę' }));
+
+    expect(
+      await screen.findByRole('region', { name: 'Między streamami' }),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Między streamami' }),
+    );
+    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('new-token');
+    expect(callsOf(fetchMock)).toEqual([
+      'GET /api/config',
+      'GET /api/nickname',
+      'POST /api/careers',
+      'GET /api/careers/current',
+    ]);
+  });
+
+  it('returns to the menu without starting anything', async () => {
+    returningPlayer();
+    routeFetch({
+      'GET /api/config': () => api.ok(gameConfig),
+      'GET /api/nickname': () => api.ok({ nickname: 'Szalony_Kabanos' }),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Nowa kariera' }));
+    await screen.findByDisplayValue('Szalony_Kabanos');
+
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull();
   });
 });

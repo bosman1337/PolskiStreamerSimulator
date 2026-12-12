@@ -11,6 +11,9 @@ export const CAREER_TOKEN_KEY = 'pss.careerToken';
 /** Streamer-friendly mode: "1" when on, absent when off. */
 export const STREAMER_MODE_KEY = 'pss.streamerMode';
 
+/** The 18+ warning was answered: "1" once the player went past it. */
+export const ENTRY_ACCEPTED_KEY = 'pss.entryAccepted';
+
 function read(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -44,4 +47,12 @@ export function readStreamerMode(): boolean {
 
 export function storeStreamerMode(on: boolean): void {
   write(STREAMER_MODE_KEY, on ? '1' : null);
+}
+
+export function readEntryAccepted(): boolean {
+  return read(ENTRY_ACCEPTED_KEY) === '1';
+}
+
+export function storeEntryAccepted(): void {
+  write(ENTRY_ACCEPTED_KEY, '1');
 }

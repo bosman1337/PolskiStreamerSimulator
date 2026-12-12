@@ -1,7 +1,19 @@
 export const THEMES = [
-  { id: 'ciemny', label: 'Ciemny' },
-  { id: 'jasny', label: 'Jasny' },
-  { id: 'win98', label: 'Win98' },
+  {
+    id: 'ciemny',
+    label: 'Ciemny',
+    description: 'Pokój początkującego, światło z monitora.',
+  },
+  {
+    id: 'jasny',
+    label: 'Jasny',
+    description: 'Dopieszczone studio zawodowca.',
+  },
+  {
+    id: 'win98',
+    label: 'Win98',
+    description: 'Program z czasów modemu.',
+  },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];

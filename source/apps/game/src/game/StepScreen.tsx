@@ -1,5 +1,6 @@
 import type { CareerView, StepKind } from '@pss/shared';
 import { Panel } from '../ui';
+import { ScreenTitle } from './ScreenTitle';
 
 /**
  * The name of the screen of each step. The screens themselves come with their own
@@ -18,7 +19,9 @@ const STEP_TITLES: Record<StepKind, string> = {
 export function StepScreen({ career }: { career: CareerView }) {
   return (
     <Panel as="section" aria-label={STEP_TITLES[career.step.kind]}>
-      <h2>{STEP_TITLES[career.step.kind]}</h2>
+      <ScreenTitle id={`step-${career.step.kind}`} focus>
+        {STEP_TITLES[career.step.kind]}
+      </ScreenTitle>
       <p>
         Tydzień {career.week} z {career.careerLengthWeeks}. Ten ekran jest w
         przygotowaniu.

@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CAREER_TOKEN_KEY,
+  ENTRY_ACCEPTED_KEY,
   readCareerToken,
+  readEntryAccepted,
   readStreamerMode,
   STREAMER_MODE_KEY,
   storeCareerToken,
+  storeEntryAccepted,
   storeStreamerMode,
 } from './storage';
 
@@ -62,5 +65,28 @@ describe('blocked storage', () => {
     expect(() => storeCareerToken('abc')).not.toThrow();
     expect(() => storeCareerToken(null)).not.toThrow();
     expect(() => storeStreamerMode(true)).not.toThrow();
+  });
+});
+
+describe('entry warning', () => {
+  it('is unanswered at first and remembered once answered', () => {
+    expect(readEntryAccepted()).toBe(false);
+
+    storeEntryAccepted();
+
+    expect(window.localStorage.getItem(ENTRY_ACCEPTED_KEY)).toBe('1');
+    expect(readEntryAccepted()).toBe(true);
+  });
+
+  it('counts as unanswered when the storage is blocked', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+
+    expect(() => storeEntryAccepted()).not.toThrow();
+    expect(readEntryAccepted()).toBe(false);
   });
 });
