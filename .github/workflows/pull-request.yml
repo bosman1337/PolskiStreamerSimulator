@@ -1,0 +1,264 @@
+# CI for pull requests into develop and main.
+#
+# Required-check names (set in branch protection after this merges, OPS-9):
+#   - "lint-typecheck"
+#   - "test"
+#   - "build"
+#   - "docker (api)", "docker (game)", "docker (admin)"
+#   - "sonarqube" (skipped for pull requests from forks and Dependabot, which get no
+#     OIDC token; a skipped required check counts as passed)
+#
+# Permissions are read-only. No secrets are used here, so pull requests from
+# forks run the same checks without access to anything sensitive.
+name: pull-request
+
+on:
+  pull_request:
+    branches: [develop, main]
+  # Develop is analysed after every merge so SonarQube keeps its baseline current.
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# A newer push to the same PR cancels the older run.
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Husky's `prepare` hook is not needed in CI.
+  HUSKY: '0'
+  # Database for the API tests. The name must end with `_test`; the test setup
+  # refuses any other name. Used only by the `test` job's PostgreSQL service.
+  TEST_DATABASE_URL: postgresql://pss:pss@localhost:5432/pss_test
+
+defaults:
+  run:
+    # The pnpm workspace lives in source/.
+    working-directory: source
+
+jobs:
+  lint-typecheck:
+    name: lint-typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # The workspace (and its `packageManager` field) lives in source/.
+          package_json_file: source/package.json
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pss
+          POSTGRES_PASSWORD: pss
+          POSTGRES_DB: pss_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pss -d pss_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # The workspace (and its `packageManager` field) lives in source/.
+          package_json_file: source/package.json
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Migrate the test database
+        run: pnpm --filter @pss/api migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      # Full suite: API tests against PostgreSQL, plus unit tests, with the
+      # 80% line-coverage threshold enforced for each app and packages/shared.
+      - name: Test (all apps, coverage 80%)
+        run: pnpm test
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lcov
+          path: |
+            source/apps/*/coverage/lcov.info
+            source/packages/*/coverage/lcov.info
+          if-no-files-found: warn
+
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # The workspace (and its `packageManager` field) lives in source/.
+          package_json_file: source/package.json
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build all apps
+        run: pnpm build
+
+  docker:
+    name: docker (${{ matrix.app }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, game, admin]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          # Build context is source/, as documented in each Dockerfile.
+          context: source
+          file: docker/${{ matrix.app }}.Dockerfile
+          push: false
+          # The API image is loaded into the local daemon for the smoke test below.
+          load: ${{ matrix.app == 'api' }}
+          tags: pss-${{ matrix.app }}:ci
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      # API only: the migrate stage (used by local Compose and the deploy) and a
+      # smoke test of the runtime image. Both live in this job, not in a new one:
+      # the migrate stage shares its build layers with the API image built above, and
+      # no extra required check name is needed.
+      - name: Build migrate image (API, no push)
+        if: matrix.app == 'api'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: source
+          file: docker/api.Dockerfile
+          target: migrate
+          push: false
+          load: true
+          tags: pss-api-migrate:ci
+          cache-from: |
+            type=gha,scope=api
+            type=gha,scope=api-migrate
+          cache-to: type=gha,mode=max,scope=api-migrate
+      - name: Smoke test (API with PostgreSQL)
+        if: matrix.app == 'api'
+        # The default working directory is source/; the script lives in scripts/.
+        working-directory: .
+        run: ./scripts/smoke-api.sh pss-api:ci pss-api-migrate:ci
+      # Measured on this runner: the runtime image is ~363 MB. The Prisma CLI and Studio
+      # add ~170 MB (that was the 708 MB image on a developer machine, which reports
+      # larger sizes than the runner). 450 MB leaves ~85 MB for normal dependency
+      # growth and still catches that regression.
+      - name: Check API image size
+        if: matrix.app == 'api'
+        working-directory: .
+        run: ./scripts/check-image-size.sh pss-api:ci 450
+
+  # Static analysis and the coverage quality gate. The job waits for the gate result
+  # and fails when the gate fails (80% coverage on new code, set by the "Sonar way" gate). It reuses the lcov reports of the
+  # `test` job instead of running the tests again.
+  # Secretless analysis: the job exchanges its GitHub OIDC identity for a short-lived
+  # SonarQube Cloud token (valid 30 min, scoped to this project), so there is no
+  # long-lived SONAR_TOKEN secret. Pull requests from forks (and Dependabot) get no
+  # OIDC token, so the job only runs for same-repo pull requests and pushes. It uses
+  # the `pull_request` event, never `pull_request_target`, and runs no PR code with
+  # the token beyond what `test` already ran without it.
+  sonarqube:
+    name: sonarqube
+    needs: test
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Needed to request the OIDC token. Not available to this job's other steps
+      # beyond the two SonarSource actions below.
+      id-token: write
+    # Not under source/: sonar-project.properties lives in the repository root.
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history: SonarQube needs it for blame and new-code detection.
+          fetch-depth: 0
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-lcov
+          path: coverage-in
+      # lcov paths are relative to each project (src/x.ts). SonarQube resolves them
+      # from the repository root, so prefix them with the project folder.
+      - name: Prepare lcov reports
+        run: |
+          set -eu
+          mkdir -p coverage-sonar
+          for project in apps/game apps/admin apps/api packages/shared; do
+            name=${project#*/}
+            report=$(find coverage-in -path "*/${name}/coverage/lcov.info" | head -n 1)
+            if [ -z "$report" ]; then
+              echo "::error::No lcov report for ${project} in the coverage-lcov artifact"
+              exit 1
+            fi
+            sed "s|^SF:|SF:source/${project}/|" "$report" > "coverage-sonar/${name}.lcov"
+          done
+          ls -l coverage-sonar
+      - name: Authenticate to SonarQube Cloud (OIDC)
+        id: auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300

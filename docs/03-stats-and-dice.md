@@ -89,6 +89,17 @@ Because effects scale the growth itself, they matter at every audience size: wit
 10 subscriptions the base growth is 2, a +50% effect makes it 3 and a −50% effect
 makes it 1.
 
+One-off change of subscriptions by a percentage (decided), such as +14% from an
+outcome:
+
+1. Change = subscriptions × percentage, rounded down to a whole number. 14% of 320
+   subscriptions is 44.8, so the player gains 44 (320 → 364).
+2. Rounding down holds for losses too: −5% of 330 subscriptions is −16.5, so the
+   player loses 17.
+3. If the effect has a minimum, the change is at least that big, in its own
+   direction: +14%, at least +18 gives +18 at 100 subscriptions.
+4. Subscriptions never drop below 0.
+
 ## Default settings (approved by the owner as starting values)
 
 Default values the game ships with. They were checked with a simulation (below) but
@@ -107,6 +118,7 @@ tuned after playtests without touching code.
 | Starting odklejka | 50 on every starting point |
 | Chance of a sponsor offer | 75%, checked every 4 weeks |
 | Sponsor duration | 4 weeks |
+| Weeks after which a refused or failed status offer returns | 8 weeks |
 
 Equipment prices (the same for all four items):
 

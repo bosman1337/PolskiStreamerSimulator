@@ -1,0 +1,109 @@
+# PROD stack on the VPS (project pss-prod): PostgreSQL, API, game and admin.
+# Images come from the registry by tag (variables below); nothing is built here.
+# No port is published: the single reverse proxy (Caddy, OPS-13) reaches game,
+# admin and api over the external network `pss-proxy`, using the per-stack aliases
+# pss-prod-game, pss-prod-admin and pss-prod-api. PostgreSQL is only on the internal
+# `backend` network.
+#
+# Layout on the server: /srv/pss/prod/{compose.yml,.env}. Usage, from that directory:
+#   docker compose pull
+#   docker compose up -d postgres
+#   docker compose run --rm migrate      # migration step, see docker/README.md
+#   docker compose up -d
+# Variables: docker/README.md and docker/prod.env.example.
+name: pss-prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pss}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-pss}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # One-shot migration (Prisma migrate deploy), not started by `up`: it is in a
+  # profile and is run explicitly by the deploy before the API is (re)started.
+  # OPS-18 hooks in here: `docker compose run --rm migrate` must succeed first;
+  # a non-zero exit stops the deploy.
+  migrate:
+    image: ${PSS_IMAGE_PREFIX:?set PSS_IMAGE_PREFIX in .env}-api-migrate:${PSS_TAG:?set PSS_TAG in .env}
+    profiles: [migrate]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-pss}
+    networks: [backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    image: ${PSS_IMAGE_PREFIX:?set PSS_IMAGE_PREFIX in .env}-api:${PSS_TAG:?set PSS_TAG in .env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pss}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-pss}
+      PORT: '3000'
+      # Believe X-Forwarded-For (the address of the visitor, set by Caddy) only on
+      # connections from a private address, i.e. from a container of the proxy network;
+      # from anywhere else the header is ignored. Narrower value: see docker/README.md.
+      TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+    networks:
+      backend:
+      proxy:
+        aliases: [pss-prod-api]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  game:
+    image: ${PSS_IMAGE_PREFIX:?set PSS_IMAGE_PREFIX in .env}-game:${PSS_TAG:?set PSS_TAG in .env}
+    networks:
+      proxy:
+        aliases: [pss-prod-game]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+  admin:
+    image: ${PSS_IMAGE_PREFIX:?set PSS_IMAGE_PREFIX in .env}-admin:${PSS_TAG:?set PSS_TAG in .env}
+    networks:
+      proxy:
+        aliases: [pss-prod-admin]
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:8080/']
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+networks:
+  # Private to this stack: PostgreSQL and its clients, no outside access.
+  backend:
+    internal: true
+  # Shared with the reverse proxy; created once on the server:
+  #   docker network create pss-proxy
+  proxy:
+    external: true
+    name: pss-proxy
+
+volumes:
+  pgdata:

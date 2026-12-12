@@ -1,0 +1,185 @@
+# Deploys the dev stack after the images of a develop commit are published (OPS-16).
+#
+#   push to develop -> publish-images (checks + smoke + push to GHCR) -> this workflow
+#
+# It runs only after publish-images finished successfully for a push to develop, and it
+# deploys exactly that commit (images are tagged with the full SHA). On the server it
+# calls scripts/deploy-stack.sh (pull, PostgreSQL, migration gate, start, health wait).
+# When the migration fails nothing is restarted. When the new stack is unhealthy the
+# previous version is deployed again and this run is red. Afterwards the public URL
+# answers /api/health or the run is red.
+#
+# Secrets and variables live in the GitHub Environment `dev` (set by the owner):
+#   secrets:   SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS
+#   variables: SSH_HOST, SSH_USER (pss-deploy), DEPLOY_PATH (/srv/pss/dev),
+#              DEV_BASE_URL (https://dev.polskistreamersimulator.pl)
+# Without SSH_HOST the deploy is skipped with a notice (the server is not set up yet).
+# The key is written to a temporary file with mode 600 and only to this runner; nothing
+# is printed. The host key is pinned (StrictHostKeyChecking yes + SSH_KNOWN_HOSTS).
+name: deploy-dev
+
+on:
+  workflow_run:
+    workflows: [publish-images]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# One deploy at a time. A waiting run is replaced by a newer one; a running deploy is
+# never cancelled half way.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy (dev)
+    if: >-
+      github.repository == 'bosman1337/PolskiStreamerSimulator' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: dev
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+      DEV_BASE_URL: ${{ vars.DEV_BASE_URL }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          set -eu
+          if [ -z "${SSH_HOST}" ]; then
+            echo "::notice::SSH_HOST is not set in the 'dev' environment: deploy skipped (server not set up yet)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          : "${SSH_USER:?set SSH_USER in the dev environment}"
+          : "${DEPLOY_PATH:?set DEPLOY_PATH in the dev environment}"
+          case "${SHA}" in
+            *[!0-9a-f]*|"") echo "::error::not a commit SHA"; exit 1 ;;
+          esac
+          [ "${#SHA}" -eq 40 ] || { echo "::error::not a full commit SHA"; exit 1; }
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      # A slow older publish must never overwrite a newer deploy.
+      - name: Skip when develop has moved on
+        if: steps.config.outputs.run == 'true'
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/commits/develop" --jq .sha)"
+          if [ "${head}" != "${SHA}" ]; then
+            echo "::notice::develop is at ${head}, not ${SHA}: a newer deploy follows, this one is skipped."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the deployed commit
+        if: steps.head.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Prepare SSH
+        if: steps.head.outputs.run == 'true'
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          : "${SSH_PRIVATE_KEY:?set SSH_PRIVATE_KEY in the dev environment}"
+          : "${SSH_KNOWN_HOSTS:?set SSH_KNOWN_HOSTS in the dev environment}"
+          umask 077
+          mkdir -p "${RUNNER_TEMP}/ssh"
+          printf '%s\n' "${SSH_PRIVATE_KEY}" > "${RUNNER_TEMP}/ssh/key"
+          printf '%s\n' "${SSH_KNOWN_HOSTS}" > "${RUNNER_TEMP}/ssh/known_hosts"
+          cat > "${RUNNER_TEMP}/ssh/config" <<EOF
+          Host target
+            HostName ${SSH_HOST}
+            User ${SSH_USER}
+            IdentityFile ${RUNNER_TEMP}/ssh/key
+            IdentitiesOnly yes
+            UserKnownHostsFile ${RUNNER_TEMP}/ssh/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 15
+            ServerAliveInterval 15
+          EOF
+          ssh-keygen -l -f "${RUNNER_TEMP}/ssh/key" > /dev/null
+
+      # The compose file and the deploy script come from the deployed commit, so the
+      # server never runs files that differ from the images.
+      - name: Upload compose file and deploy script
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          S="ssh -F ${RUNNER_TEMP}/ssh/config"
+          scp -F "${RUNNER_TEMP}/ssh/config" docker/compose.dev.yml "target:${DEPLOY_PATH}/compose.yml"
+          scp -F "${RUNNER_TEMP}/ssh/config" scripts/deploy-stack.sh "target:${DEPLOY_PATH}/deploy-stack.sh"
+          ${S} target "chmod 750 '${DEPLOY_PATH}/deploy-stack.sh'"
+
+      - name: Deploy
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          ssh -F "${RUNNER_TEMP}/ssh/config" target bash -s -- "${DEPLOY_PATH}" "${SHA}" <<'REMOTE'
+          set -u
+          dir="$1"; sha="$2"
+          cd "$dir" || exit 1
+          old="$(sed -n 's/^PSS_TAG=//p' .env | tail -n 1)"
+          ./deploy-stack.sh --dir . --tag "$sha"
+          rc=$?
+          if [ "$rc" -eq 0 ]; then
+            # Keep the version across a server restart: PSS_TAG in .env follows the deploy.
+            if grep -q '^PSS_TAG=' .env; then
+              sed -i "s/^PSS_TAG=.*/PSS_TAG=${sha}/" .env
+            else
+              printf 'PSS_TAG=%s\n' "$sha" >> .env
+            fi
+            exit 0
+          fi
+          if [ "$rc" -eq 4 ]; then
+            if printf '%s' "$old" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "[deploy] new version unhealthy; deploying the previous one: ${old}"
+              ./deploy-stack.sh --dir . --tag "$old" || echo "[deploy] ROLLBACK FAILED, look at the server"
+            else
+              echo "[deploy] no previous version to go back to (first deploy)"
+            fi
+          fi
+          exit "$rc"
+          REMOTE
+
+      # From outside, through the proxy and TLS: the real path a visitor takes.
+      - name: Check the public health endpoint
+        if: steps.head.outputs.run == 'true'
+        run: |
+          set -eu
+          if [ -z "${DEV_BASE_URL}" ]; then
+            echo "::warning::DEV_BASE_URL is not set: the public check was skipped."
+            exit 0
+          fi
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 "${DEV_BASE_URL%/}/api/health" | grep -q '"status":"ok"'; then
+              echo "dev is healthy at ${DEV_BASE_URL}"
+              exit 0
+            fi
+            echo "attempt ${i}: not healthy yet"
+            sleep 10
+          done
+          echo "::error::${DEV_BASE_URL}/api/health did not report ok"
+          exit 1
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf "${RUNNER_TEMP}/ssh"

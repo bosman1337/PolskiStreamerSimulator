@@ -1,0 +1,13 @@
+# Runs pss-backup@<stack>.service every day: systemctl --user enable --now pss-backup@prod.timer
+[Unit]
+Description=Daily database backup (%i)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# Run once after the server was off at 03:30.
+Persistent=true
+# A few minutes of spread so the backup does not meet the other night jobs.
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

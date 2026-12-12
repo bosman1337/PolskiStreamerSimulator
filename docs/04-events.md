@@ -56,11 +56,15 @@ Choice:
    chance.
 4. If no unused situation is eligible, repeat steps 1–3 without the "not yet used"
    condition and take the eligible situation used longest ago (see
-   `02-core-loop.md`).
+   `02-core-loop.md`). Priority situations come first here too, and a situation
+   that offers a status is not taken this way (decided 2026-12-12).
 
 A situation that offers a status and was refused or failed becomes eligible again
-after 8 weeks, as long as the player still does not hold that status. Otherwise the
-content behind the status would be locked for the whole career.
+8 weeks after it was last drawn, as long as the player still does not hold that
+status. Otherwise the content behind the status would be locked for the whole
+career. This is the only way such a situation comes back, and it is not drawn at
+all while the player holds every status it offers (decided 2026-12-12). The exact
+rules are in `rules/rul-4-situation-draw.md`.
 
 ## Effects catalog
 
@@ -115,7 +119,9 @@ Polish grammar (decided):
 ## Nickname generator (decided)
 
 The phrase list holds two kinds of entries: beginnings and endings. A nickname is
-one beginning plus one ending, sometimes followed by a number. The same generator
+one beginning plus one ending, sometimes followed by a number: one nickname in four
+ends with a number from 1 to 99, a fixed rule rather than a setting (decided
+2026-12-12). The same generator
 serves the player's nickname field, side characters and viewer names in chat. The
 player's own nickname is never produced for a side character.
 

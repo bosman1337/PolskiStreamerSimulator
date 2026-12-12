@@ -1,0 +1,15 @@
+# Public age key(s) for encrypting database dumps before upload to B2.
+# File: /srv/pss/offsite/age-recipients.txt
+# Owner: pss-deploy, mode 644 (readable, but not writable by group/others)
+#
+# One public key per line. The script refuses a file that contains a private key
+# (AGE-SECRET-KEY). The private key is kept by the owner, never on the server.
+#
+# To generate a key pair on your computer (never on the server):
+#   age-keygen -o key.txt
+#   grep '^AGE-SECRET-KEY' key.txt              # private → password manager + offline backup
+#   age-keygen -y key.txt                       # public key (line starting with age1)
+#   rm key.txt
+# This file should contain only the public key (age1...).
+
+age1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

@@ -21,7 +21,7 @@ builder's.
 
 ## Document map
 
-All ten documents were approved by the owner on 2026-12-07.
+Documents 01-11 were approved by the owner on 2026-12-07.
 
 | # | Document | Covers | Status |
 |---|----------|--------|--------|
@@ -36,3 +36,5 @@ All ten documents were approved by the owner on 2026-12-07.
 | 9 | [09-scope.md](09-scope.md) | What is in the first version, what is not, launch content | approved |
 | 10 | [10-admin-panel.md](10-admin-panel.md) | Admin accounts, panel functions, settings, streamer-friendly mode | approved |
 | 11 | [11-backlog.md](11-backlog.md) | Epics, tasks and sprints | approved |
+| 12 | [12-operations.md](12-operations.md) | Deploy, rollback, backups, restore, secrets | working notes |
+| 13 | [13-rules.md](13-rules.md) | The rules module: conventions, and the specification of each rule (RUL-1 to RUL-7) in [rules/](rules/) | specification |

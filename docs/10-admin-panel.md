@@ -96,9 +96,9 @@ weights in `05-career.md` are the defaults the game ships with.
 Gameplay settings (versioned): career length, bankruptcy limit, chance of an
 additional situation, income per subscription, living costs, base subscription
 growth and its minimum, starting odklejka, sponsor chance, interval and duration,
-equipment prices, maximum equipment level and the roll modifier of each level,
-starting points (name, money, equipment, subscriptions, score multiplier), score
-weights.
+weeks after which a refused or failed status offer returns, equipment prices,
+maximum equipment level and the roll modifier of each level, starting points
+(name, money, equipment, subscriptions, score multiplier), score weights.
 
 Other settings (not versioned): support link address, threshold presets offered in
 the situation editor, ranking table size, nickname length limits, days after which
@@ -114,7 +114,7 @@ odklejka scale of 0–100.
 |------|-------|-------|
 | Messages depend on odklejka | Friendlier near 0, less friendly near 100 | Decided |
 | How a message is tied to odklejka | Each message has an odklejka range (from–to); the chat draws only from messages whose range contains the player's current odklejka | Decided |
-| Reaction to results | A message may optionally be limited to a moment: any time, after a success, after a failure, after a critical | Decided |
+| Reaction to results | A message may optionally be limited to a moment: any time, after a success, after a failure, after a critical result (a critical success or a critical failure) | Decided |
 | Viewer names in chat | Generated from the nickname phrase list | Decided |
 | Effect on gameplay | None; chat is decoration | Decided |
 
