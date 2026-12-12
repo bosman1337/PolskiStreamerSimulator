@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import type {
   ApiErrorBody,
   CareerView,
@@ -14,6 +14,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { insertPhrases, insertSituation } from '../../test/content-fixtures.js';
 import { call, GAME_ORIGIN, startGameApp } from '../../test/game-app.js';
@@ -123,6 +124,7 @@ describe('GET /api/careers/current', () => {
         error: 'unauthorized',
         message: 'A career token is needed.',
       });
+      expect(response.headers['www-authenticate']).toBe('Bearer');
     });
 
     it('belongs to one career: another career has its own view', async () => {
@@ -133,6 +135,23 @@ describe('GET /api/careers/current', () => {
 
       expect((await viewOf(first)).nickname).toBe('Pierwszy');
       expect((await viewOf(second)).nickname).toBe('Drugi');
+    });
+
+    it('accepts the scheme in any case, and then needs the exact token', async () => {
+      await run();
+      await insertSituation(sql);
+      const token = await startCareer();
+
+      for (const scheme of ['bearer', 'BEARER']) {
+        const ok = await call(app!, 'GET', '/api/careers/current', {
+          headers: { authorization: `${scheme} ${token}` },
+        });
+        expect(ok.status).toBe(200);
+      }
+      const wrongCase = await call(app!, 'GET', '/api/careers/current', {
+        headers: { authorization: `Bearer ${token.toUpperCase()}` },
+      });
+      expect(wrongCase.status).toBe(401);
     });
 
     it('does not find a career that was deleted', async () => {
@@ -340,6 +359,36 @@ describe('GET /api/careers/current', () => {
       ]);
     });
 
+    it('is a 503 and a log line, not a 500, for a held status whose text names a character', async () => {
+      await run();
+      await insertSituation(sql);
+      const token = await startCareer();
+      const { rows } = await sql.query(
+        `INSERT INTO statuses (name, description) VALUES ('Sieć', '{{nazwa}} Cię wspiera.') RETURNING id`,
+      );
+      await sql.query(
+        `INSERT INTO career_statuses (career_id, status_id, acquired_week)
+         SELECT id, $1, 1 FROM careers`,
+        [rows[0].id],
+      );
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        const response = await current(token);
+
+        expect(response.status).toBe(503);
+        expect((response.body as ApiErrorBody).error).toBe(
+          'service_unavailable',
+        );
+        expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
+          'a career cannot be shown: the cast has no name for {{nazwa}}',
+        ]);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('are still named when the status was hidden from the content since', async () => {
       await run();
       await insertSituation(sql);
@@ -509,6 +558,10 @@ describe('GET /api/careers/current', () => {
       expect(allowed.headers['access-control-allow-origin']).toBe(GAME_ORIGIN);
       expect(String(allowed.headers['access-control-allow-headers'])).toMatch(
         /authorization/i,
+      );
+      // The mode header is what masks the view: an allow-list added later must keep it.
+      expect(String(allowed.headers['access-control-allow-headers'])).toMatch(
+        /x-streamer-mode/i,
       );
 
       const refused = await call(app!, 'OPTIONS', '/api/careers/current', {

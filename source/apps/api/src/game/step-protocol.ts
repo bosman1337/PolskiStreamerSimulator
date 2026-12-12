@@ -16,12 +16,21 @@ export interface CareerPosition {
 /** What to do with a call: run it, or answer with the current state because it was already run. */
 export type Judgement = 'run' | 'repeat';
 
+const MOVED_ON = 'The career has moved on. Load it again.';
+
 export function conflict(): ApiException {
-  return new ApiException(
-    HttpStatus.CONFLICT,
-    'conflict',
-    'The career has moved on. Load it again.',
-  );
+  return new ApiException(HttpStatus.CONFLICT, 'conflict', MOVED_ON);
+}
+
+/**
+ * `moveCareer` lost to another call: the career is no longer at the revision this call was
+ * judged at. A 409 like any other, but one that `runCareerCall` tells apart, to look again at
+ * who won.
+ */
+export class CareerMovedOn extends ApiException {
+  constructor() {
+    super(HttpStatus.CONFLICT, 'conflict', MOVED_ON);
+  }
 }
 
 function sameArgs(a: StepCall['args'], b: StepCall['args']): boolean {

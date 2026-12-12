@@ -42,7 +42,7 @@ export class GameSettingsService {
     });
     if (row === null) {
       // A career points at its version and the table refuses to delete a version in use.
-      throw new Error(`there is no version  of the gameplay settings`);
+      throw new Error(`there is no version ${id} of the gameplay settings`);
     }
     return {
       version: row.id,

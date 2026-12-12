@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ApiException } from '../errors/api-error.js';
-import { isSameCall, judgeCall, type CareerPosition } from './step-protocol.js';
+import {
+  CareerMovedOn,
+  conflict,
+  isSameCall,
+  judgeCall,
+  type CareerPosition,
+} from './step-protocol.js';
 import type { StepCall, StoredStep } from './step-record.js';
 
 // The protocol of docs/08-tech.md: run a call made from the current revision on a step it fits,
@@ -142,5 +148,18 @@ describe('isSameCall', () => {
     expect(isSameCall(a, { ...a, args: { x: 2, y: 'b' } })).toBe(false);
     expect(isSameCall(a, { ...a, revision: 2 })).toBe(false);
     expect(isSameCall(a, { ...a, name: 'choice' })).toBe(false);
+  });
+});
+
+describe('the two 409 errors', () => {
+  it('answer alike, but only a lost race is a CareerMovedOn', () => {
+    const other = conflict();
+    const lost = new CareerMovedOn();
+
+    expect(lost).toBeInstanceOf(ApiException);
+    expect(lost.getStatus()).toBe(409);
+    expect(lost.code).toBe('conflict');
+    expect(lost.message).toBe(other.message);
+    expect(other).not.toBeInstanceOf(CareerMovedOn);
   });
 });
