@@ -160,7 +160,9 @@ All cases use `DEFAULT_SETTINGS`.
 ### The end of week 14 (mockups)
 
 The state is `duelState` of RUL-2 after the duel's success: 364 subscriptions,
-everything else as in `duelState`. `settleWeek` returns this settlement:
+everything else as in `duelState`. Like the mockup, it has the 200 zł of living costs
+of version 1; with the 130 zł of version 2 the money would end at 2 762 zł.
+`settleWeek` returns this settlement:
 
 | Field | Value | Mockup |
 |-------|-------|--------|

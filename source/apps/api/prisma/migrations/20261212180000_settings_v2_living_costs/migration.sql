@@ -4,9 +4,10 @@
 --
 -- The change is made the way the admin panel makes one: a new version, a copy of the newest
 -- one with the values below merged in (`||` replaces the keys it names), written by `system`
--- now. Version 1 is not edited, a career keeps the version it started on, and a value the
--- superadmin changed before this runs is kept. The balance simulation reads the values
--- between the `$json$` and merges them the same way (src/simulation/settings-source.ts).
+-- now. Version 1 is not edited and a career keeps the version it started on. The living costs
+-- are set to 130 zł even when the superadmin changed them before this runs; every other value
+-- the superadmin changed is kept. The balance simulation reads the values between the `$json$`
+-- and merges them the same way (src/simulation/settings-source.ts).
 BEGIN;
 
 INSERT INTO "settings_versions" ("settings", "created_by_login")
