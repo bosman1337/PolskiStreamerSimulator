@@ -285,7 +285,13 @@ describe('POST /api/careers', () => {
     });
 
     it('is refused for a nickname with a character that is not allowed', async () => {
-      for (const nickname of ['ab\ncd', 'ab​cd', ' abc', 'abc ', 'ab  c']) {
+      for (const nickname of [
+        'ab\ncd',
+        'ab\u200Bcd',
+        ' abc',
+        'abc ',
+        'ab  c',
+      ]) {
         expectRefused(await start({ ...VALID, nickname }), 'nickname');
       }
     });
@@ -353,7 +359,7 @@ describe('POST /api/careers', () => {
     it('never repeats the nickname in the answer', async () => {
       const response = await start({
         ...VALID,
-        nickname: 'Zaq​wsxcde',
+        nickname: 'Zaq\u200Bwsxcde',
         startingPointId: 'secret-point',
       });
       expect(response.status).toBe(400);

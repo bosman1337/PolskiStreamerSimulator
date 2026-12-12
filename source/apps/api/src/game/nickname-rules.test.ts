@@ -48,11 +48,11 @@ describe('nicknameProblem', () => {
       'ab\ncd',
       'ab\tcd',
       'ab\u0000cd',
-      'ab​cd', // zero width space
-      'ab cd', // no-break space
-      'ab cd', // line separator
-      'ab‮cd', // right-to-left override
-      'ab﻿cd', // byte order mark
+      'ab\u200Bcd', // zero width space
+      'ab\u00A0cd', // no-break space
+      'ab\u2028cd', // line separator
+      'ab\u202Ecd', // right-to-left override
+      'ab\uFEFFcd', // byte order mark
     ]) {
       expect(
         nicknameProblem(nickname, LIMITS),
@@ -62,7 +62,7 @@ describe('nicknameProblem', () => {
   });
 
   it('never repeats the nickname in what it says', () => {
-    const secret = 'wrażliwy​nick';
+    const secret = 'wrażliwy\u200Bnick';
     expect(nicknameProblem(secret, LIMITS)).not.toContain('wrażliwy');
     expect(nicknameProblem('x'.repeat(40), LIMITS)).not.toContain('xxx');
   });
