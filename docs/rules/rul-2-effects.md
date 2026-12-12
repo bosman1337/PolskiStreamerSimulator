@@ -51,9 +51,11 @@ Sources:
 6. A status is held from the moment it is granted until the career ends. Its effects
    are copied into the career when it is granted, together with the status name, so
    a later edit of the status changes nothing (`@pss/shared`, `ActiveEffect`).
-7. The cost of a choice is paid when the choice is taken, whatever the result. The
-   player can take a choice only with the money for its cost, so a cost never takes
-   money below 0 (`02`).
+7. The cost of a choice is paid when the choice is taken, whatever the result. A
+   choice with a cost can be taken only with the money for it, so a cost never takes
+   money below 0. A free choice can be taken at any money, below 0 too: living costs
+   take money below 0, and every situation holds a free choice so the player can
+   always act (`02`).
 8. Two things end a career here (`02`, `05`):
    - an `endCareer` effect ends it as `endedByOutcome`;
    - money below the bankruptcy limit ends it as `bankruptcy`. This is checked
@@ -171,8 +173,9 @@ the editor's averages in SIT-2.
 ### `payChoiceCost`
 
 - Returns the state with money − cost.
-- It throws a `RangeError` when the cost is below 0 or above the money. The API
-  shows such a choice locked, so reaching this is a bug.
+- It throws a `RangeError` when the cost is below 0, or above 0 and above the
+  money. The API shows such a choice locked, so reaching this is a bug. A cost of 0
+  is paid at any money, below 0 too (rule 7).
 - It does not check bankruptcy: a cost cannot take money below 0.
 
 ### `applyOutcome`
@@ -399,8 +402,10 @@ leaves money at −1100 and `endReason: 'bankruptcy'` (rule 10).
 |-------|------|--------|
 | 500 | 200 | Money 300 |
 | 500 | 0 | Unchanged |
+| −200 | 0 | Unchanged: a free choice is open at any money |
 | 100 | 200 | `RangeError` |
 | 500 | −1 | `RangeError` |
+| −200 | 50 | `RangeError` |
 
 ## Not in RUL-2
 

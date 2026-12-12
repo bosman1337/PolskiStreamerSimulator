@@ -434,6 +434,7 @@ describe('payChoiceCost', () => {
   it.each([
     [500, 200, 300],
     [500, 0, 500],
+    [-200, 0, -200],
   ])('money %i, cost %i leaves %i', (money, cost, left) => {
     expect(
       payChoiceCost(withStats(duelState, { money }), cost).stats.money,
@@ -443,6 +444,7 @@ describe('payChoiceCost', () => {
   it.each([
     [100, 200],
     [500, -1],
+    [-200, 50],
   ])('money %i, cost %i is a RangeError', (money, cost) => {
     expect(() => payChoiceCost(withStats(duelState, { money }), cost)).toThrow(
       RangeError,

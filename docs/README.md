@@ -39,3 +39,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 12 | [12-operations.md](12-operations.md) | Deploy, rollback, backups, restore, secrets | working notes |
 | 13 | [13-rules.md](13-rules.md) | The rules module: conventions, and the specification of each rule (RUL-1 to RUL-7) in [rules/](rules/) | specification |
 | 14 | [14-admin-auth.md](14-admin-auth.md) | Admin authentication: calls, errors, cookie, lockout, the superadmin account (ADM-1) | contract |
+| 15 | [15-balance-simulation.md](15-balance-simulation.md) | The balance simulation on the rules module: how to run it, results of the defaults, decisions for the owner (RUL-8) | report |
