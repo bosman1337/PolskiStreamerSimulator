@@ -38,6 +38,8 @@ export interface ApiCallOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Sent as JSON. */
   body?: unknown;
+  /** Extra request headers, e.g. the career token of the game. */
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }
 
@@ -80,19 +82,19 @@ async function readJson(response: Response): Promise<unknown> {
  */
 export async function callApi<T>(
   path: string,
-  { method = 'GET', body, signal }: ApiCallOptions = {},
+  { method = 'GET', body, headers = {}, signal }: ApiCallOptions = {},
 ): Promise<ApiResult<T>> {
+  const allHeaders =
+    body === undefined
+      ? headers
+      : { 'Content-Type': 'application/json', ...headers };
   let response: Response;
   try {
     response = await fetch(path, {
       method,
       credentials: 'same-origin',
-      ...(body === undefined
-        ? {}
-        : {
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          }),
+      ...(Object.keys(allHeaders).length > 0 ? { headers: allHeaders } : {}),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       ...(signal ? { signal } : {}),
     });
   } catch {
