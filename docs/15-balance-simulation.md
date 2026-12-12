@@ -1,13 +1,15 @@
 # 15 — Balance simulation
 
 Status: **report** of task RUL-8 (`11-backlog.md`, Sprint 3), written by the Architect
-on 2026-12-12. It changes no setting: the decisions at the end are the owner's.
+on 2026-12-12. The owner's decisions at the end were applied the same day as version 2
+of the gameplay settings; the results are of version 2, with those of version 1 kept
+as the record of why it changed.
 
 The simulation plays careers on the rules module (`source/apps/api/src/rules`,
 [13-rules.md](13-rules.md)) and reports, per starting point, how many careers go
-bankrupt and how they score. It replaces the rough model behind the "Simulation check"
-of [03-stats-and-dice.md](03-stats-and-dice.md), and it does not confirm that check's
-numbers.
+bankrupt and how they score. It replaced the rough model behind the first "Simulation
+check" of [03-stats-and-dice.md](03-stats-and-dice.md), whose numbers it did not
+confirm; that section now shows its results.
 
 ## How to run it
 
@@ -21,14 +23,16 @@ pnpm --filter @pss/api simulate:balance --careers 20000
 |--------|---------|---------|
 | `--careers <n>` | Careers per starting point and kind of content | 2 000 |
 | `--seed <n>` | Seed of every draw; the same seed plays the same careers | 1 |
-| `--settings <file>` | Gameplay settings as JSON, in the shape of `GameplaySettings` | Version 1, read from the seed migration |
+| `--settings <file>` | Gameplay settings as JSON, in the shape of `GameplaySettings` | The newest version, read from the settings migrations |
 | `--player <rule>` | `bestAverage` or `random` (see "The model") | `bestAverage` |
 | `--reserve <zł>` | Money the player keeps when it buys equipment | 0 |
 
 - The report is Markdown, on the standard output.
-- Version 1 is read from the migration `20261212020000_seed_settings`, so a run checks
-  what every environment starts with. To check other values, save them as JSON and pass
-  `--settings`.
+- The settings are read from the migrations that write a settings version, listed in
+  `settings-source.ts`: version 1 in full from `20261212020000_seed_settings`, then the
+  values each later one changes, merged the way the database merges them. A run checks
+  what a new environment starts with. To check other values, save them as JSON and
+  pass `--settings`.
 - 2 000 careers take under a minute, 20 000 about seven minutes.
 - It is a development tool in `apps/api/src/simulation/`. Node.js runs it from the
   TypeScript source (`scripts/register-source.mjs` resolves the workspace imports), and
@@ -47,8 +51,11 @@ pnpm --filter @pss/api simulate:balance --careers 20000
   `03-stats-and-dice.md`, and there is a situation for every pair. There are no
   sponsors, statuses or odklejka effects: the documents give no typical ones. The
   simulation plays them when content has them.
-- **Money penalties.** The second table of a run adds −100 zł to every failure and
-  −300 zł to every critical failure, as the old check did.
+- **Money penalties.** The second table of a run adds −100 zł to the failure and
+  −300 zł to the critical failure of each risky choice, one with a threshold of 19 or
+  more: the most the writing guide of [04-events.md](04-events.md) allows. The results
+  of version 1 below put them in every choice, as the old check did; that was the tool
+  of RUL-8 (commit `838560a`).
 - **The player** (builder's call):
   - `bestAverage` takes the choice with the best average change of subscriptions over
     the 20 faces of the die, with its equipment. It does not weigh money.
@@ -62,7 +69,77 @@ pnpm --filter @pss/api simulate:balance --careers 20000
 
 ## Results with the defaults
 
-Version 1, 20 000 careers per starting point, player `bestAverage`, seed 1.
+Version 2 (living costs 130 zł), 20 000 careers per starting point, player
+`bestAverage`, seed 1.
+
+### Bankruptcy only through living costs
+
+| Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |
+|--------|---|---|---|
+| Careers ending in bankruptcy | 10.0% (median week 13) | 0.2% (median week 23) | 0.0% |
+| Subscriptions at the end, median | 266 | 368 | 628 |
+| Subscriptions at the end, best 10% | 757 | 1 094 | 2 210 |
+| Money at the end, median | 1 342 zł | 2 184 zł | 4 190 zł |
+| Careers ending with every item at the top level | 0.4% | 1.4% | 10.1% |
+| Score before the multiplier, median | 12 510 | 15 752 | 22 052 |
+| Score with the multiplier, median | 25 020 | 22 052 | 22 052 |
+| Score with the multiplier, best 10% | 43 144 | 39 692 | 46 242 |
+| Multiplier that would even out the medians | ×1.76 | ×1.40 | ×1.00 |
+
+### With money penalties in risky choices: −100 zł on a failure, −300 zł on a critical failure
+
+Every choice with a threshold of 19 or more, the very hard preset, carries the penalty:
+the most the writing guide allows. Real content will have fewer.
+
+| Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |
+|--------|---|---|---|
+| Careers ending in bankruptcy | 21.9% (median week 10) | 2.8% (median week 16) | 0.2% (median week 19) |
+| Subscriptions at the end, median | 234 | 356 | 624 |
+| Subscriptions at the end, best 10% | 719 | 1 060 | 2 197 |
+| Money at the end, median | 1 084 zł | 1 928 zł | 4 026 zł |
+| Careers ending with every item at the top level | 0.3% | 1.1% | 9.4% |
+| Score before the multiplier, median | 11 684 | 15 310 | 21 392 |
+| Score with the multiplier, median | 23 368 | 21 434 | 21 392 |
+| Score with the multiplier, best 10% | 41 836 | 38 267 | 45 736 |
+| Multiplier that would even out the medians | ×1.83 | ×1.40 | ×1.00 |
+
+Other players, 10 000 careers each. Careers ending in bankruptcy, living costs only /
+with money penalties in risky choices:
+
+| Player | Hard | Normal | Easy |
+|--------|------|--------|------|
+| `random` | 15.9% / 52.8% | 0.4% / 11.0% | 0.0% / 0.2% |
+| `bestAverage`, keeping 1 000 zł | 10.3% / 21.8% | 0.0% / under 0.1% | 0.0% / under 0.1% |
+
+### Against the targets
+
+| Result (hard / normal / easy) | Target | Version 2 |
+|-------------------------------|--------|-----------|
+| Bankruptcy, living costs only | about 10% / 0% / 0% (`03-stats-and-dice.md`) | 10.0% / 0.2% / 0.0% |
+| Multiplier that evens out the medians | at most the ×2 / ×1.4 / ×1 the owner kept | ×1.76 / ×1.40 / ×1 |
+
+### What it means
+
+- **The living costs meet the target.** One hard career in ten goes bankrupt, around
+  week 13; the normal and easy starts practically never do.
+- **The multipliers fit.** With its ×2, the hard start's median is 25 020 against
+  22 052 on the other two starts, a premium for its risk. The best 10% of careers end
+  close together (43 144 / 39 692 / 46 242), so no start is the only sensible choice
+  for the ranking.
+- **Money penalties hit the hard start hardest, within bounds.** With a penalty in
+  every very hard choice, 21.9% of hard careers go bankrupt (normal 2.8%, easy 0.2%),
+  against 84.4% / 47.7% / 8.2% with a penalty in every choice. The multipliers that
+  even out the medians stay at ×1.83 / ×1.40 / ×1, within the ×2 / ×1.4 / ×1 the
+  owner kept.
+- **A careless player pays for it.** The `random` player takes a very hard choice as
+  often as any other and goes bankrupt on the hard start in 52.8% of careers. A player
+  who keeps 1 000 zł for bad weeks fares like `bestAverage` on the hard start and
+  practically never goes bankrupt on the others.
+
+## Results of version 1, before the decisions
+
+Version 1 (living costs 200 zł), 20 000 careers per starting point, player
+`bestAverage`, seed 1. Money penalties here are in every choice.
 
 ### Bankruptcy only through living costs
 
@@ -78,7 +155,7 @@ Version 1, 20 000 careers per starting point, player `bestAverage`, seed 1.
 | Score with the multiplier, best 10% | 30 828 | 33 972 | 43 842 |
 | Multiplier that would even out the medians | ×14.25 | ×1.61 | ×1.00 |
 
-### With money penalties: −100 zł on a failure, −300 zł on a critical failure
+### With money penalties in every choice: −100 zł on a failure, −300 zł on a critical failure
 
 | Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |
 |--------|---|---|---|
@@ -111,7 +188,7 @@ with money penalties:
 | Score before the multiplier, median | about 15 800 / 17 400 / 24 000 | 1 420 / 12 568 / 20 242 |
 | Multiplier that evens out the medians | about ×1.5 / ×1.4 / ×1 | ×14.25 / ×1.61 / ×1 |
 
-### What it means
+### What it meant
 
 - **The hard start goes bankrupt in three careers out of four**, around week 8. At 10
   subscriptions it earns 20 zł a week against 200 zł of living costs, and its debt
@@ -142,36 +219,60 @@ player can always act. Fixed with this task: a choice that costs 0 is open at an
 ([rules/rul-2-effects.md](rules/rul-2-effects.md), rule 7). The career tasks (CAR) lock
 choices by the same rule.
 
-## Decisions for the owner
+## The owner's decisions
 
-The defaults are unchanged. The options below were checked with the simulation (10 000
-careers per starting point, `bestAverage`; hard / normal / easy). "Today" is the run
-above.
+The owner chose on 2026-12-12 from the options below. They were checked with the
+simulation of version 1 (10 000 careers per starting point, `bestAverage`; hard /
+normal / easy; money penalties in every choice). "Version 1" is the run above.
 
 | Option | Changes | Bankruptcy, living costs only | With money penalties | Score before the multiplier, median | Multiplier that evens out the medians |
 |--------|---------|-------------------------------|----------------------|-------------------------------------|---------------------------------------|
-| Today | — | 75.0% / 23.4% / 0.4% | 97.6% / 83.0% / 27.4% | 1 420 / 12 568 / 20 242 | ×14.25 / ×1.61 / ×1 |
+| Version 1 | — | 75.0% / 23.4% / 0.4% | 97.6% / 83.0% / 27.4% | 1 420 / 12 568 / 20 242 | ×14.25 / ×1.61 / ×1 |
 | A | Living costs 200 → 130 zł | 10.3% / 0.1% / 0.0% | 84.4% / 47.7% / 8.2% | 12 512 / 15 736 / 21 962 | ×1.76 / ×1.40 / ×1 |
 | B | Living costs 200 → 150 zł, hard start 10 → 25 subscriptions | 9.5% / 1.3% / 0.0% | 83.4% / 58.8% / 10.5% | 12 678 / 15 122 / 21 420 | ×1.69 / ×1.42 / ×1 |
 | C | Bankruptcy limit −1 000 → −2 000 zł, hard start 10 → 30 subscriptions | 9.7% / 4.0% / under 0.1% | 74.3% / 58.7% / 12.9% | 11 256 / 13 504 / 20 000 | ×1.78 / ×1.48 / ×1 |
 
-1. **The economy of the first weeks.** Recommended: **A**. One value brings the
-   bankruptcies from living costs back to what `03-stats-and-dice.md` promised (about
-   10% / 0% / 0%) and leaves the starting points as they are. B and C reach similar
-   numbers but change the hard start, and C doubles the debt the game allows. Keeping
-   today's values makes the hard start a lottery that three careers out of four lose.
-2. **The difficulty multipliers.** Recommended: keep **×2 / ×1.4 / ×1**. With A, a
-   multiplier that only evens out the medians would be about ×1.76 / ×1.40 / ×1 (the
-   old check estimated ×1.5 / ×1.4). The hard start then keeps the premium for its
-   risk that the owner wanted: its median with the multiplier is 25 024 against 21 962
-   on the easy start. The best 10% of careers still end close together (43 096 /
-   39 883 / 46 278 with the multiplier), so no start is the only sensible choice for
-   the ranking. Without a change to the economy no multiplier helps: the hard start
-   would need ×14.
-3. **Money penalties in content.** Even with A, a money penalty on every failure
-   bankrupts 84.4% / 47.7% / 8.2% of careers. Recommended: give −100 / −300 zł to the
-   failures of risky choices, not to every choice, and say so in the writing guide of
-   [04-events.md](04-events.md). CNT-3 runs the simulation again on the real content.
+1. **The economy of the first weeks: A.** One value brings the bankruptcies from
+   living costs back to what `03-stats-and-dice.md` promised and leaves the starting
+   points as they are; B and C change the hard start, and C doubles the debt the game
+   allows. Applied as version 2 of the gameplay settings: the migration
+   `20261212180000_settings_v2_living_costs` copies the newest version with living
+   costs of 130 zł. The results above confirm the target.
+2. **The difficulty multipliers: kept at ×2 / ×1.4 / ×1.** A multiplier that only
+   evens out the medians would be ×1.76 / ×1.40 / ×1, so the hard start keeps the
+   premium for its risk that the owner wanted. Without a change to the economy no
+   multiplier would have helped: the hard start would have needed ×14.
+3. **Money penalties in content: only in the failures of risky choices**, as the
+   writing guide of [04-events.md](04-events.md) now says. A money penalty on every
+   failure bankrupted 84.4% / 47.7% / 8.2% of careers even with A. Which choices are
+   risky was decided after version 2: see below. CNT-3 runs the simulation again on
+   the real content.
 
-A decision is applied as a new settings version, and the simulation is then run on that
-version.
+## Which choices are risky (decided)
+
+The writing guide allowed money penalties only in risky choices without saying which
+those are. The owner chose threshold 19, the very hard preset, on 2026-12-12, from this
+comparison. Version 2, `bestAverage`, a penalty of −100 / −300 zł in every choice that
+counts as risky:
+
+| Choices with money penalties | Careers | Bankruptcy, hard / normal / easy |
+|------------------------------|---------|----------------------------------|
+| None | 20 000 | 10.0% / 0.2% / 0.0% |
+| **Threshold 19 (very hard), chosen** | 20 000 | 21.9% / 2.8% / 0.2% |
+| Threshold 16 or more, and every situation also has a choice without a penalty | 10 000 | 32.5% / 5.7% / 1.3% |
+| Threshold 16 or more (hard and very hard) | 20 000 | 56.3% / 17.8% / 3.0% |
+| Every choice | 10 000 | 84.4% / 47.7% / 8.2% |
+
+The rows for threshold 16 or more ran with `RISKY_THRESHOLD` set to 16; the one with a
+choice without a penalty also used a variant of the typical content made for this
+comparison, which the command has no option for. The last row is option A above.
+
+- A hard choice (16) is the best bet while a career has few subscriptions: the
+  minimums of its effects (+18 on a success, +40 on a critical success) outweigh a
+  chance of success of 25% without equipment. A money penalty there lands on the
+  weakest careers, which take the choice, fail three times in four and pay each time.
+  A safe choice in every situation helps only in part, because the hard choice is
+  still the better bet.
+- A very hard choice (19) is a gamble until the equipment gives +3 or +4, so a
+  penalty there works as the "trap" of the writing guide. The careers that take it
+  early are few, and the ones that take it later can pay.

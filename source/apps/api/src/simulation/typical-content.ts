@@ -58,16 +58,22 @@ const FAILURE_PERCENT = -5;
 const CRITICAL_FAILURE_PERCENT = -15;
 
 /**
- * The money penalties of the second check of docs/03-stats-and-dice.md ("Simulation check"):
- * −100 zł on a failure and −300 zł on a critical failure, in every rolled choice.
+ * The typical money penalties of the writing guide in docs/04-events.md: −100 zł on a failure
+ * and −300 zł on a critical failure, in risky choices only.
  */
 export const TYPICAL_MONEY_PENALTIES = {
   failure: -100,
   criticalFailure: -300,
 } as const;
 
+/**
+ * A choice is risky from this threshold up: the very hard preset, as the owner decided on
+ * 2026-12-12 (docs/15-balance-simulation.md, "Which choices are risky").
+ */
+export const RISKY_THRESHOLD = 19;
+
 export interface TypicalContentOptions {
-  /** Adds TYPICAL_MONEY_PENALTIES to the failures of every choice. */
+  /** Adds TYPICAL_MONEY_PENALTIES to the failures of the risky choices. */
   moneyPenalties: boolean;
 }
 
@@ -78,8 +84,10 @@ export function typicalChoice(
   difficulty: TypicalDifficulty,
   options: TypicalContentOptions,
 ): RolledChoice {
+  const penalised =
+    options.moneyPenalties && difficulty.threshold >= RISKY_THRESHOLD;
   const penalty = (amount: number): OutcomeEffect[] =>
-    options.moneyPenalties ? [{ kind: 'money', amount }] : [];
+    penalised ? [{ kind: 'money', amount }] : [];
   return {
     id,
     label: `${difficulty.id} ${situationType}`,

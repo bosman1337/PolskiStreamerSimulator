@@ -112,7 +112,7 @@ tuned after playtests without touching code.
 | Career length | 52 weeks |
 | Chance of an additional situation in a week | 25% |
 | Weekly income per subscription | 2 zł |
-| Weekly living costs | 200 zł (break-even at 100 subscriptions) |
+| Weekly living costs | 130 zł (break-even at 65 subscriptions); 200 zł in version 1 |
 | Weekly subscription growth | +2%, at least +2 subscriptions |
 | Bankruptcy limit | −1000 zł |
 | Starting odklejka | 50 on every starting point |
@@ -183,34 +183,41 @@ showed that hard choices then never paid off, so it was replaced.
 
 ## Simulation check
 
-**Superseded on 2026-12-12.** The simulation on the rules module
-([15-balance-simulation.md](15-balance-simulation.md), RUL-8) does not confirm the numbers
-below: with these defaults far more careers go bankrupt. The defaults stay until the
-owner decides; this section remains as the record of how they were first chosen.
-
-The defaults above were run through a simulation of 20 000 careers per starting
-point. The simulated player buys the cheapest missing equipment level whenever it
-is affordable, and each situation offers two rolled choices of random difficulty
-with the typical effects above. It is a rough model, not a playtest: real
-situations will differ from the typical ones.
+The defaults were run through the balance simulation of
+[15-balance-simulation.md](15-balance-simulation.md): 20 000 careers per starting
+point on the rules module, with version 2 of the settings. The simulated player takes
+the choice with the best average change of subscriptions and buys the cheapest missing
+equipment level whenever it can. Each situation offers two rolled choices of random
+difficulty with the typical effects above. It is a model, not a playtest: real
+situations will differ from the typical ones, and CNT-3 runs it again on the real
+content.
 
 | Result | Hard start | Normal start | Easy start |
 |--------|-----------|--------------|------------|
-| Careers ending in bankruptcy, living costs only | about 10% (around week 7) | about 0% | 0% |
-| The same with money penalties in every situation (failure −100 zł, critical failure −300 zł) | about 45–55% | about 5–10% | under 1% |
-| Subscriptions at the end, typical | about 350 | about 400 | about 650 |
-| Subscriptions at the end, best 10% of careers | about 1 000 | about 1 200 | about 2 400 |
-| Careers that max all four equipment items | about 1% | about 2% | about 15% |
-| Score before the difficulty multiplier, typical | about 15 800 | about 17 400 | about 24 000 |
+| Careers ending in bankruptcy, living costs only | 10.0% (median week 13) | 0.2% | 0% |
+| The same with money penalties in every risky choice, threshold 19 (failure −100 zł, critical failure −300 zł; `04-events.md`) | 21.9% | 2.8% | 0.2% |
+| Subscriptions at the end, median | 266 | 368 | 628 |
+| Subscriptions at the end, best 10% of careers | 757 | 1 094 | 2 210 |
+| Careers that max all four equipment items | 0.4% | 1.4% | 10.1% |
+| Score before the difficulty multiplier, median | 12 510 | 15 752 | 22 052 |
 
 What follows from it:
 
 - Bankruptcy from living costs alone is a danger only on the hard start and only
   in the first weeks. Money penalties in situations are what makes it a danger
   later and on other starting points; the author controls this through content.
+  A penalty on every failure bankrupts most careers, so the writing guide keeps
+  them to risky choices: a threshold of 19, the very hard preset. A penalty in
+  the hard choices (16) as well would bankrupt more than half of the hard starts
+  (`15-balance-simulation.md`).
 - Maxing every item is rare, so the player has to choose what to invest in.
 - A difficulty multiplier that only evens out the starting points would be about
-  ×1.5 for the hard start and ×1.4 for the normal one. The owner first set ×3 /
-  ×1.5 / ×1; after this check the defaults were changed to ×2 / ×1.4 / ×1, which
-  leaves the hard start a premium for its bankruptcy risk without making it the
+  ×1.76 for the hard start and ×1.40 for the normal one. The owner first set ×3 /
+  ×1.5 / ×1, then ×2 / ×1.4 / ×1 after a first rough check, and kept them after the
+  simulation: the hard start has a premium for its bankruptcy risk without being the
   only sensible choice for the ranking.
+
+The first check of these defaults was a rough model that promised about 10% / 0% /
+0% bankruptcies with living costs of 200 zł. The simulation on the rules module found
+75% / 23% / 0.4%, so version 2 lowered the living costs to 130 zł (decided by the
+owner on 2026-12-12).
