@@ -412,7 +412,7 @@ describe('acceptSponsor', () => {
     expect(after.endReason).toBe('endedByOutcome');
   });
 
-  it('(open) a sponsor money effect can end the career in bankruptcy', () => {
+  it('a sponsor money effect can end the career in bankruptcy', () => {
     const bad: Sponsor = {
       ...BYK,
       effects: [{ kind: 'money', amount: -1200 }],
