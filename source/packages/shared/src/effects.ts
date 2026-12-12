@@ -29,8 +29,10 @@ export interface SubscriptionsEffect {
 
 /**
  * Subscriptions once, by a percentage of the current subscriptions (+8, −5).
- * `minimum`, when set, is the smallest size of the change, in the direction
- * of the percentage: +8% with a minimum of 10 adds at least 10 subscriptions.
+ * The change is rounded down: +14% of 320 is +44, −5% of 330 is −17
+ * (docs/03-stats-and-dice.md). `minimum`, when set, is the smallest size of
+ * the change, in the direction of the percentage: +8% with a minimum of 10
+ * adds at least 10 subscriptions.
  */
 export interface SubscriptionsPercentEffect {
   kind: 'subscriptionsPercent';
