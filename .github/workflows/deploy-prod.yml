@@ -201,7 +201,7 @@ jobs:
           cd "$dir" || exit 1
           old="$(sed -n 's/^PSS_TAG=//p' .env | tail -n 1)"
           echo "[deploy] version before this deploy: ${old:-none}"
-          ./deploy-stack.sh --dir . --tag "$sha"
+          ./deploy-stack.sh --dir . --tag "$sha" </dev/null
           rc=$?
           if [ "$rc" -eq 0 ]; then
             # Keep the version across a server restart: PSS_TAG in .env follows the deploy.
@@ -210,12 +210,13 @@ jobs:
             else
               printf 'PSS_TAG=%s\n' "$sha" >> .env
             fi
+            grep -qx "PSS_TAG=${sha}" .env || { echo "[deploy] PSS_TAG in .env was not updated"; exit 1; }
             exit 0
           fi
           if [ "$rc" -eq 4 ]; then
             if printf '%s' "$old" | grep -Eq '^[0-9a-f]{40}$'; then
               echo "[deploy] new version unhealthy; deploying the previous one: ${old}"
-              ./deploy-stack.sh --dir . --tag "$old" || echo "[deploy] ROLLBACK FAILED, look at the server"
+              ./deploy-stack.sh --dir . --tag "$old" </dev/null || echo "[deploy] ROLLBACK FAILED, look at the server"
             else
               echo "[deploy] no previous version to go back to (first deploy)"
             fi
@@ -277,9 +278,10 @@ jobs:
             *) echo "::error::package.json has no usable version: ${version}"; exit 1 ;;
           esac
           tag="v${version}"
-          existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha 2>/dev/null || true)"
+          existing="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha 2>/dev/null)" || existing=""
           if [ -z "${existing}" ]; then
             gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${SHA}" > /dev/null
+            [ "$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha)" = "${SHA}" ] || { echo "::error::tag ${tag} was not created on ${SHA}"; exit 1; }
             echo "Created tag ${tag} on ${SHA}"
           elif [ "${existing}" = "${SHA}" ]; then
             echo "Tag ${tag} already on ${SHA}"
