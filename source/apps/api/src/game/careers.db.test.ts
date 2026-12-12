@@ -177,6 +177,35 @@ describe('POST /api/careers', () => {
     expect(row?.nickname).toBe('Żółw 🐢 Łódź');
   });
 
+  describe('a nickname typed with combining marks', () => {
+    // Z + dot above, o + acute, ł, c + acute: 'Żółć' in NFD, seven code points.
+    const NFD = 'Z\u0307o\u0301\u0142c\u0301';
+    const NFC = 'Żółć';
+
+    it('is stored in NFC, and its length is that of the letters seen', async () => {
+      expect([...NFD]).toHaveLength(7);
+      expect((await start({ ...VALID, nickname: NFD })).status).toBe(201);
+      const [row] = await careerRows();
+      expect(row?.nickname).toBe(NFC);
+      expect([...(row?.nickname as string)]).toHaveLength(4);
+    });
+
+    it('is not refused as too long when its letters fit the limit', async () => {
+      const twenty = 'o\u0301'.repeat(20);
+      expect([...twenty]).toHaveLength(40);
+      expect((await start({ ...VALID, nickname: twenty })).status).toBe(201);
+      const [row] = await careerRows();
+      expect(row?.nickname).toBe('ó'.repeat(20));
+    });
+
+    it('is refused as too short when its letters are too few', async () => {
+      // Two letters seen, four code points before NFC.
+      const response = await start({ ...VALID, nickname: 'o\u0301o\u0301' });
+      expect(response.status).toBe(400);
+      await sql.query('DELETE FROM careers');
+    });
+  });
+
   describe('the settings version', () => {
     async function newerVersion(
       changes: Record<string, string>,

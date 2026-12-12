@@ -31,7 +31,9 @@ export class CareersService {
       this.settings.other(),
     ]);
 
-    const nickname = request.nickname;
+    // NFC, so a letter typed as a letter and a combining mark is one code point: the length
+    // and the masking count code points (docs/rules/rul-7-texts.md).
+    const nickname = request.nickname.normalize('NFC');
     const problem = nicknameProblem(nickname, other);
     const startingPoint = current.settings.startingPoints.find(
       (point) => point.id === request.startingPointId,

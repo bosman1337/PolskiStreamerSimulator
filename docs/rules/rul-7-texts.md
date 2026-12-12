@@ -107,6 +107,10 @@ These fill gaps in the documents.
    - A character is a Unicode code point (`[...text]`), not a UTF-16 unit or a
      byte. This holds for every length in this specification. Polish letters are
      one code point each, but an emoji may be two UTF-16 units.
+   - Text from outside (a typed nickname, a ranking nick, content saved in the
+     panel) is normalized to NFC when the API receives it. A Polish letter typed
+     as a letter and a combining mark then becomes one code point, so lengths and
+     masking treat it like any other.
 8. Nicknames are masked before they are put into a text. Then the whole text is
    masked word by word. A name masked as a whole leaves nothing for the second
    pass. A name that passed the nickname rule has no listed word in any of its
@@ -182,7 +186,8 @@ export function maskNickname(
 ### `generateNickname`
 
 1. The beginnings and the endings are the phrases of each kind, in the order given
-   (sorted by id). When either list is empty, it throws an `Error` without a draw.
+   (the API sorts them by text, unique within a kind). When either list is empty,
+   it throws an `Error` without a draw.
 2. It draws at most `NICKNAME_ATTEMPTS` candidates. A candidate takes these draws:
    1. the beginning: `random.int(0, beginnings − 1)`;
    2. the ending: `random.int(0, endings − 1)`;
