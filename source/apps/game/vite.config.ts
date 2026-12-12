@@ -17,6 +17,7 @@ export default defineConfig({
     // jsdom is slow there, so give a test more than the default 5 s.
     testTimeout: 15_000,
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
     coverage: {
       // Always on, so a plain `pnpm test` also enforces the threshold.
       enabled: true,

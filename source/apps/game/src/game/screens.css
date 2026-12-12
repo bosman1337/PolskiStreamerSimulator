@@ -1,0 +1,92 @@
+/*
+ * The layout of the game's own screens (the entry modal, the menu, settings, a new
+ * career), drawn with the theme variables like the components. Taken from
+ * docs/mockups/index.html.
+ */
+
+.pss-game {
+  box-sizing: border-box;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+[data-theme='win98'] .pss-game {
+  padding: 6px;
+  font-size: 14px;
+}
+
+.pss-logo {
+  margin: 0;
+  padding: 14px 4px 0;
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+[data-theme='ciemny'] .pss-logo,
+[data-theme='ciemny'] .pss-screen-title {
+  font-stretch: 85%;
+  letter-spacing: 0.01em;
+}
+
+.pss-screen {
+  display: grid;
+  gap: 10px;
+}
+.pss-screen-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.pss-screen-title:focus-visible {
+  outline-offset: 4px;
+}
+
+.pss-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pss-brand {
+  padding: 0 4px;
+}
+.pss-brand p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.pss-menu,
+.pss-stack {
+  display: grid;
+  gap: 10px;
+}
+.pss-menu > .pss-btn,
+.pss-stack > .pss-btn {
+  margin-top: 0;
+}
+
+.pss-note {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ink-soft);
+}
+
+/* The 18+ badge of the entry dialog. */
+.pss-age {
+  margin: 0;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 700;
+}

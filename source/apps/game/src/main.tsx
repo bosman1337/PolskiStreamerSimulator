@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './theme/themes.css';
 import './ui/ui.css';
+import './game/screens.css';
 import { applyTheme, readStoredTheme } from './theme/themes';
 
 const root = document.getElementById('root');

@@ -1,0 +1,46 @@
+import { Button, DialogClose, Dialog, Switch } from '../ui';
+
+export type EntryDialogProps = {
+  open: boolean;
+  streamerMode: boolean;
+  onStreamerModeChange: (on: boolean) => void;
+  /** The player read the warning and goes on. */
+  onAccept: () => void;
+};
+
+/**
+ * The 18+ warning, shown before anything else on the first visit. It is a warning,
+ * not an age check (docs/07-ui.md), and it carries the streamer-friendly mode switch.
+ * It closes only by its button.
+ */
+export function EntryDialog({
+  open,
+  streamerMode,
+  onStreamerModeChange,
+  onAccept,
+}: EntryDialogProps) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={() => {}}
+      dismissible={false}
+      title="Gra tylko dla dorosłych"
+      description="To satyra na życie polskiego streamera. Są w niej wulgaryzmy, ostre żarty i sytuacje wzorowane na prawdziwych aferach. Ksywki i nazwy są przerobione."
+    >
+      <p className="pss-age" aria-hidden="true">
+        18+
+      </p>
+      <Switch
+        label="Tryb przyjazny dla streamera"
+        description="Zakrywa słowa, za które platforma może dać bana. Zmienisz to później w ustawieniach."
+        checked={streamerMode}
+        onCheckedChange={onStreamerModeChange}
+      />
+      <DialogClose asChild>
+        <Button block onClick={onAccept}>
+          Rozumiem, wchodzę
+        </Button>
+      </DialogClose>
+    </Dialog>
+  );
+}

@@ -10,11 +10,17 @@ import { THEMES } from '../theme/themes';
  * Colour contrast needs real rendering, which jsdom does not do, so it is left
  * out here; theme/themes.contrast.test.ts checks every colour pair of every
  * theme instead.
+ *
+ * `ready` waits for what the check should see, when the screen first loads data.
  */
-export async function expectAccessibleInEveryTheme(ui: ReactElement) {
+export async function expectAccessibleInEveryTheme(
+  ui: ReactElement,
+  ready?: () => Promise<unknown>,
+) {
   for (const { id } of THEMES) {
     document.documentElement.dataset.theme = id;
     render(ui);
+    await ready?.();
     const results = await axe.run(document.body, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
       rules: { 'color-contrast': { enabled: false } },
