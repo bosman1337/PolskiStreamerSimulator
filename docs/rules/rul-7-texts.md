@@ -103,7 +103,10 @@ These fill gaps in the documents.
    - A stem matches a word that starts with it, and the whole word is masked.
    - In a nickname, any entry, a stem or not, is matched anywhere.
    - The mask keeps the first character and puts one asterisk for each other
-     character. It counts characters, not bytes.
+     character.
+   - A character is a Unicode code point (`[...text]`), not a UTF-16 unit or a
+     byte. This holds for every length in this specification. Polish letters are
+     one code point each, but an emoji may be two UTF-16 units.
 8. Nicknames are masked before they are put into a text. Then the whole text is
    masked word by word. A name masked as a whole leaves nothing for the second
    pass. A name that passed the nickname rule has no listed word in any of its
@@ -189,7 +192,7 @@ export function maskNickname(
    The candidate is the beginning, `_`, the ending, then the number if there is
    one.
 3. A candidate is rejected when any of these holds:
-   - its length in characters is outside the limits;
+   - its length in code points (`[...candidate].length`) is outside the limits;
    - it equals one of `exclude`, ignoring case;
    - `avoidWords` is given, and `maskNickname` would mask the candidate.
 4. It returns the first candidate that is not rejected. After 20 rejected
@@ -383,6 +386,7 @@ The list uses harmless words on purpose:
 | `Zgryźliwy_Bóbr` | Unchanged |
 | `Superkabanos` | `S***********` |
 | `Odzik` | `O****`: a stem counts anywhere inside a nickname |
+| `Dzik😀` | `D****`: 5 code points, though it is 6 UTF-16 units |
 
 `fillText` with the list, the mode on:
 
@@ -405,5 +409,7 @@ Zgryźliwy_Bóbr na pojedynek o kabanos.`
   same on every view, and CAR-2 decides how. One way is to keep the cast with the
   held status.
 - Reading the mode from the request and masking every response: CAR-6.
-- The checks of a typed nickname, its length and characters: CAR-1.
+- The checks of a typed nickname, its length and characters: CAR-1. Its length
+  should count code points, as the generator does, so that every nickname is
+  measured the same way.
 - The phrase editor's warning about listed words: ADM-3.
