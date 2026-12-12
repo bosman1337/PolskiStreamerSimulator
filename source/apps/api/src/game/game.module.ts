@@ -3,6 +3,7 @@ import { DatabaseModule } from '../database/database.module.js';
 import { CareersController } from './careers.controller.js';
 import { CareersService } from './careers.service.js';
 import { ContentService } from './content.service.js';
+import { CurrentCareerService } from './current-career.service.js';
 import { GameConfigController } from './game-config.controller.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { NicknameController } from './nickname.controller.js';
@@ -11,7 +12,8 @@ import { RANDOM, SecureRandom } from './secure-random.js';
 
 /**
  * The public game API (docs/08-tech.md, "API"): the start screens' config, the nickname
- * generator and starting a career. The calls about the current career join it with CAR-2…
+ * generator, starting a career and showing the current one. The calls that move it on join
+ * with CAR-3 and CAR-4.
  */
 @Module({
   imports: [DatabaseModule],
@@ -21,8 +23,15 @@ import { RANDOM, SecureRandom } from './secure-random.js';
     ContentService,
     NicknameService,
     CareersService,
+    CurrentCareerService,
     { provide: RANDOM, useClass: SecureRandom },
   ],
-  exports: [GameSettingsService, ContentService, CareersService, RANDOM],
+  exports: [
+    GameSettingsService,
+    ContentService,
+    CareersService,
+    CurrentCareerService,
+    RANDOM,
+  ],
 })
 export class GameModule {}

@@ -1,0 +1,41 @@
+import type { CareerState } from '@pss/shared';
+import type { Prisma } from '../generated/prisma/client.js';
+import { careerStateColumns } from './career-state.js';
+import { conflict } from './step-protocol.js';
+import type { StepCall, StepEnvelope, StoredStep } from './step-record.js';
+
+/** What a call that moved a career on leaves behind. */
+export interface Move {
+  careerId: string;
+  /** The revision the career had when the call was judged. */
+  revision: number;
+  /** The state after the call, and the step the player takes next. */
+  state: CareerState;
+  step: StoredStep;
+  /** The call itself, kept with the step so that a repeat of it is recognised. */
+  call: StepCall;
+  now: Date;
+}
+
+/**
+ * Stores the result of a call: the new state, the new step with the call that made it, and the
+ * next revision, in ONE update that applies only while the career is still at `move.revision`.
+ * When another call got there first (a second tab, a double click that raced), nothing is
+ * stored and the answer is 409 `conflict`. Run it inside the transaction that also writes
+ * what the call logs, so the log and the state never disagree.
+ */
+export async function moveCareer(
+  tx: Prisma.TransactionClient,
+  move: Move,
+): Promise<void> {
+  const envelope: StepEnvelope = { step: move.step, madeBy: move.call };
+  const { count } = await tx.career.updateMany({
+    where: { id: move.careerId, revision: move.revision },
+    data: {
+      ...careerStateColumns(move.state, move.now),
+      pendingStep: envelope as unknown as Prisma.InputJsonValue,
+      revision: move.revision + 1,
+    },
+  });
+  if (count !== 1) throw conflict();
+}

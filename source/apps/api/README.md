@@ -86,6 +86,24 @@ fit is an error, never a guess).
   drawn number always means the same situation, sponsor or phrase. Hidden and disabled content is never
   drawn.
 
+### Showing the career and moving it on (`current-career.service.ts`, `step-protocol.ts`, `career-moves.ts`)
+
+- `GET /api/careers/current`: the career of the token `Authorization: Bearer <token>` and the step it has
+  to take next, as a `CareerView`. A header that is missing, malformed or names no career is 401
+  `unauthorized`, with one answer for all three. It uses the settings version the career started on, shows
+  an ended career too (its pending step is the summary), is never cached (`Cache-Control: no-store`) and
+  writes nothing. With `x-streamer-mode: 1` every text is masked. A career with no readable step is a 500:
+  it can only be a career made before CAR-2 (CAR-7 deletes those).
+- `judgeCall(career, call, fits)` is the rule of every call that moves a career on (CAR-3, CAR-4): a call
+  made from the current revision on a step it fits runs; a repeat of the call that made the current step
+  (the same endpoint, the revision it was made from and the same values) gets the current state; anything
+  else is 409 `conflict`. The call is kept with the step (`madeBy`), so no column is needed. Two purchases
+  of one item are two calls: the second is made from the next revision.
+- `moveCareer(tx, move)` stores the result: the new state, the step with the call that made it and
+  `revision + 1`, in one update that applies only while the career is still at the revision the call was
+  judged at. A call that lost a race gets 409 and nothing is stored. Run it in the transaction that also
+  writes the log and the statuses of the call, so they are taken back together.
+
 ## Foundations of every route
 
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected
