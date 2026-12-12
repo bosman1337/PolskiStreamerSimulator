@@ -18,7 +18,8 @@ export default defineConfig({
       // Always on, so a plain `pnpm test` also enforces the threshold.
       enabled: true,
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
+      // public/theme-init.js is a script of its own (see index.html), so it is listed.
+      include: ['src/**/*.{ts,tsx}', 'public/**/*.js'],
       exclude: ['src/**/*.test.{ts,tsx}'],
       // lcov is the format SonarQube reads; one report per app.
       reporter: ['text', 'lcov'],
