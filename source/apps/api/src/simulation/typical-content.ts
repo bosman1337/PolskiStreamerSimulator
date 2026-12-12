@@ -66,8 +66,11 @@ export const TYPICAL_MONEY_PENALTIES = {
   criticalFailure: -300,
 } as const;
 
-/** A choice is risky from this threshold up: the hard and very hard presets. */
-export const RISKY_THRESHOLD = 16;
+/**
+ * A choice is risky from this threshold up: the very hard preset, as the owner decided on
+ * 2026-12-12 (docs/15-balance-simulation.md, "Which choices are risky").
+ */
+export const RISKY_THRESHOLD = 19;
 
 export interface TypicalContentOptions {
   /** Adds TYPICAL_MONEY_PENALTIES to the failures of the risky choices. */

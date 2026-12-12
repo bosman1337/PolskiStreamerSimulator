@@ -43,33 +43,28 @@ describe('typicalChoice', () => {
     ]);
   });
 
-  it.each([
-    ['hard', 2],
-    ['very hard', 3],
-  ])(
-    'adds the money penalties to the failures of a %s choice when asked',
-    (_name, index) => {
-      const difficulty = TYPICAL_DIFFICULTIES[index]!;
-      const choice = typicalChoice('c', 'gaming', difficulty, {
-        moneyPenalties: true,
-      });
-      expect(choice.outcomes.failure.effects).toEqual([
-        percent(-5, null),
-        { kind: 'money', amount: -100 },
-      ]);
-      expect(choice.outcomes.criticalFailure.effects).toEqual([
-        percent(-15, null),
-        { kind: 'money', amount: -300 },
-      ]);
-      expect(choice.outcomes.success.effects).toEqual([
-        percent(difficulty.success.percent, difficulty.success.minimum),
-      ]);
-    },
-  );
+  it('adds the money penalties to the failures of a very hard choice when asked', () => {
+    const difficulty = TYPICAL_DIFFICULTIES[3]!;
+    const choice = typicalChoice('c', 'gaming', difficulty, {
+      moneyPenalties: true,
+    });
+    expect(choice.outcomes.failure.effects).toEqual([
+      percent(-5, null),
+      { kind: 'money', amount: -100 },
+    ]);
+    expect(choice.outcomes.criticalFailure.effects).toEqual([
+      percent(-15, null),
+      { kind: 'money', amount: -300 },
+    ]);
+    expect(choice.outcomes.success.effects).toEqual([
+      percent(difficulty.success.percent, difficulty.success.minimum),
+    ]);
+  });
 
   it.each([
     ['easy', 0],
     ['medium', 1],
+    ['hard', 2],
   ])('keeps money penalties out of a %s choice', (_name, index) => {
     const choice = typicalChoice('c', 'gaming', TYPICAL_DIFFICULTIES[index]!, {
       moneyPenalties: true,

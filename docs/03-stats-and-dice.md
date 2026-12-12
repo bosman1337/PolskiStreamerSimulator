@@ -195,7 +195,7 @@ content.
 | Result | Hard start | Normal start | Easy start |
 |--------|-----------|--------------|------------|
 | Careers ending in bankruptcy, living costs only | 10.0% (median week 13) | 0.2% | 0% |
-| The same with money penalties in every risky choice (failure −100 zł, critical failure −300 zł; `04-events.md`) | 56.3% | 17.8% | 3.0% |
+| The same with money penalties in every risky choice, threshold 19 (failure −100 zł, critical failure −300 zł; `04-events.md`) | 21.9% | 2.8% | 0.2% |
 | Subscriptions at the end, median | 266 | 368 | 628 |
 | Subscriptions at the end, best 10% of careers | 757 | 1 094 | 2 210 |
 | Careers that max all four equipment items | 0.4% | 1.4% | 10.1% |
@@ -207,7 +207,8 @@ What follows from it:
   in the first weeks. Money penalties in situations are what makes it a danger
   later and on other starting points; the author controls this through content.
   A penalty on every failure bankrupts most careers, so the writing guide keeps
-  them to risky choices. Which choices count as risky is still open
+  them to risky choices: a threshold of 19, the very hard preset. A penalty in
+  the hard choices (16) as well would bankrupt more than half of the hard starts
   (`15-balance-simulation.md`).
 - Maxing every item is rare, so the player has to choose what to invest in.
 - A difficulty multiplier that only evens out the starting points would be about

@@ -52,7 +52,7 @@ pnpm --filter @pss/api simulate:balance --careers 20000
   sponsors, statuses or odklejka effects: the documents give no typical ones. The
   simulation plays them when content has them.
 - **Money penalties.** The second table of a run adds −100 zł to the failure and
-  −300 zł to the critical failure of each risky choice, one with a threshold of 16 or
+  −300 zł to the critical failure of each risky choice, one with a threshold of 19 or
   more: the most the writing guide of [04-events.md](04-events.md) allows. The results
   of version 1 below put them in every choice, as the old check did; that was the tool
   of RUL-8 (commit `838560a`).
@@ -88,35 +88,35 @@ Version 2 (living costs 130 zł), 20 000 careers per starting point, player
 
 ### With money penalties in risky choices: −100 zł on a failure, −300 zł on a critical failure
 
-Every choice with a threshold of 16 or more carries the penalty: the most the writing
-guide allows. Real content will have fewer.
+Every choice with a threshold of 19 or more, the very hard preset, carries the penalty:
+the most the writing guide allows. Real content will have fewer.
 
 | Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |
 |--------|---|---|---|
-| Careers ending in bankruptcy | 56.3% (median week 8) | 17.8% (median week 13) | 3.0% (median week 17) |
-| Subscriptions at the end, median | 66 | 308 | 600 |
-| Subscriptions at the end, best 10% | 576 | 978 | 2 158 |
-| Money at the end, median | −1 010 zł | 1 510 zł | 3 840 zł |
-| Careers ending with every item at the top level | 0.2% | 1.1% | 8.9% |
-| Score before the multiplier, median | 1 900 | 13 794 | 20 510 |
-| Score with the multiplier, median | 3 800 | 19 311 | 20 510 |
-| Score with the multiplier, best 10% | 37 100 | 35 946 | 44 826 |
-| Multiplier that would even out the medians | ×10.79 | ×1.49 | ×1.00 |
+| Careers ending in bankruptcy | 21.9% (median week 10) | 2.8% (median week 16) | 0.2% (median week 19) |
+| Subscriptions at the end, median | 234 | 356 | 624 |
+| Subscriptions at the end, best 10% | 719 | 1 060 | 2 197 |
+| Money at the end, median | 1 084 zł | 1 928 zł | 4 026 zł |
+| Careers ending with every item at the top level | 0.3% | 1.1% | 9.4% |
+| Score before the multiplier, median | 11 684 | 15 310 | 21 392 |
+| Score with the multiplier, median | 23 368 | 21 434 | 21 392 |
+| Score with the multiplier, best 10% | 41 836 | 38 267 | 45 736 |
+| Multiplier that would even out the medians | ×1.83 | ×1.40 | ×1.00 |
 
 Other players, 10 000 careers each. Careers ending in bankruptcy, living costs only /
 with money penalties in risky choices:
 
 | Player | Hard | Normal | Easy |
 |--------|------|--------|------|
-| `random` | 15.9% / 74.8% | 0.4% / 31.4% | 0.0% / 1.5% |
-| `bestAverage`, keeping 1 000 zł | 10.3% / 56.4% | 0.0% / 2.0% | 0.0% / 1.3% |
+| `random` | 15.9% / 52.8% | 0.4% / 11.0% | 0.0% / 0.2% |
+| `bestAverage`, keeping 1 000 zł | 10.3% / 21.8% | 0.0% / under 0.1% | 0.0% / under 0.1% |
 
 ### Against the targets
 
 | Result (hard / normal / easy) | Target | Version 2 |
 |-------------------------------|--------|-----------|
 | Bankruptcy, living costs only | about 10% / 0% / 0% (`03-stats-and-dice.md`) | 10.0% / 0.2% / 0.0% |
-| Multiplier that evens out the medians | below the ×2 / ×1.4 / ×1 the owner kept | ×1.76 / ×1.40 / ×1 |
+| Multiplier that evens out the medians | at most the ×2 / ×1.4 / ×1 the owner kept | ×1.76 / ×1.40 / ×1 |
 
 ### What it means
 
@@ -126,12 +126,15 @@ with money penalties in risky choices:
   22 052 on the other two starts, a premium for its risk. The best 10% of careers end
   close together (43 144 / 39 692 / 46 242), so no start is the only sensible choice
   for the ranking.
-- **Money penalties still hit the hard start hardest.** With a penalty in every risky
-  choice, 56.3% of hard careers go bankrupt (normal 17.8%, easy 3.0%), against
-  84.4% / 47.7% / 8.2% with a penalty in every choice. While a career has few
-  subscriptions, the minimums of the typical effects make the hard choice the best bet
-  (at 10 subscriptions a success gives +18 and a critical success +40), so the player
-  takes it, fails three times in four and pays each time. See "Open decision" below.
+- **Money penalties hit the hard start hardest, within bounds.** With a penalty in
+  every very hard choice, 21.9% of hard careers go bankrupt (normal 2.8%, easy 0.2%),
+  against 84.4% / 47.7% / 8.2% with a penalty in every choice. The multipliers that
+  even out the medians stay at ×1.83 / ×1.40 / ×1, within the ×2 / ×1.4 / ×1 the
+  owner kept.
+- **A careless player pays for it.** The `random` player takes a very hard choice as
+  often as any other and goes bankrupt on the hard start in 52.8% of careers. A player
+  who keeps 1 000 zł for bad weeks fares like `bestAverage` on the hard start and
+  practically never goes bankrupt on the others.
 
 ## Results of version 1, before the decisions
 
@@ -241,40 +244,35 @@ normal / easy; money penalties in every choice). "Version 1" is the run above.
    multiplier would have helped: the hard start would have needed ×14.
 3. **Money penalties in content: only in the failures of risky choices**, as the
    writing guide of [04-events.md](04-events.md) now says. A money penalty on every
-   failure bankrupted 84.4% / 47.7% / 8.2% of careers even with A. The Architect took
-   a risky choice to be one with a threshold of 16 or more, the hard and very hard
-   presets; see the open decision below. CNT-3 runs the simulation again on the real
-   content.
+   failure bankrupted 84.4% / 47.7% / 8.2% of careers even with A. Which choices are
+   risky was decided after version 2: see below. CNT-3 runs the simulation again on
+   the real content.
 
-## Open decision: which choices are risky
+## Which choices are risky (decided)
 
-The writing guide allows money penalties only in risky choices, and the documents do
-not say which those are. Version 2, `bestAverage`, a penalty of −100 / −300 zł in
-every choice that counts as risky:
+The writing guide allowed money penalties only in risky choices without saying which
+those are. The owner chose threshold 19, the very hard preset, on 2026-12-12, from this
+comparison. Version 2, `bestAverage`, a penalty of −100 / −300 zł in every choice that
+counts as risky:
 
 | Choices with money penalties | Careers | Bankruptcy, hard / normal / easy |
 |------------------------------|---------|----------------------------------|
 | None | 20 000 | 10.0% / 0.2% / 0.0% |
-| Threshold 19 (very hard) | 10 000 | 21.8% / 2.7% / 0.2% |
+| **Threshold 19 (very hard), chosen** | 20 000 | 21.9% / 2.8% / 0.2% |
 | Threshold 16 or more, and every situation also has a choice without a penalty | 10 000 | 32.5% / 5.7% / 1.3% |
-| Threshold 16 or more (hard and very hard), the guide now | 20 000 | 56.3% / 17.8% / 3.0% |
+| Threshold 16 or more (hard and very hard) | 20 000 | 56.3% / 17.8% / 3.0% |
 | Every choice | 10 000 | 84.4% / 47.7% / 8.2% |
 
-The rows for threshold 19 and for a choice without a penalty come from variants of
-the typical content made for this comparison; the command has no option for them. The
-last row is option A above.
+The rows for threshold 16 or more ran with `RISKY_THRESHOLD` set to 16; the one with a
+choice without a penalty also used a variant of the typical content made for this
+comparison, which the command has no option for. The last row is option A above.
 
-- A hard choice (16) is the best bet while a career has few subscriptions. The
-  minimums of its effects (+18 on a success, +40 on a critical success) outweigh its
-  25% chance at +0. A money penalty there lands on the weakest careers, which take the
-  choice, fail three times in four and pay each time. A safe choice in every situation
-  helps only in part, because the hard choice is still the better bet.
+- A hard choice (16) is the best bet while a career has few subscriptions: the
+  minimums of its effects (+18 on a success, +40 on a critical success) outweigh a
+  chance of success of 25% without equipment. A money penalty there lands on the
+  weakest careers, which take the choice, fail three times in four and pay each time.
+  A safe choice in every situation helps only in part, because the hard choice is
+  still the better bet.
 - A very hard choice (19) is a gamble until the equipment gives +3 or +4, so a
   penalty there works as the "trap" of the writing guide. The careers that take it
   early are few, and the ones that take it later can pay.
-- Recommended: **threshold 19**. The hard start then goes bankrupt in about one career
-  in five even when every very hard choice carries a penalty, and the multipliers
-  that even out the medians stay at ×1.81 / ×1.40 / ×1. Keeping 16 or more makes the
-  hard start a lottery again in content that uses many penalties.
-- Changing it touches the writing guide of `04-events.md`, `RISKY_THRESHOLD` of the
-  simulation and the tables above; no setting changes.

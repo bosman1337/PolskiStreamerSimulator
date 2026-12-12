@@ -95,7 +95,7 @@ describe('simulate', () => {
       '## Typical effects: bankruptcy only through living costs',
     );
     expect(report).toContain(
-      '## Typical effects with money penalties in risky choices (threshold 16 or more): −100 zł on a failure, −300 zł on a critical failure',
+      '## Typical effects with money penalties in risky choices (threshold 19 or more): −100 zł on a failure, −300 zł on a critical failure',
     );
     expect(report).toContain(
       '| Result | Laptop w pokoju u rodziców (hard, ×2) | Odłożone z magazynu (normal, ×1.4) | Bogaci starzy (easy, ×1) |',
