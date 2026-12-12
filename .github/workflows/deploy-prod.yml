@@ -1,6 +1,9 @@
 # Deploys the production stack (OPS-17).
 #
-#   push to main -> publish-images (checks + smoke + push to GHCR) -> this workflow
+#   push to main -> this workflow waits for publish-images of the same commit (checks +
+#   smoke + push to GHCR) and deploys it
+#   (not `workflow_run`: that event runs on the default branch develop, which the
+#   environment `production` rightly refuses)
 #   manual run (workflow_dispatch, ref main) with `sha` -> redeploys an earlier version
 #
 # It is deploy-dev.yml for production, with these differences:
@@ -27,9 +30,7 @@
 name: deploy-prod
 
 on:
-  workflow_run:
-    workflows: [publish-images]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -52,19 +53,19 @@ jobs:
     if: >-
       github.repository == 'bosman1337/PolskiStreamerSimulator' &&
       (
-        (github.event_name == 'workflow_run' &&
-         github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' &&
-         github.event.workflow_run.head_branch == 'main') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
       )
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production
+    permissions:
+      contents: read
+      actions: read
     outputs:
       deployed: ${{ steps.result.outputs.deployed }}
     env:
-      SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.event.workflow_run.head_sha }}
+      SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || github.sha }}
       MODE: ${{ github.event_name == 'workflow_dispatch' && 'rollback' || 'release' }}
       SSH_HOST: ${{ vars.SSH_HOST }}
       SSH_USER: ${{ vars.SSH_USER }}
@@ -91,6 +92,26 @@ jobs:
 
       # A slow older publish must never overwrite a newer deploy; a rollback target must
       # be a commit of main (its images were published by a push to main).
+      # The images of a push are built by publish-images for the same commit. Wait for
+      # it (up to 40 minutes, inside the job timeout) and stop when it did not succeed.
+      - name: Wait for the images of this commit
+        if: steps.config.outputs.run == 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          for i in $(seq 1 80); do
+            line="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/publish-images.yml/runs?head_sha=${SHA}&event=push" \
+              --jq '.workflow_runs | map(select(.head_branch=="main")) | .[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
+            case "${line}" in
+              "completed success") echo "images of ${SHA} are published"; exit 0 ;;
+              "completed "*) echo "::error::publish-images for ${SHA} ended: ${line}"; exit 1 ;;
+            esac
+            echo "waiting for publish-images (${line:-not started})"
+            sleep 30
+          done
+          echo "::error::publish-images did not finish in time"; exit 1
+
       - name: Check the commit against main
         if: steps.config.outputs.run == 'true'
         id: head
@@ -236,13 +257,13 @@ jobs:
   tag:
     name: tag version
     needs: deploy
-    if: needs.deploy.outputs.deployed == 'true' && github.event_name == 'workflow_run'
+    if: needs.deploy.outputs.deployed == 'true' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
     env:
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      SHA: ${{ github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Create the version tag
