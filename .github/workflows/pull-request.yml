@@ -104,7 +104,7 @@ jobs:
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
       # Full suite: API tests against PostgreSQL, plus unit tests, with the
-      # 80% line-coverage threshold enforced for each app.
+      # 80% line-coverage threshold enforced for each app and packages/shared.
       - name: Test (all apps, coverage 80%)
         run: pnpm test
       - name: Upload coverage reports
@@ -114,6 +114,7 @@ jobs:
           name: coverage-lcov
           path: |
             source/apps/*/coverage/lcov.info
+            source/packages/*/coverage/lcov.info
           if-no-files-found: warn
 
   build:
@@ -234,19 +235,20 @@ jobs:
         with:
           name: coverage-lcov
           path: coverage-in
-      # lcov paths are relative to each app (src/x.ts). SonarQube resolves them from
-      # the repository root, so prefix them with the app folder.
+      # lcov paths are relative to each project (src/x.ts). SonarQube resolves them
+      # from the repository root, so prefix them with the project folder.
       - name: Prepare lcov reports
         run: |
           set -eu
           mkdir -p coverage-sonar
-          for app in game admin api; do
-            report=$(find coverage-in -path "*/${app}/coverage/lcov.info" | head -n 1)
+          for project in apps/game apps/admin apps/api packages/shared; do
+            name=${project#*/}
+            report=$(find coverage-in -path "*/${name}/coverage/lcov.info" | head -n 1)
             if [ -z "$report" ]; then
-              echo "::error::No lcov report for ${app} in the coverage-lcov artifact"
+              echo "::error::No lcov report for ${project} in the coverage-lcov artifact"
               exit 1
             fi
-            sed "s|^SF:|SF:source/apps/${app}/|" "$report" > "coverage-sonar/${app}.lcov"
+            sed "s|^SF:|SF:source/${project}/|" "$report" > "coverage-sonar/${name}.lcov"
           done
           ls -l coverage-sonar
       - name: Authenticate to SonarQube Cloud (OIDC)

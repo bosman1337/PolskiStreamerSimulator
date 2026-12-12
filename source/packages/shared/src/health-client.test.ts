@@ -50,3 +50,15 @@ describe('fetchHealth', () => {
     });
   });
 });
+
+describe('fetchHealth when the request is aborted', () => {
+  it('returns an error instead of rejecting', async () => {
+    const controller = new AbortController();
+    stubFetch(() => {
+      controller.abort();
+      return Promise.reject(new DOMException('Aborted', 'AbortError'));
+    });
+
+    expect(await fetchHealth(controller.signal)).toEqual({ kind: 'error' });
+  });
+});
