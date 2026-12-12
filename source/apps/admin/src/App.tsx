@@ -1,22 +1,42 @@
-import { useHealth } from './useHealth';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import CssBaseline from '@mui/material/CssBaseline';
+import Typography from '@mui/material/Typography';
+import { ThemeProvider } from '@mui/material/styles';
+import { AuthProvider } from './auth/AuthProvider';
+import { useAuth } from './auth/useAuth';
+import { Shell } from './layout/Shell';
+import { ForcedPasswordChangePage } from './pages/ForcedPasswordChangePage';
+import { LoginPage } from './pages/LoginPage';
+import { theme } from './theme';
+
+/** Which of the panel's states to show: checking, login, forced change, or the panel. */
+function AuthGate() {
+  const { state } = useAuth();
+
+  if (state.kind === 'checking') {
+    return (
+      <Box
+        role="status"
+        sx={{ display: 'flex', gap: 2, alignItems: 'center', p: 4 }}
+      >
+        <CircularProgress size={24} aria-hidden="true" />
+        <Typography>Sprawdzam sesję…</Typography>
+      </Box>
+    );
+  }
+  if (state.kind === 'anonymous') return <LoginPage expired={state.expired} />;
+  if (state.session.mustChangePassword) return <ForcedPasswordChangePage />;
+  return <Shell session={state.session} />;
+}
 
 export function App() {
-  const health = useHealth();
-
   return (
-    <main>
-      <h1>Panel administratora</h1>
-      {health.kind === 'loading' && (
-        <p role="status">Sprawdzam połączenie z serwerem…</p>
-      )}
-      {health.kind === 'ok' && (
-        <p role="status">
-          Serwer działa. Wersja API: <strong>{health.version}</strong>
-        </p>
-      )}
-      {health.kind === 'error' && (
-        <p role="alert">Nie udało się połączyć z serwerem.</p>
-      )}
-    </main>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
