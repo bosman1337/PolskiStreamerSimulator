@@ -1,3 +1,7 @@
+import { randomBytes } from 'node:crypto';
+import { ADMIN_PASSWORD_MIN_LENGTH } from '@pss/shared';
+import { loginProblem, normalizeLogin } from '../admin/admin-login.js';
+import { passwordLength } from '../admin/password-policy.js';
 import { parseTrustProxy, type TrustProxy } from '../trust-proxy.js';
 
 /** Everything the API reads from its environment, checked once at start. */
@@ -11,6 +15,21 @@ export interface AppConfig {
   /** Origins that may call the API from a browser page of another origin (CORS). */
   allowedOrigins: string[];
   rateLimit: { max: number; windowSeconds: number };
+  /** Holds the secret: never log it. */
+  session: { secret: string };
+  /**
+   * The superadmin of the environment (docs/14-admin-auth.md), or null when neither the
+   * login nor the password is set. Holds the first password: never log it.
+   */
+  superadmin: SuperadminConfig | null;
+}
+
+export interface SuperadminConfig {
+  /** Normalized (lower case). */
+  login: string;
+  initialPassword: string;
+  /** SUPERADMIN_RESET=true: restore the password of the existing superadmin at this start. */
+  reset: boolean;
 }
 
 /** The API does not start with this configuration. The message lists every problem, never a value. */
@@ -85,6 +104,78 @@ function checkDatabaseUrl(
   return value;
 }
 
+/** The secret has to be long enough that guessing it is hopeless. */
+const SESSION_SECRET_MIN_LENGTH = 32;
+
+/**
+ * The key of the session token hash. Outside production a missing secret is replaced by a
+ * random one, so a developer needs no setup (sessions then end when the API restarts); in
+ * production a missing or short one stops the start.
+ */
+function readSessionSecret(
+  env: Env,
+  production: boolean,
+  problems: string[],
+): string {
+  const value = read(env, 'SESSION_SECRET');
+  if (value === undefined) {
+    if (production) problems.push('SESSION_SECRET is not set');
+    return randomBytes(32).toString('hex');
+  }
+  if (value.length < SESSION_SECRET_MIN_LENGTH) {
+    problems.push(
+      `SESSION_SECRET must have at least ${SESSION_SECRET_MIN_LENGTH} characters (for example: openssl rand -hex 32)`,
+    );
+  }
+  return value;
+}
+
+/**
+ * SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD go together; with neither the API can
+ * still run (the superadmin may exist already). A problem never repeats a value.
+ */
+function readSuperadmin(env: Env, problems: string[]): SuperadminConfig | null {
+  const rawLogin = read(env, 'SUPERADMIN_LOGIN');
+  const initialPassword = read(env, 'SUPERADMIN_INITIAL_PASSWORD');
+  const resetValue = read(env, 'SUPERADMIN_RESET');
+
+  let reset = false;
+  if (resetValue !== undefined) {
+    if (resetValue === 'true' || resetValue === 'false') {
+      reset = resetValue === 'true';
+    } else {
+      problems.push('SUPERADMIN_RESET must be true or false');
+    }
+  }
+
+  if (rawLogin === undefined && initialPassword === undefined) {
+    if (reset) {
+      problems.push(
+        'SUPERADMIN_RESET=true needs SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD',
+      );
+    }
+    return null;
+  }
+  if (rawLogin === undefined || initialPassword === undefined) {
+    problems.push(
+      'SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD must be set together',
+    );
+    return null;
+  }
+
+  const login = normalizeLogin(rawLogin);
+  const loginIssue = loginProblem(login);
+  if (loginIssue !== null) {
+    problems.push(`SUPERADMIN_LOGIN ${loginIssue}`);
+  }
+  if (passwordLength(initialPassword) < ADMIN_PASSWORD_MIN_LENGTH) {
+    problems.push(
+      `SUPERADMIN_INITIAL_PASSWORD must have at least ${ADMIN_PASSWORD_MIN_LENGTH} characters`,
+    );
+  }
+  return { login, initialPassword, reset };
+}
+
 function readOrigin(
   env: Env,
   name: string,
@@ -119,6 +210,9 @@ function readOrigin(
  * the game and the panel are served from the same host as the API, so in production they are
  * normally not needed; outside production the Vite dev servers are allowed when neither is
  * set), RATE_LIMIT_MAX and RATE_LIMIT_WINDOW_SECONDS.
+ *
+ * Admin authentication (docs/14-admin-auth.md): SESSION_SECRET (required in production),
+ * SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD (together), SUPERADMIN_RESET.
  */
 export function loadConfig(env: Env = process.env): AppConfig {
   const problems: string[] = [];
@@ -164,6 +258,9 @@ export function loadConfig(env: Env = process.env): AppConfig {
     ),
   };
 
+  const session = { secret: readSessionSecret(env, production, problems) };
+  const superadmin = readSuperadmin(env, problems);
+
   if (problems.length > 0) throw new ConfigError(problems);
   return {
     production,
@@ -172,5 +269,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     trustProxy,
     allowedOrigins,
     rateLimit,
+    session,
+    superadmin,
   };
 }

@@ -54,6 +54,15 @@ services:
       # connections from a private address, i.e. from a container of the proxy network;
       # from anywhere else the header is ignored. Narrower value: see docker/README.md.
       TRUST_PROXY: ${TRUST_PROXY:-uniquelocal}
+      # Admin sign-in (docs/14-admin-auth.md). Secrets: set in .env on the server, never here.
+      # SESSION_SECRET keys the hash of session tokens (at least 32 characters). The superadmin is
+      # made from the login and the first password at the first start; both can be removed from
+      # .env once the owner has set a password of their own. SUPERADMIN_RESET=true restores
+      # the password at one start (docs/12-operations.md).
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+      SUPERADMIN_LOGIN: ${SUPERADMIN_LOGIN:-}
+      SUPERADMIN_INITIAL_PASSWORD: ${SUPERADMIN_INITIAL_PASSWORD:-}
+      SUPERADMIN_RESET: ${SUPERADMIN_RESET:-false}
     networks:
       backend:
       proxy:

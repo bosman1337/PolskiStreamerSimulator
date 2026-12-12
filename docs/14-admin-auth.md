@@ -125,6 +125,8 @@ previous version keeps running. Outside production it starts and writes a warnin
 
 ## For the next tasks
 
-`apps/api/src/admin/` exports `AdminAuthGuard` with the decorators `@AdminRoute()`,
-`@Roles('superadmin')` and `@CurrentAdmin()`. A controller that is not public takes the
-guard and nothing else; the rules of the table above then apply to it.
+`apps/api/src/admin/` exports `AdminModule`, the decorators `@AdminRoute()`,
+`@Roles('superadmin')` and `@CurrentAdmin()`, and `PasswordService` (Argon2id), `normalizeLogin` and
+`loginProblem` (the login rules, for creating an admin). A module with admin routes imports
+`AdminModule`; a controller that is not public takes `@AdminRoute()` and nothing else, and the
+rules of the table above then apply to it.

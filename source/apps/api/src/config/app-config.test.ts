@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './app-config.js';
 
 const DATABASE_URL = 'postgresql://pss:SECRETPASSWORD@db:5432/pss';
+const SESSION_SECRET = 'a-session-secret-of-at-least-32-characters';
+const FIRST_PASSWORD = 'a first password of the owner';
 
 function problemsOf(env: Record<string, string | undefined>): string[] {
   try {
@@ -22,6 +24,8 @@ describe('loadConfig', () => {
       trustProxy: false,
       allowedOrigins: ['http://localhost:5173', 'http://localhost:5174'],
       rateLimit: { max: 300, windowSeconds: 60 },
+      session: { secret: expect.any(String) },
+      superadmin: null,
     });
   });
 
@@ -36,6 +40,10 @@ describe('loadConfig', () => {
         ADMIN_ORIGIN: 'https://admin.polskistreamersimulator.pl',
         RATE_LIMIT_MAX: '100',
         RATE_LIMIT_WINDOW_SECONDS: '30',
+        SESSION_SECRET: SESSION_SECRET,
+        SUPERADMIN_LOGIN: 'Owner',
+        SUPERADMIN_INITIAL_PASSWORD: FIRST_PASSWORD,
+        SUPERADMIN_RESET: 'true',
       }),
     ).toEqual({
       production: true,
@@ -47,6 +55,12 @@ describe('loadConfig', () => {
         'https://admin.polskistreamersimulator.pl',
       ],
       rateLimit: { max: 100, windowSeconds: 30 },
+      session: { secret: SESSION_SECRET },
+      superadmin: {
+        login: 'owner',
+        initialPassword: FIRST_PASSWORD,
+        reset: true,
+      },
     });
   });
 
@@ -76,7 +90,8 @@ describe('loadConfig', () => {
 
     it('are none in production when none is configured: only the same origin', () => {
       expect(
-        loadConfig({ DATABASE_URL, NODE_ENV: 'production' }).allowedOrigins,
+        loadConfig({ DATABASE_URL, NODE_ENV: 'production', SESSION_SECRET })
+          .allowedOrigins,
       ).toEqual([]);
     });
 
@@ -186,5 +201,133 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ PORT: 'x' })).toThrowError(
       /^The configuration is not valid \(2 problems\):\n {2}- DATABASE_URL is not set\n {2}- PORT must be/,
     );
+  });
+
+  describe('admin authentication', () => {
+    const superadmin = {
+      SUPERADMIN_LOGIN: 'owner',
+      SUPERADMIN_INITIAL_PASSWORD: FIRST_PASSWORD,
+    };
+
+    it('makes up a session secret outside production, a different one each time', () => {
+      const first = loadConfig({ DATABASE_URL }).session.secret;
+      const second = loadConfig({ DATABASE_URL }).session.secret;
+
+      expect(first).toHaveLength(64);
+      expect(second).not.toBe(first);
+    });
+
+    it('needs SESSION_SECRET in production', () => {
+      expect(problemsOf({ DATABASE_URL, NODE_ENV: 'production' })).toEqual([
+        'SESSION_SECRET is not set',
+      ]);
+    });
+
+    it('refuses a session secret that is too short, in any environment', () => {
+      expect(problemsOf({ DATABASE_URL, SESSION_SECRET: 'short' })).toEqual([
+        expect.stringContaining('SESSION_SECRET must have at least 32'),
+      ]);
+    });
+
+    it('has no superadmin when neither variable is set', () => {
+      expect(loadConfig({ DATABASE_URL }).superadmin).toBeNull();
+    });
+
+    it('lowers the login of the superadmin and does not reset by default', () => {
+      expect(
+        loadConfig({
+          DATABASE_URL,
+          ...superadmin,
+          SUPERADMIN_LOGIN: '  Owner ',
+        }).superadmin,
+      ).toEqual({
+        login: 'owner',
+        initialPassword: FIRST_PASSWORD,
+        reset: false,
+      });
+    });
+
+    it('wants the login and the first password together', () => {
+      const together =
+        'SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD must be set together';
+      expect(problemsOf({ DATABASE_URL, SUPERADMIN_LOGIN: 'owner' })).toEqual([
+        together,
+      ]);
+      expect(
+        problemsOf({
+          DATABASE_URL,
+          SUPERADMIN_INITIAL_PASSWORD: FIRST_PASSWORD,
+        }),
+      ).toEqual([together]);
+    });
+
+    it.each([
+      ['sy', 'must have 3 to 32 characters'],
+      ['a'.repeat(33), 'must have 3 to 32 characters'],
+      ['the owner', 'may only hold'],
+      ['żółw', 'may only hold'],
+      ['system', 'is reserved'],
+      ['SYSTEM', 'is reserved'],
+    ])('refuses the login %j', (login, problem) => {
+      expect(
+        problemsOf({ DATABASE_URL, ...superadmin, SUPERADMIN_LOGIN: login }),
+      ).toEqual([expect.stringContaining(problem)]);
+    });
+
+    it('refuses a first password of fewer than 12 characters, counting an emoji as one', () => {
+      const problem =
+        'SUPERADMIN_INITIAL_PASSWORD must have at least 12 characters';
+      expect(
+        problemsOf({
+          DATABASE_URL,
+          ...superadmin,
+          SUPERADMIN_INITIAL_PASSWORD: 'x'.repeat(11),
+        }),
+      ).toEqual([problem]);
+      expect(
+        loadConfig({
+          DATABASE_URL,
+          ...superadmin,
+          SUPERADMIN_INITIAL_PASSWORD: '😀'.repeat(12),
+        }).superadmin?.initialPassword,
+      ).toBe('😀'.repeat(12));
+    });
+
+    it('accepts only true or false as SUPERADMIN_RESET', () => {
+      expect(
+        problemsOf({ DATABASE_URL, ...superadmin, SUPERADMIN_RESET: 'yes' }),
+      ).toEqual(['SUPERADMIN_RESET must be true or false']);
+      expect(
+        loadConfig({ DATABASE_URL, ...superadmin, SUPERADMIN_RESET: 'false' })
+          .superadmin?.reset,
+      ).toBe(false);
+    });
+
+    it('refuses a reset that has no password to restore', () => {
+      expect(problemsOf({ DATABASE_URL, SUPERADMIN_RESET: 'true' })).toEqual([
+        'SUPERADMIN_RESET=true needs SUPERADMIN_LOGIN and SUPERADMIN_INITIAL_PASSWORD',
+      ]);
+    });
+
+    it('never puts a secret or a password in a message', () => {
+      let message = '';
+      try {
+        loadConfig({
+          DATABASE_URL,
+          NODE_ENV: 'production',
+          SESSION_SECRET: 'SECRETSESSION',
+          SUPERADMIN_LOGIN: 'SECRET LOGIN',
+          SUPERADMIN_INITIAL_PASSWORD: 'SECRETPASS',
+          SUPERADMIN_RESET: 'SECRETFLAG',
+        });
+      } catch (error) {
+        message = (error as Error).message;
+      }
+
+      expect(message).toContain('SESSION_SECRET');
+      expect(message).not.toMatch(
+        /SECRETSESSION|SECRET LOGIN|SECRETPASS|SECRETFLAG/,
+      );
+    });
   });
 });
