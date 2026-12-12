@@ -131,6 +131,7 @@ export class TakeChoiceService {
         step: turn.step,
         call,
         now: new Date(),
+        endedAt: row.endedAt,
       });
       // The choice may have been deleted since the situation was drawn (an edit in the panel
       // replaces the choices of a situation): the log then keeps no reference to it.

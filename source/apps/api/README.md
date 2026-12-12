@@ -133,8 +133,8 @@ fit is an error, never a guess).
   (`drawCast` with the cast of the step as `start`). The result is the new state, the stored outcome
   (`StoredOutcome`, texts as templates, status names raw) and the granted statuses with their casts.
 - The write is one transaction: `moveCareer` first (new state, the outcome as the pending step, the
-  call), then the `career_log` row (`step_number` = rows of the career + 1; `roll`, `modifier`,
-  `threshold`, `result_tier` are NULL for a choice without a roll; `outcome` is the stored outcome;
+  call), then the `career_log` row (`step_number` = rows of the career + 1; `roll`,
+  `threshold`, `result_tier` are NULL and `modifier` is 0 for a choice without a roll; `outcome` is the stored outcome;
   `choice_id` is NULL when an edit in the panel has deleted the choice since the situation was drawn),
   then the `career_statuses` rows (`acquired_week` = the week of the choice, `cast_names` = the cast).
 - The outcome is stored before it is answered, so GET shows the same outcome and a repeat of the call

@@ -95,6 +95,7 @@ describe('moveCareer', () => {
         step: BETWEEN,
         call: CALL,
         now: NOW,
+        endedAt: null,
       }),
     );
 
@@ -120,11 +121,47 @@ describe('moveCareer', () => {
         step: BETWEEN,
         call: CALL,
         now: NOW,
+        endedAt: null,
       }),
     );
 
     const row = await db.client.career.findUniqueOrThrow({ where: { id } });
     expect(row.endReason).toBe('bankruptcy');
+    expect(row.endedAt).toEqual(NOW);
+  });
+
+  it('writes the end time once: a later write of the ended career keeps it', async () => {
+    const { id, state } = await newCareer();
+    const ended: CareerState = { ...state, endReason: 'bankruptcy' };
+    await db.client.$transaction((tx) =>
+      moveCareer(tx, {
+        careerId: id,
+        revision: 0,
+        state: ended,
+        step: BETWEEN,
+        call: CALL,
+        now: NOW,
+        endedAt: null,
+      }),
+    );
+    const first = await db.client.career.findUniqueOrThrow({ where: { id } });
+
+    // The next call (leaving the outcome, the ranking) reads the row and writes it again.
+    const later = new Date(NOW.getTime() + 60_000);
+    await db.client.$transaction((tx) =>
+      moveCareer(tx, {
+        careerId: id,
+        revision: 1,
+        state: ended,
+        step: BETWEEN,
+        call: { ...CALL, name: 'continue', revision: 1, args: {} },
+        now: later,
+        endedAt: first.endedAt,
+      }),
+    );
+
+    const row = await db.client.career.findUniqueOrThrow({ where: { id } });
+    expect(row.revision).toBe(2);
     expect(row.endedAt).toEqual(NOW);
   });
 
@@ -140,6 +177,7 @@ describe('moveCareer', () => {
         step: BETWEEN,
         call: { ...CALL, revision: 5 },
         now: NOW,
+        endedAt: null,
       }),
     );
 
@@ -160,6 +198,7 @@ describe('moveCareer', () => {
           step: BETWEEN,
           call: CALL,
           now: NOW,
+          endedAt: null,
         }),
       );
 
@@ -194,6 +233,7 @@ describe('moveCareer', () => {
         step: BETWEEN,
         call: { ...CALL, revision: 3 },
         now: NOW,
+        endedAt: null,
       });
     });
 
