@@ -29,6 +29,7 @@ Proposed layout (the builder may refine it):
 |------|-------|------|
 | `random.ts` | The `Random` interface | RUL-1 |
 | `check.ts` | The check and the success chance | RUL-1 |
+| `percent.ts` | The one formula for a percentage of a whole number | RUL-2 |
 | `effects.ts` | Applying effects | RUL-2 |
 | `settlement.ts` | The weekly settlement | RUL-3 |
 | `situation-draw.ts` | Drawing a situation | RUL-4 |
