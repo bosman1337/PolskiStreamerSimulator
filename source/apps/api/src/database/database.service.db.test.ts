@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { DatabaseService } from './database.service.js';
-import { readDatabaseUrl } from './database-url.js';
+import { loadConfig } from '../config/app-config.js';
 
 const services: DatabaseService[] = [];
 
@@ -16,11 +16,11 @@ afterAll(async () => {
 
 describe('DatabaseService with the test database', () => {
   it('reports the database as up', async () => {
-    expect(await serviceFor(readDatabaseUrl()).isUp()).toBe(true);
+    expect(await serviceFor(loadConfig().databaseUrl).isUp()).toBe(true);
   });
 
   it('has applied the baseline migration to a clean database', async () => {
-    const rows = await serviceFor(readDatabaseUrl()).client.$queryRaw<
+    const rows = await serviceFor(loadConfig().databaseUrl).client.$queryRaw<
       { migration_name: string; finished: boolean }[]
     >`SELECT migration_name, finished_at IS NOT NULL AS finished
         FROM _prisma_migrations ORDER BY migration_name`;
@@ -37,7 +37,7 @@ describe('DatabaseService with the test database', () => {
   });
 
   it('reports the database as down when it does not answer in time', async () => {
-    const service = serviceFor(readDatabaseUrl());
+    const service = serviceFor(loadConfig().databaseUrl);
 
     expect(await service.isUp(0)).toBe(false);
   });
