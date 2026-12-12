@@ -28,6 +28,13 @@ describe('App', () => {
     expect(screen.getByRole('status').textContent).toContain('Sprawdzam');
   });
 
+  it('lets the player pick the theme', () => {
+    stubFetch(() => new Promise(() => {}));
+    render(<App />);
+
+    expect(screen.getByRole('group', { name: 'Motyw' })).toBeTruthy();
+  });
+
   it('shows that the server works and its version', async () => {
     const fetchMock = stubFetch(() =>
       json({ status: 'ok', version: '1.2.3', database: 'up' }),

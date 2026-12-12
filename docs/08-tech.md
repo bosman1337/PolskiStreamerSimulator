@@ -219,8 +219,8 @@ browser. Details of masking are in `10-admin-panel.md`.
 - The game collects no personal data: no accounts, no e-mail addresses, no
   analytics, no advertising.
 - The browser's local storage holds only the career token and the player's
-  preferences (18+ warning seen, streamer-friendly mode). These are needed for the
-  game to work, so no cookie consent banner is required.
+  preferences (18+ warning seen, streamer-friendly mode, chosen theme). These are
+  needed for the game to work, so no cookie consent banner is required.
 - The ranking stores the nick the player chose to type.
 - The server keeps ordinary technical logs.
 - A short privacy note page states the above. This is not legal advice.

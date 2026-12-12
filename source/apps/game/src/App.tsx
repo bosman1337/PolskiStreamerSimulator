@@ -1,3 +1,4 @@
+import { ThemeSwitcher } from './theme/ThemeSwitcher';
 import { useHealth } from './useHealth';
 
 export function App() {
@@ -6,6 +7,7 @@ export function App() {
   return (
     <main>
       <h1>Polski Streamer Simulator</h1>
+      <ThemeSwitcher />
       {health.kind === 'loading' && (
         <p role="status">Sprawdzam połączenie z serwerem…</p>
       )}
