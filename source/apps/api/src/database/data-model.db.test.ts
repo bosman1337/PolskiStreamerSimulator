@@ -9,14 +9,14 @@ import {
   expect,
   it,
 } from 'vitest';
-import { readDatabaseUrl } from './database-url.js';
+import { testDatabaseUrl } from '../../test/test-database.js';
 
 // The data model of docs/08-tech.md as the database enforces it: the tables, the rules the
 // migration adds by hand (CHECK constraints, partial unique indexes) and the way rows
 // reference one another. Every test runs inside a transaction that is rolled back, so the
 // tests leave nothing behind and do not disturb each other.
 
-const client = new pg.Client({ connectionString: readDatabaseUrl() });
+const client = new pg.Client({ connectionString: testDatabaseUrl() });
 
 beforeAll(async () => {
   await client.connect();
