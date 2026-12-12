@@ -36,6 +36,7 @@ const OWNER = 'owner';
 const FIRST_PASSWORD = 'the first password of the owner';
 const NEW_PASSWORD = 'the new password of the owner';
 const ADMIN_ORIGIN = 'https://admin.example.test';
+const GAME_ORIGIN = 'https://game.example.test';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -74,6 +75,7 @@ function configFor(env: Record<string, string | undefined> = {}): AppConfig {
     SUPERADMIN_LOGIN: OWNER,
     SUPERADMIN_INITIAL_PASSWORD: FIRST_PASSWORD,
     ADMIN_ORIGIN,
+    GAME_ORIGIN,
     ...env,
   });
 }
@@ -441,6 +443,16 @@ describe('POST /api/admin/auth/login', () => {
     expect(errorOf(response)).toBe('validation_failed');
   });
 
+  it('refuses a call from the game: it is same-site with the API, so only the origin check stops it', async () => {
+    const fromGame = await login(OWNER, FIRST_PASSWORD, {
+      origin: GAME_ORIGIN,
+    });
+
+    expect(fromGame.status).toBe(403);
+    expect(errorOf(fromGame)).toBe('forbidden');
+    expect(fromGame.headers['set-cookie']).toBeUndefined();
+  });
+
   it('refuses a call from another origin, and takes the panel and a call without one', async () => {
     const evil = await login(OWNER, FIRST_PASSWORD, {
       origin: 'https://evil.example',
@@ -712,17 +724,23 @@ describe('sessions', () => {
     expect((await me(other)).status).toBe(200);
   });
 
-  it('logout refuses another origin, so a page of another site cannot sign the owner out', async () => {
-    const cookie = await signIn();
+  it.each([
+    ['another site', 'https://evil.example'],
+    ['the game', GAME_ORIGIN],
+  ])(
+    'logout refuses a call from %s, so it cannot sign the owner out',
+    async (_name, origin) => {
+      const cookie = await signIn();
 
-    const response = await call('POST', '/api/admin/auth/logout', {
-      cookie,
-      origin: 'https://evil.example',
-    });
+      const response = await call('POST', '/api/admin/auth/logout', {
+        cookie,
+        origin,
+      });
 
-    expect(response.status).toBe(403);
-    expect((await me(cookie)).status).toBe(200);
-  });
+      expect(response.status).toBe(403);
+      expect((await me(cookie)).status).toBe(200);
+    },
+  );
 
   it('lets the browser of the panel read Retry-After', async () => {
     const response = await call('GET', '/api/admin/auth/me', {
@@ -953,12 +971,15 @@ describe('POST /api/admin/auth/change-password', () => {
     expect(errorOf(response)).toBe('unauthorized');
   });
 
-  it('refuses another origin', async () => {
+  it.each([
+    ['another site', 'https://evil.example'],
+    ['the game', GAME_ORIGIN],
+  ])('refuses a call from %s', async (_name, origin) => {
     const cookie = await signIn();
 
     const response = await call('POST', '/api/admin/auth/change-password', {
       cookie,
-      origin: 'https://evil.example',
+      origin,
       body: { currentPassword: FIRST_PASSWORD, newPassword: NEW_PASSWORD },
     });
 

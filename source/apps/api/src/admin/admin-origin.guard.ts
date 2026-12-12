@@ -17,7 +17,7 @@ export class AdminOriginGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
-    if (!originAllowed(request, this.config.allowedOrigins)) throw forbidden();
+    if (!originAllowed(request, this.config.adminOrigins)) throw forbidden();
     return true;
   }
 }

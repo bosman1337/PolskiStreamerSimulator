@@ -23,6 +23,7 @@ describe('loadConfig', () => {
       databaseUrl: DATABASE_URL,
       trustProxy: false,
       allowedOrigins: ['http://localhost:5173', 'http://localhost:5174'],
+      adminOrigins: ['http://localhost:5174'],
       rateLimit: { max: 300, windowSeconds: 60 },
       session: { secret: expect.any(String) },
       superadmin: null,
@@ -54,6 +55,7 @@ describe('loadConfig', () => {
         'https://polskistreamersimulator.pl',
         'https://admin.polskistreamersimulator.pl',
       ],
+      adminOrigins: ['https://admin.polskistreamersimulator.pl'],
       rateLimit: { max: 100, windowSeconds: 30 },
       session: { secret: SESSION_SECRET },
       superadmin: {
@@ -86,6 +88,40 @@ describe('loadConfig', () => {
         'http://localhost:5173',
         'http://localhost:5174',
       ]);
+    });
+
+    it('for the admin routes are the panel alone, never the game', () => {
+      const config = loadConfig({
+        DATABASE_URL,
+        GAME_ORIGIN: 'https://game.example',
+        ADMIN_ORIGIN: 'https://admin.example',
+      });
+
+      expect(config.allowedOrigins).toEqual([
+        'https://game.example',
+        'https://admin.example',
+      ]);
+      expect(config.adminOrigins).toEqual(['https://admin.example']);
+    });
+
+    it('for the admin routes are none when only the game is configured', () => {
+      expect(
+        loadConfig({ DATABASE_URL, GAME_ORIGIN: 'https://game.example' })
+          .adminOrigins,
+      ).toEqual([]);
+    });
+
+    it('for the admin routes are the Vite dev server of the panel outside production when none is configured', () => {
+      expect(loadConfig({ DATABASE_URL }).adminOrigins).toEqual([
+        'http://localhost:5174',
+      ]);
+    });
+
+    it('for the admin routes are none in production when none is configured', () => {
+      expect(
+        loadConfig({ DATABASE_URL, NODE_ENV: 'production', SESSION_SECRET })
+          .adminOrigins,
+      ).toEqual([]);
     });
 
     it('are none in production when none is configured: only the same origin', () => {

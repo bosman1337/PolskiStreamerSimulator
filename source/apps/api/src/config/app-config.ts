@@ -14,6 +14,12 @@ export interface AppConfig {
   trustProxy: TrustProxy;
   /** Origins that may call the API from a browser page of another origin (CORS). */
   allowedOrigins: string[];
+  /**
+   * The pages that may make a call that changes something on the admin routes: only the panel
+   * (ADMIN_ORIGIN), never the game, which is same-site with the API and so is not stopped by
+   * the SameSite cookie. The API's own origin is allowed as well (see originAllowed).
+   */
+  adminOrigins: string[];
   rateLimit: { max: number; windowSeconds: number };
   /** Holds the secret: never log it. */
   session: { secret: string };
@@ -47,6 +53,8 @@ type Env = Record<string, string | undefined>;
 
 /** Where the Vite dev servers of the game and the panel listen (see their vite.config.ts). */
 const DEV_ORIGINS = ['http://localhost:5173', 'http://localhost:5174'];
+/** ... and the one of the panel alone. */
+const DEV_ADMIN_ORIGINS = ['http://localhost:5174'];
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_RATE_LIMIT_MAX = 300;
@@ -230,14 +238,20 @@ export function loadConfig(env: Env = process.env): AppConfig {
     );
   }
 
-  const configured = [
-    readOrigin(env, 'GAME_ORIGIN', problems),
-    readOrigin(env, 'ADMIN_ORIGIN', problems),
-  ].filter((origin): origin is string => origin !== undefined);
-  const allowedOrigins =
-    configured.length === 0 && !production
-      ? DEV_ORIGINS
-      : [...new Set(configured)];
+  const gameOrigin = readOrigin(env, 'GAME_ORIGIN', problems);
+  const adminOrigin = readOrigin(env, 'ADMIN_ORIGIN', problems);
+  const configured = [gameOrigin, adminOrigin].filter(
+    (origin): origin is string => origin !== undefined,
+  );
+  const noneConfigured = configured.length === 0 && !production;
+  const allowedOrigins = noneConfigured
+    ? DEV_ORIGINS
+    : [...new Set(configured)];
+  const adminOrigins = noneConfigured
+    ? DEV_ADMIN_ORIGINS
+    : adminOrigin === undefined
+      ? []
+      : [adminOrigin];
 
   const rateLimit = {
     max: readInteger(
@@ -268,6 +282,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     databaseUrl,
     trustProxy,
     allowedOrigins,
+    adminOrigins,
     rateLimit,
     session,
     superadmin,

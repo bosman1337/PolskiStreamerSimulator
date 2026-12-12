@@ -47,7 +47,7 @@ export class AdminAuthGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AdminRequest>();
-    if (!originAllowed(request, this.config.allowedOrigins)) throw forbidden();
+    if (!originAllowed(request, this.config.adminOrigins)) throw forbidden();
 
     const token = readSessionToken(request.headers.cookie);
     const admin =
