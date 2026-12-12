@@ -18,9 +18,19 @@ function renderPanel(path = '/') {
   );
 }
 
+/** Fills a field in one step: typing key by key is slow, and slower still on a busy CI. */
+async function enter(
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  text: string,
+) {
+  await user.click(field);
+  await user.paste(text);
+}
+
 async function signIn(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText(/^Login/), 'ala');
-  await user.type(screen.getByLabelText(/^Hasło/), 'tajne-haslo-123');
+  await enter(user, await screen.findByLabelText(/^Login/), 'ala');
+  await enter(user, screen.getByLabelText(/^Hasło/), 'tajne-haslo-123');
   await user.click(screen.getByRole('button', { name: 'Zaloguj' }));
 }
 
@@ -69,7 +79,7 @@ describe('opening the panel', () => {
 
 describe('login', () => {
   it('asks for both fields before calling the API', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const calls = stubApi({ 'GET /api/admin/auth/me': NO_SESSION });
     renderPanel();
 
@@ -81,7 +91,7 @@ describe('login', () => {
   });
 
   it('signs in and opens the panel', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const calls = stubApi({
       'GET /api/admin/auth/me': NO_SESSION,
       'POST /api/admin/auth/login': () => Response.json(ALA),
@@ -115,7 +125,7 @@ describe('login', () => {
     ],
     [() => apiError(500, 'internal_error'), 'Coś poszło nie tak'],
   ])('tells why a sign-in failed (%#)', async (answer, text) => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': NO_SESSION,
       'POST /api/admin/auth/login': answer,
@@ -141,9 +151,13 @@ describe('forced password change', () => {
   ) {
     return (async () => {
       const currentField = await screen.findByLabelText(/^Obecne hasło/);
-      if (values[0] !== '') await user.type(currentField, values[0]);
-      await user.type(screen.getByLabelText(/^Nowe hasło/), values[1]);
-      await user.type(screen.getByLabelText(/^Powtórz nowe hasło/), values[2]);
+      if (values[0] !== '') await enter(user, currentField, values[0]);
+      await enter(user, screen.getByLabelText(/^Nowe hasło/), values[1]);
+      await enter(
+        user,
+        screen.getByLabelText(/^Powtórz nowe hasło/),
+        values[2],
+      );
       await user.click(screen.getByRole('button', { name: 'Zmień hasło' }));
     })();
   }
@@ -180,7 +194,7 @@ describe('forced password change', () => {
   ] as const)(
     'checks the form before calling the API (%#)',
     async (values, text) => {
-      const user = userEvent.setup();
+      const user = userEvent.setup({ delay: null });
       const calls = stubApi({
         'GET /api/admin/auth/me': () => Response.json(FIRST),
       });
@@ -198,7 +212,7 @@ describe('forced password change', () => {
     ['password_too_short', 'Hasło musi mieć co najmniej 12 znaków.'],
     ['password_not_new', 'Nowe hasło musi być inne niż obecne.'],
   ])('shows the answer %s next to the field', async (code, text) => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(FIRST),
       'POST /api/admin/auth/change-password': () => apiError(422, code),
@@ -211,7 +225,7 @@ describe('forced password change', () => {
   });
 
   it('shows another failure as a message above the form', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(FIRST),
       'POST /api/admin/auth/change-password': () =>
@@ -227,7 +241,7 @@ describe('forced password change', () => {
   });
 
   it('opens the panel once the password is changed', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const calls = stubApi({
       'GET /api/admin/auth/me': () => Response.json(FIRST),
       'POST /api/admin/auth/change-password': () => Response.json(ALA),
@@ -248,7 +262,7 @@ describe('forced password change', () => {
   });
 
   it('can sign out instead', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(FIRST),
       'POST /api/admin/auth/logout': () => new Response(null, { status: 204 }),
@@ -315,7 +329,7 @@ describe('the panel', () => {
   });
 
   it('marks the open screen in the menu and moves between screens', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(ROOT),
       'GET /api/health': HEALTH,
@@ -360,7 +374,7 @@ describe('the panel', () => {
   });
 
   it('signs out and returns to the login', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const calls = stubApi({
       'GET /api/admin/auth/me': () => Response.json(ALA),
       'GET /api/health': HEALTH,
@@ -394,7 +408,7 @@ describe('the panel', () => {
 
 describe('the account screen', () => {
   it('shows who is signed in, and changes the password', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(ALA),
       'POST /api/admin/auth/change-password': () => Response.json(ALA),
@@ -402,9 +416,10 @@ describe('the account screen', () => {
     renderPanel('/konto');
 
     expect(await screen.findByText('ala')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Obecne hasło/), 'stare-haslo-1');
-    await user.type(screen.getByLabelText(/^Nowe hasło/), 'nowe-haslo-1234');
-    await user.type(
+    await enter(user, screen.getByLabelText(/^Obecne hasło/), 'stare-haslo-1');
+    await enter(user, screen.getByLabelText(/^Nowe hasło/), 'nowe-haslo-1234');
+    await enter(
+      user,
       screen.getByLabelText(/^Powtórz nowe hasło/),
       'nowe-haslo-1234',
     );
@@ -417,7 +432,7 @@ describe('the account screen', () => {
   });
 
   it('follows the one pattern for errors: a message and a way to try again', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let answers = 0;
     stubApi({
       'GET /api/admin/auth/me': () => {

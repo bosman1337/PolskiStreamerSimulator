@@ -37,7 +37,7 @@ describe('AsyncView with useAsync', () => {
   });
 
   it('shows the error with a retry button, and loads again on retry', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const answers = [FAILED, READY];
     const { container } = render(<Probe answers={answers} />);
 

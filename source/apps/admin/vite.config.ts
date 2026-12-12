@@ -13,6 +13,9 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // CI runs every app's tests at once on a few cores; rendering MUI in jsdom is
+    // slow there, so give a test more than the default 5 s.
+    testTimeout: 15_000,
     include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       // Always on, so a plain `pnpm test` also enforces the threshold.
