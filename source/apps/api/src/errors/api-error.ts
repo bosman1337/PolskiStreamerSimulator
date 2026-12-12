@@ -1,29 +1,12 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import type { ApiErrorCode, ApiErrorDetail } from '@pss/shared';
 
-/**
- * The one shape of every error the API answers with (except the health check, which is a
- * status report with its own shape).
- */
-export interface ApiErrorBody {
-  statusCode: number;
-  /** A machine-readable code that does not change with the wording, for example `not_found`. */
-  error: string;
-  /** Safe to show: never a value from the request, a stack trace or a secret. */
-  message: string;
-  /** Only for `validation_failed`: what is wrong and where. */
-  details?: ApiErrorDetail[];
-  /** The `X-Request-Id` of the call, to find it in the log. */
-  requestId?: string;
-}
-
-export interface ApiErrorDetail {
-  /** Dotted path in the request, for example `choice.id`; empty for the whole value. */
-  path: string;
-  message: string;
-}
+// The shape of an error body, its codes and the detail of a validation error are part of the
+// contract with the game and the panel: they live in @pss/shared (api-error.ts). A code that a
+// client has to tell apart is added to API_ERROR_CODES there first.
 
 /** The code that goes with a status when the code is not given. */
-const CODES: Record<number, string> = {
+const CODES: Record<number, ApiErrorCode> = {
   [HttpStatus.BAD_REQUEST]: 'bad_request',
   [HttpStatus.UNAUTHORIZED]: 'unauthorized',
   [HttpStatus.FORBIDDEN]: 'forbidden',
@@ -41,7 +24,7 @@ const CODES: Record<number, string> = {
   [HttpStatus.GATEWAY_TIMEOUT]: 'gateway_timeout',
 };
 
-export function codeForStatus(status: number): string {
+export function codeForStatus(status: number): ApiErrorCode {
   return CODES[status] ?? (status >= 500 ? 'server_error' : 'request_error');
 }
 
@@ -52,7 +35,7 @@ export function codeForStatus(status: number): string {
 export class ApiException extends HttpException {
   constructor(
     status: number,
-    readonly code: string,
+    readonly code: ApiErrorCode,
     message: string,
   ) {
     super({ code, message }, status);

@@ -1,9 +1,7 @@
 import type { PipeTransform } from '@nestjs/common';
 import type { ZodType, z } from 'zod';
-import {
-  type ApiErrorDetail,
-  ValidationException,
-} from '../errors/api-error.js';
+import type { ApiErrorDetail } from '@pss/shared';
+import { ValidationException } from '../errors/api-error.js';
 
 /**
  * The message of an issue goes to the client as it is. The messages Zod makes itself never

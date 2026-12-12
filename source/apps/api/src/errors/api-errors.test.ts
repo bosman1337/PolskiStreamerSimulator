@@ -71,7 +71,7 @@ describe('the error format', () => {
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
       statusCode: 409,
-      error: 'step_out_of_order',
+      error: 'conflict',
       message: 'That step is not the current one.',
       requestId: expect.stringMatching(REQUEST_ID),
     });

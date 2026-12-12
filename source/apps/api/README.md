@@ -28,7 +28,7 @@ their defaults there until the stack passes them.
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected
   failure, is `{ statusCode, error, message, details?, requestId? }`. `error` is a machine-readable
   code (`not_found`, `validation_failed`, `too_many_requests`, `internal_error`, or one of its own
-  from `ApiException`). `message` is fixed text that never contains a value from the request;
+  from `ApiException`; the codes and the body type are in `@pss/shared`, `api-error.ts`, and a new code is listed there first). `message` is fixed text that never contains a value from the request;
   a 500 shows only `Something went wrong on the server.` and its stack goes to the log.
   `requestId` is also the `X-Request-Id` response header; the API makes it, it never takes one
   from the caller. `GET /api/health` keeps its own status body, also for 503.
