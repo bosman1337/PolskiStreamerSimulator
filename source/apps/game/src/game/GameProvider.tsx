@@ -1,0 +1,127 @@
+import type { ApiResult, CareerView } from '@pss/shared';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  callGameApi,
+  fetchCurrentCareer,
+  type GameCallOptions,
+} from './game-api';
+import { GameContext, type CareerState } from './game-context';
+import {
+  readCareerToken,
+  readStreamerMode,
+  storeCareerToken,
+  storeStreamerMode,
+} from './storage';
+
+/**
+ * Holds what every screen needs: the career token, the streamer-friendly mode and
+ * the career with its pending step, loaded from the API. The screen is drawn from
+ * that state, which the server owns (docs/08-tech.md, "Career state").
+ */
+export function GameProvider({ children }: { children: ReactNode }) {
+  const [token, setToken] = useState(readCareerToken);
+  const [streamerMode, setStreamerModeState] = useState(readStreamerMode);
+  const [state, setState] = useState<CareerState>(() =>
+    readCareerToken() === null ? { kind: 'none' } : { kind: 'loading' },
+  );
+  // Bumped to load the career again, e.g. by the retry button.
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (token === null) return;
+    const controller = new AbortController();
+    void fetchCurrentCareer({ token, streamerMode }, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        if (result.ok) {
+          setState({ kind: 'ready', career: result.data });
+        } else if (
+          result.code === 'unauthorized' ||
+          result.code === 'not_found'
+        ) {
+          // The token is not known any more (the career was deleted after 30 days).
+          storeCareerToken(null);
+          setToken(null);
+          setState({ kind: 'none' });
+        } else {
+          setState({ kind: 'error' });
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [token, streamerMode, attempt]);
+
+  const reload = useCallback(() => {
+    setState({ kind: 'loading' });
+    setAttempt((count) => count + 1);
+  }, []);
+
+  const startCareer = useCallback((newToken: string) => {
+    storeCareerToken(newToken);
+    setToken(newToken);
+    setState({ kind: 'loading' });
+  }, []);
+
+  const setCareer = useCallback((career: CareerView) => {
+    setState({ kind: 'ready', career });
+  }, []);
+
+  const setStreamerMode = useCallback(
+    (on: boolean) => {
+      storeStreamerMode(on);
+      setStreamerModeState(on);
+      // The texts of the career are masked by the server, so ask for them again.
+      if (token !== null) setState({ kind: 'loading' });
+    },
+    [token],
+  );
+
+  const call = useCallback(
+    async <T,>(
+      path: string,
+      options?: GameCallOptions,
+    ): Promise<ApiResult<T>> => {
+      const result = await callGameApi<T>(
+        { token, streamerMode },
+        path,
+        options,
+      );
+      if (!result.ok && result.code === 'unauthorized') {
+        storeCareerToken(null);
+        setToken(null);
+        setState({ kind: 'none' });
+      }
+      return result;
+    },
+    [token, streamerMode],
+  );
+
+  const value = useMemo(
+    () => ({
+      state,
+      streamerMode,
+      setStreamerMode,
+      startCareer,
+      setCareer,
+      reload,
+      call,
+    }),
+    [
+      state,
+      streamerMode,
+      setStreamerMode,
+      startCareer,
+      setCareer,
+      reload,
+      call,
+    ],
+  );
+
+  return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}

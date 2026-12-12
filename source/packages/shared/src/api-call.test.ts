@@ -43,6 +43,34 @@ describe('callApi', () => {
     });
   });
 
+  it('sends extra headers, next to the JSON content type of a body', async () => {
+    const fetchMock = stubFetch(Response.json({}));
+
+    await callApi('/api/careers/current', {
+      headers: { Authorization: 'Bearer abc', 'x-streamer-mode': '1' },
+    });
+    await callApi('/api/x', {
+      method: 'POST',
+      body: {},
+      headers: { Authorization: 'Bearer abc' },
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/careers/current', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Authorization: 'Bearer abc', 'x-streamer-mode': '1' },
+    });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/x', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer abc',
+      },
+      body: '{}',
+    });
+  });
+
   it('treats 204 as success without data', async () => {
     stubFetch(new Response(null, { status: 204 }));
 
