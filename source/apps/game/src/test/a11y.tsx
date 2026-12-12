@@ -14,8 +14,8 @@ import { THEMES } from '../theme/themes';
 export async function expectAccessibleInEveryTheme(ui: ReactElement) {
   for (const { id } of THEMES) {
     document.documentElement.dataset.theme = id;
-    const { container } = render(ui);
-    const results = await axe.run(container, {
+    render(ui);
+    const results = await axe.run(document.body, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
       rules: { 'color-contrast': { enabled: false } },
     });

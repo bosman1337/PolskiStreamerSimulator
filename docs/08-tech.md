@@ -31,7 +31,7 @@ Chosen stack (decided):
 
 | Part | Technology |
 |------|------------|
-| Game | React app. Its components are written for this game and styled with the theme variables shown in the mockups; no MUI. A library of unstyled, accessible primitives is used for the hard parts (modal dialog, switch, radio group) |
+| Game | React app. Its components are written for this game and styled with the theme variables shown in the mockups; no MUI. A library of unstyled, accessible primitives is used for the hard parts (modal dialog, switch, radio group): Radix UI (`@radix-ui/react-dialog`, `react-switch`, `react-radio-group`), chosen because it is small, ships no styles and handles focus and keyboard use itself |
 | Admin panel | React app, separate from the game. Built with MUI (Material UI) in its standard look; the panel's appearance does not need its own design |
 | API | NestJS |
 | Database | PostgreSQL |
