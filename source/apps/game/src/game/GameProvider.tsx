@@ -19,6 +19,14 @@ import {
   storeStreamerMode,
 } from './storage';
 
+/** The server does not know the token: the career is gone or the token is wrong. */
+function isUnknownToken(result: ApiResult<unknown>): boolean {
+  return (
+    !result.ok &&
+    (result.code === 'unauthorized' || result.code === 'not_found')
+  );
+}
+
 /**
  * Holds what every screen needs: the career token, the streamer-friendly mode and
  * the career with its pending step, loaded from the API. The screen is drawn from
@@ -41,10 +49,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return;
         if (result.ok) {
           setState({ kind: 'ready', career: result.data });
-        } else if (
-          result.code === 'unauthorized' ||
-          result.code === 'not_found'
-        ) {
+        } else if (isUnknownToken(result)) {
           // The token is not known any more (the career was deleted after 30 days).
           storeCareerToken(null);
           setToken(null);
@@ -74,12 +79,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const setStreamerMode = useCallback(
     (on: boolean) => {
+      // Nothing changes, so nothing is loaded again.
+      if (on === streamerMode) return;
       storeStreamerMode(on);
       setStreamerModeState(on);
       // The texts of the career are masked by the server, so ask for them again.
       if (token !== null) setState({ kind: 'loading' });
     },
-    [token],
+    [token, streamerMode],
   );
 
   const call = useCallback(
@@ -92,7 +99,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         path,
         options,
       );
-      if (!result.ok && result.code === 'unauthorized') {
+      if (isUnknownToken(result)) {
         storeCareerToken(null);
         setToken(null);
         setState({ kind: 'none' });

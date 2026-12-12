@@ -82,6 +82,20 @@ describe('GameProvider', () => {
     });
   });
 
+  it('loads nothing again when streamer-friendly mode is set to what it is', async () => {
+    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok');
+    const fetchMock = stubFetch(() =>
+      Promise.resolve(Response.json(careerAt('situation'))),
+    );
+    mount();
+    await waitFor(() => expect(game.state.kind).toBe('ready'));
+
+    act(() => game.setStreamerMode(false));
+
+    expect(game.state.kind).toBe('ready');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the screen when streamer-friendly mode changes with no career', () => {
     mount();
 
@@ -91,36 +105,42 @@ describe('GameProvider', () => {
     expect(game.streamerMode).toBe(true);
   });
 
-  it('calls the API with the token and forgets the career on a 401', async () => {
-    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok');
-    let career = true;
-    const fetchMock = stubFetch(() =>
-      career
-        ? Promise.resolve(Response.json(careerAt('situation')))
-        : Promise.resolve(
-            Response.json(
-              { statusCode: 401, error: 'unauthorized', message: 'x' },
-              { status: 401 },
+  it.each([
+    [401, 'unauthorized'],
+    [404, 'not_found'],
+  ])(
+    'calls the API with the token and forgets the career on a %i',
+    async (status, code) => {
+      window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok');
+      let career = true;
+      const fetchMock = stubFetch(() =>
+        career
+          ? Promise.resolve(Response.json(careerAt('situation')))
+          : Promise.resolve(
+              Response.json(
+                { statusCode: status, error: code, message: 'x' },
+                { status },
+              ),
             ),
-          ),
-    );
-    mount();
-    await waitFor(() => expect(game.state.kind).toBe('ready'));
+      );
+      mount();
+      await waitFor(() => expect(game.state.kind).toBe('ready'));
 
-    career = false;
-    let result: Awaited<ReturnType<typeof game.call>> | undefined;
-    await act(async () => {
-      result = await game.call('/api/careers/current/continue', {
-        method: 'POST',
-        body: { revision: 3 },
+      career = false;
+      let result: Awaited<ReturnType<typeof game.call>> | undefined;
+      await act(async () => {
+        result = await game.call('/api/careers/current/continue', {
+          method: 'POST',
+          body: { revision: 3 },
+        });
       });
-    });
 
-    expect(result).toMatchObject({ ok: false, code: 'unauthorized' });
-    expect(headersOf(fetchMock, 1).Authorization).toBe('Bearer tok');
-    expect(game.state.kind).toBe('none');
-    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull();
-  });
+      expect(result).toMatchObject({ ok: false, code });
+      expect(headersOf(fetchMock, 1).Authorization).toBe('Bearer tok');
+      expect(game.state.kind).toBe('none');
+      expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull();
+    },
+  );
 
   it('leaves the career alone when a call fails for another reason', async () => {
     window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok');
