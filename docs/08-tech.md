@@ -179,7 +179,7 @@ game settings.
 | API unreachable | The game shows a retry screen. No progress is lost, because the state lives on the server |
 | A situation is edited or disabled while a player is looking at it | The situation shown to the player is stored with the career's pending step, so the outcome matches exactly what the player saw |
 | A situation is disabled | It is no longer drawn; careers that already used it are unaffected |
-| A situation, status or sponsor referenced by career logs or ranking entries is deleted | It is hidden, not physically removed, so logs behind ranking entries stay readable |
+| A situation, status or sponsor is deleted | It is hidden, never physically removed, even when nothing refers to it yet. Logs behind ranking entries stay readable, and a career's pending step that holds it still works: the next call writes the situation to the career log and grants the statuses its effects name (decided 2026-12-12, CAR-3) |
 
 ## Operations (decided)
 
