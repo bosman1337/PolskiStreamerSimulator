@@ -1,32 +1,31 @@
 import { assertType, describe, expect, expectTypeOf, it } from 'vitest';
-import { API_ERROR_CODES, API_ERROR_STATUS } from './index.js';
+import { API_ERROR_CODES } from './index.js';
 import type { ApiErrorBody, ApiErrorCode } from './index.js';
 
 describe('API errors', () => {
-  it('gives every error code an HTTP status', () => {
-    expect(Object.keys(API_ERROR_STATUS)).toEqual([...API_ERROR_CODES]);
-    expectTypeOf<keyof typeof API_ERROR_STATUS>().toEqualTypeOf<ApiErrorCode>();
+  it('lists every error code once', () => {
+    expect(new Set(API_ERROR_CODES).size).toBe(API_ERROR_CODES.length);
+    expectTypeOf<ApiErrorBody['error']>().toEqualTypeOf<ApiErrorCode>();
   });
 
-  it('uses each HTTP status for one error code only', () => {
-    const statuses = Object.values(API_ERROR_STATUS);
-    expect(new Set(statuses).size).toBe(statuses.length);
+  it('writes codes the way the API sends them', () => {
+    assertType<ApiErrorCode>('not_found');
+    // @ts-expect-error -- the API sends snake_case codes
+    assertType<ApiErrorCode>('notFound');
   });
 
-  it('lists the invalid values of a validation error', () => {
+  it('adds details only to validation errors', () => {
     assertType<ApiErrorBody>({
       statusCode: 400,
-      code: 'validationFailed',
-      message: 'Invalid request body',
+      error: 'validation_failed',
+      message: 'The request is not valid.',
       details: [{ path: 'nickname', message: 'Too short' }],
       requestId: 'b1946ac9',
     });
     assertType<ApiErrorBody>({
       statusCode: 409,
-      code: 'stepConflict',
-      message: 'The career has moved on',
-      details: [],
-      requestId: null,
+      error: 'conflict',
+      message: 'The career has moved on.',
     });
   });
 });

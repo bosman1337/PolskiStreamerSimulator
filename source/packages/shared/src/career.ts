@@ -173,8 +173,10 @@ export interface ScoreBreakdown {
 /** One resolved choice of a career, kept for ranking moderation. */
 export interface CareerLogEntry {
   week: number;
+  /** Situations are only ever hidden, so the reference stays. */
   situationId: SituationId;
-  choiceId: ChoiceId;
+  /** null once the choice was deleted from its situation. */
+  choiceId: ChoiceId | null;
   /** null for a choice without a roll. */
   check: CheckResult | null;
   createdAt: IsoDateTime;

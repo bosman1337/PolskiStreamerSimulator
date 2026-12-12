@@ -1,61 +1,60 @@
 /**
- * Errors of the API. Every error response has the same body, ApiErrorBody,
- * and each code comes with one HTTP status (API_ERROR_STATUS):
+ * Errors of the API, in the shape its error filter answers with
+ * (apps/api/src/errors/api-error.ts, API-2).
  *
- * - `validationFailed` (400): the body, the query or a header is not valid;
- *   `details` lists what is wrong.
- * - `notFound` (404): nothing there for the caller. In the game API: no
- *   career for the token, or no token. A career untouched for the configured
- *   number of days is deleted.
- * - `stepConflict` (409): the call does not fit the career's pending step or
- *   its revision. The game fetches the current career and shows that step.
- * - `notAllowed` (422): the step allows the call but the rules do not: a
- *   locked choice, not enough money, the maximum level, a second ranking
- *   entry.
- * - `rateLimited` (429): too many calls from one IP address.
- * - `internalError` (500): anything else.
+ * Most codes follow from the HTTP status: `not_found` (404), `conflict` (409:
+ * in the game API, a call that does not fit the career's pending step or its
+ * revision; the game fetches the current career and shows that step),
+ * `unprocessable` (422: the step allows the call but the rules do not),
+ * `too_many_requests` (429) and so on. `request_error` and `server_error`
+ * cover statuses without a code of their own.
  *
- * The admin API adds its own codes (sign-in, roles) when it is built.
+ * A code that a client has to tell apart from the status alone is thrown in
+ * the API as an ApiException, and the task that adds it lists it here, so
+ * the game and the panel can switch on it.
  */
 export const API_ERROR_CODES = [
-  'validationFailed',
-  'notFound',
-  'stepConflict',
-  'notAllowed',
-  'rateLimited',
-  'internalError',
+  'bad_request',
+  'validation_failed',
+  'unauthorized',
+  'forbidden',
+  'not_found',
+  'method_not_allowed',
+  'conflict',
+  'gone',
+  'payload_too_large',
+  'unsupported_media_type',
+  'unprocessable',
+  'too_many_requests',
+  'request_error',
+  'internal_error',
+  'bad_gateway',
+  'service_unavailable',
+  'gateway_timeout',
+  'server_error',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
-/** The HTTP status that comes with each error code. */
-export const API_ERROR_STATUS = {
-  validationFailed: 400,
-  notFound: 404,
-  stepConflict: 409,
-  notAllowed: 422,
-  rateLimited: 429,
-  internalError: 500,
-} as const satisfies Record<ApiErrorCode, number>;
-
 /** One invalid value of a request. */
 export interface ApiErrorDetail {
-  /** Where the value is, e.g. `nickname` or `effects.2.percent`. */
+  /** Dotted path in the request, e.g. `choice.id`; empty for the whole value. */
   path: string;
   message: string;
 }
 
-/** Body of every error response of the API. */
+/** Body of every error response of the API (the health check excepted). */
 export interface ApiErrorBody {
-  /** The HTTP status of the response, repeated for logs. */
+  /** The HTTP status of the response, repeated. */
   statusCode: number;
-  code: ApiErrorCode;
+  /** A code that does not change with the wording. */
+  error: ApiErrorCode;
   /**
-   * For developers and logs: never personal data or internals. The game and
-   * the panel show their own texts, chosen by `code`.
+   * Safe to show, never a value from the request, a stack trace or a secret.
+   * The game and the panel show their own texts, chosen by `error`.
    */
   message: string;
-  /** The invalid values of a `validationFailed` response; empty otherwise. */
-  details: ApiErrorDetail[];
-  /** Ties the response to the API's log lines; null when there is none. */
-  requestId: string | null;
+  /** Only for `validation_failed`: what is wrong and where. */
+  details?: ApiErrorDetail[];
+  /** The `X-Request-Id` of the call, to find it in the API's log. */
+  requestId?: string;
 }

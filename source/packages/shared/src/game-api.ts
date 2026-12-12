@@ -92,8 +92,8 @@ export interface CreateCareerResponse {
  * of the CareerView the call was made from. The API runs the call only when
  * that revision is current and the call fits the pending step. A call that
  * repeats the last accepted one (a lost answer, a double click) is not run
- * again: it gets the current CareerView. Any other call is rejected with
- * `stepConflict`, and the game fetches the current career.
+ * again: it gets the current CareerView. Any other call is rejected with 409
+ * (`conflict`), and the game fetches the current career.
  */
 export interface StepRequest {
   revision: number;

@@ -151,7 +151,7 @@ The server accepts a call only if it matches the career's pending step, so steps
 cannot be skipped, repeated or re-rolled.
 
 - Every call that moves a career on carries the revision of the career state it was
-  made from. A call made from an older state is rejected with `409 stepConflict`, and
+  made from. A call made from an older state is rejected with 409 (`conflict`), and
   the game shows the current step again. A repeat of the last accepted call (a lost
   answer, a double click) is not run twice: it gets the current state.
 - Every such call answers with the whole career state and its pending step.
