@@ -11,14 +11,16 @@ export function nicknameProblem(
   min: number,
   max: number,
 ): string | null {
-  const length = [...nickname].length;
+  // The server measures the composed form, so a letter typed as two code points counts once.
+  const text = nickname.normalize('NFC');
+  const length = [...text].length;
   if (length < min || length > max) {
     return `Ksywka musi mieć od ${min} do ${max} znaków.`;
   }
-  if (nickname !== nickname.trim() || nickname.includes('  ')) {
+  if (text !== text.trim() || text.includes('  ')) {
     return 'Ksywka nie może zaczynać się ani kończyć spacją ani mieć dwóch spacji pod rząd.';
   }
-  for (const character of nickname) {
+  for (const character of text) {
     if (character !== ' ' && FORBIDDEN_CHARACTERS.test(character)) {
       return 'Ksywka ma znak, który nie jest dozwolony.';
     }

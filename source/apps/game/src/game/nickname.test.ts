@@ -19,6 +19,13 @@ describe('nicknameProblem', () => {
     expect(nicknameProblem('😀😀😀', 3, 20)).toBeNull();
   });
 
+  it('measures the composed form, as the server does', () => {
+    // "ą" typed as a and a combining ogonek: two code points, one letter.
+    const decomposed = 'a\u0328';
+    expect(nicknameProblem(decomposed + 'bc', 3, 20)).toBeNull();
+    expect(nicknameProblem(decomposed + 'b', 3, 20)).not.toBeNull();
+  });
+
   it.each([' Kabanos', 'Kabanos ', 'Ala  ma'])(
     'refuses spaces at the edges or two in a row ("%s")',
     (value) => {

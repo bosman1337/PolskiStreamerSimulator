@@ -64,6 +64,10 @@ describe('App: the entry warning', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(window.localStorage.getItem(ENTRY_ACCEPTED_KEY)).toBe('1');
     expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+    // The warning was the first screen: the focus goes to the menu behind it.
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Menu główne' }),
+    );
 
     unmount();
     render(<App />);
@@ -126,7 +130,9 @@ describe('App: the menu', () => {
     await userEvent.setup({ delay: null }).click(await continueButton());
 
     expect(screen.getByRole('region', { name })).toBeTruthy();
-    expect(screen.getByRole('heading', { name, level: 2 })).toBeTruthy();
+    const heading = screen.getByRole('heading', { name, level: 2 });
+    // The button that was pressed is gone: the focus moves to the step.
+    expect(document.activeElement).toBe(heading);
   });
 
   it('asks the API to mask words when streamer-friendly mode is on', async () => {
@@ -265,6 +271,9 @@ describe('App: a new career', () => {
     expect(
       await screen.findByRole('region', { name: 'Między streamami' }),
     ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Między streamami' }),
+    );
     expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('new-token');
     expect(callsOf(fetchMock)).toEqual([
       'GET /api/config',

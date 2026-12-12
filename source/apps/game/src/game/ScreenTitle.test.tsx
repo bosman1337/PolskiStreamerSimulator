@@ -29,13 +29,20 @@ describe('ScreenTitle', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('can be kept for screen readers only', () => {
-    render(
-      <ScreenTitle id="t" hidden>
-        Menu główne
+  it('takes the focus again when its id changes, as the next step does', () => {
+    const { rerender } = render(
+      <ScreenTitle id="a" focus>
+        Sytuacja
+      </ScreenTitle>,
+    );
+    screen.getByRole('heading').blur();
+
+    rerender(
+      <ScreenTitle id="b" focus>
+        Wynik rzutu
       </ScreenTitle>,
     );
 
-    expect(screen.getByRole('heading').className).toContain('pss-sr-only');
+    expect(document.activeElement).toBe(screen.getByRole('heading'));
   });
 });

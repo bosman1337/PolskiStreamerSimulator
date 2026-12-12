@@ -62,6 +62,8 @@ export function GameApp() {
         onAccept={() => {
           storeEntryAccepted();
           setEntryAccepted(true);
+          // The warning was the first screen: the menu behind it takes the focus now.
+          setNavigated(true);
         }}
       />
     </>

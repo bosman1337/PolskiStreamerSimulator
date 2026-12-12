@@ -25,7 +25,7 @@ export function MainMenu({
   return (
     <section className="pss-screen" aria-labelledby="menu-title">
       <header className="pss-brand">
-        <ScreenTitle id="menu-title" focus={focusTitle} hidden>
+        <ScreenTitle id="menu-title" focus={focusTitle}>
           Menu główne
         </ScreenTitle>
         <p>Rok z życia streamera. Ty decydujesz, kość ocenia.</p>
