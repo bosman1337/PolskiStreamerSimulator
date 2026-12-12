@@ -27,6 +27,7 @@ import {
 } from '@pss/shared';
 import {
   calculateScore,
+  ContentError,
   checkFacts,
   fillText,
   maskNickname,
@@ -197,7 +198,12 @@ function statusView(id: StatusId, input: ViewInput): StatusView {
   return {
     id,
     name: text.name(status.name),
-    description: text.fill(status.description, input.statusCasts.get(id) ?? {}),
+    description: describe(
+      id,
+      status.description,
+      input.statusCasts.get(id) ?? {},
+      text.fill,
+    ),
     effects: status.effects.map((effect) => effectView(effect, null, input)),
   };
 }
@@ -372,5 +378,27 @@ function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
               },
       };
     }
+  }
+}
+
+/**
+ * The description of a held status. A text the content cannot fill is re-thrown naming the status
+ * (`status <id>`), so the log says which one to fix; the message never holds data of a player.
+ */
+function describe(
+  id: StatusId,
+  template: string,
+  cast: Cast,
+  fill: (template: string, cast: Cast) => string,
+): string {
+  try {
+    return fill(template, cast);
+  } catch (error) {
+    if (error instanceof ContentError) {
+      throw new ContentError(`status ${id}: ${error.message}`, {
+        cause: error,
+      });
+    }
+    throw error;
   }
 }

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../../test/default-settings.js';
 import { PARTNER_NETWORK, STATUSES } from '../../test/rules-fixtures.js';
 import { careerAt } from '../../test/situation-fixtures.js';
 import { MASKED } from '../../test/text-fixtures.js';
-import { settleWeek } from '../rules/index.js';
+import { ContentError, settleWeek } from '../rules/index.js';
 import type { StoredStep } from './step-record.js';
 import { renderCareer, type ViewInput } from './step-view.js';
 
@@ -731,6 +731,34 @@ describe('streamer-friendly mode', () => {
     expect(result.step).toMatchObject({
       ranking: { submitted: false, suggestedNick: mask('Superkabanos') },
     });
+  });
+});
+
+describe('a held status whose text the content cannot fill', () => {
+  it('is a ContentError that names the status, and not the player', () => {
+    const status: Status = {
+      ...PARTNER_NETWORK,
+      description: 'Wspiera cię {{nazwa}}.',
+    };
+    const attempt = () =>
+      view(situationStep([rolled()]), {
+        career: {
+          revision: 1,
+          nickname: 'Wąsaty_Dzik77',
+          gender: 'male',
+          startingPointId: 'normal',
+          settingsVersion: 1,
+          state: careerAt(14, 35, ['partner-network']),
+        },
+        statuses: new Map([[status.id, status]]),
+        statusCasts: new Map(),
+      });
+
+    expect(attempt).toThrow(ContentError);
+    expect(attempt).toThrow(
+      'status partner-network: the cast has no name for {{nazwa}}',
+    );
+    expect(attempt).not.toThrow(/Wąsaty/);
   });
 });
 

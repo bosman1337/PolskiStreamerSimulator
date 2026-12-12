@@ -34,6 +34,22 @@ export class GameSettingsService {
     };
   }
 
+  /** The gameplay settings of one version: the one a career was started on keeps being played. */
+  async version(id: number): Promise<SettingsSnapshot> {
+    const row = await this.database.client.settingsVersion.findUnique({
+      where: { id },
+      select: { id: true, settings: true },
+    });
+    if (row === null) {
+      // A career points at its version and the table refuses to delete a version in use.
+      throw new Error(`there is no version ${id} of the gameplay settings`);
+    }
+    return {
+      version: row.id,
+      settings: gameplaySettingsSchema.parse(row.settings),
+    };
+  }
+
   /** The settings that are not versioned (nickname limits, the support link...). */
   async other(): Promise<OtherSettings> {
     const rows = await this.database.client.otherSetting.findMany({
