@@ -97,6 +97,3 @@ export interface Random {
 | RUL-5 | [rules/rul-5-sponsor-offer.md](rules/rul-5-sponsor-offer.md) | The sponsor check |
 | RUL-6 | [rules/rul-6-score.md](rules/rul-6-score.md) | The score |
 | RUL-7 | [rules/rul-7-texts.md](rules/rul-7-texts.md) | Placeholders, nicknames, masking |
-
-The specifications are merged one at a time, in this order. A link works once its
-specification is merged.

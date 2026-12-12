@@ -119,7 +119,9 @@ Polish grammar (decided):
 ## Nickname generator (decided)
 
 The phrase list holds two kinds of entries: beginnings and endings. A nickname is
-one beginning plus one ending, sometimes followed by a number. The same generator
+one beginning plus one ending, sometimes followed by a number: one nickname in four
+ends with a number from 1 to 99, a fixed rule rather than a setting (decided
+2026-12-12). The same generator
 serves the player's nickname field, side characters and viewer names in chat. The
 player's own nickname is never produced for a side character.
 
