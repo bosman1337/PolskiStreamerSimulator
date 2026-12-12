@@ -150,7 +150,7 @@ admin, changes a game setting and edits every content type except situations.
 |----|------|------|-------|
 | ADM-1 | Authentication: superadmin created from the environment variables, reset switch, Argon2id hashes, server-side sessions in a secure cookie, lock after five failed logins for 15 minutes, nothing reachable before the forced password change, password rules | L | API-1, API-2 |
 | ADM-2 | Admin accounts, superadmin only: create, remove, set a new first password | S | ADM-1 |
-| ADM-3 | Content API: statuses, sponsors, nickname phrases, chat messages, masked words. An entry that careers or ranking entries refer to is hidden instead of removed; a phrase containing a masked word raises a warning | M | ADM-1 |
+| ADM-3 | Content API: statuses, sponsors, nickname phrases, chat messages, masked words. Statuses and sponsors are always hidden instead of removed, because a career's pending step may grant or offer one that nothing else refers to yet (`08-tech.md`); a phrase containing a masked word raises a warning | M | ADM-1 |
 | ADM-4 | Settings API: gameplay settings, where each change creates a new version with author and time; other settings; version history | M | ADM-1 |
 | ADM-5 | Panel shell with MUI, in Polish: login, forced password change, navigation that depends on the role, handling of an expired session, one pattern for loading and errors | M | ADM-1 |
 | ADM-6 | List and form for each of the five content types, including the effects picker shared by sponsors, statuses and later outcomes | L | ADM-3, ADM-5 |
@@ -186,7 +186,7 @@ through the API alone, and no call can be skipped, repeated or re-rolled.
 | CAR-1 | Starting a career: `GET /api/config`, `GET /api/nickname`, `POST /api/careers`; nickname limits, the career token (only its hash is stored), the settings version the career is tied to | M | API-1, RUL-7 |
 | CAR-2 | The pending step: sponsor offer, situation, outcome, optional extra situation, between streams, summary. `GET /api/careers/current`; the situation shown to the player is stored with the step; a call that does not match the step is rejected | L | CAR-1, RUL-4, RUL-5 |
 | CAR-3 | Taking a choice: locked choices and affordability, the cost, the roll from a cryptographically secure source, the outcome stored before it is returned, the same answer for a repeated request, the career log | M | CAR-2, RUL-1, RUL-2 |
-| CAR-4 | Sponsor answer, equipment purchase, next week with the settlement, the three ways a career ends | M | CAR-2, RUL-3 |
+| CAR-4 | Sponsor answer; leaving the outcome with `continue`: the week's extra situation, or the settlement and the shop, or the summary; equipment purchase; next week; the three ways a career ends | M | CAR-2, RUL-3 |
 | CAR-5 | Ranking: one optional entry per career, the top 100, the earlier entry first on equal scores, a table per settings version with the old ones kept as archives, `GET /api/ranking` | M | CAR-4, RUL-6 |
 | CAR-6 | Chat and streamer-friendly mode: chat messages chosen by odklejka and moment with generated viewer names; masking applied to every returned text when the request asks for it | M | CAR-2, RUL-7 |
 | CAR-7 | Housekeeping: unfinished careers untouched for 30 days are deleted by a scheduled job | S | CAR-1 |
