@@ -14,12 +14,11 @@ import {
   checkFacts,
   payChoiceCost,
   rollCheck,
-  type Cast,
   type NicknameLimits,
   type Random,
 } from '../rules/index.js';
 import { effectViewOf } from './effect-view.js';
-import { drawNamedCast } from './named-cast.js';
+import { grantedStatuses, type GrantedStatus } from './named-cast.js';
 import type { StoredOutcome, StoredSituation } from './step-record.js';
 
 // Taking a choice, docs/02-core-loop.md and docs/rules (RUL-1, RUL-2, RUL-7): pay the cost, roll
@@ -43,12 +42,6 @@ export interface ChoiceTurnInput {
   phrases: readonly NicknamePhrase[];
   limits: NicknameLimits;
   random: Random;
-}
-
-/** A status the outcome granted, with the names its description uses. */
-export interface GrantedStatus {
-  statusId: StatusId;
-  cast: Cast;
 }
 
 export interface ChoiceTurn {
@@ -83,17 +76,7 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
   const effects: EffectView[] = outcome.effects.map((effect) =>
     effectViewOf(effect, null, statusName),
   );
-  const granted: GrantedStatus[] = after.statusIds
-    .filter((id) => !state.statusIds.includes(id))
-    .map((statusId) => ({
-      statusId,
-      cast: drawNamedCast(
-        `status ${statusId}`,
-        [statuses.get(statusId)!.description],
-        input,
-        step.cast,
-      ),
-    }));
+  const granted = grantedStatuses(state, after, statuses, input, step.cast);
 
   if (after.endReason === 'completed') {
     throw new RangeError('an outcome never completes a career');

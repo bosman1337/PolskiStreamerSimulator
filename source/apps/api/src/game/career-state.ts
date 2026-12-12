@@ -58,9 +58,16 @@ export function careerStateOf(
 
 /**
  * The columns that change when the state does. `endedAt` is set together with the end reason
- * (the table requires both or neither), and `now` is passed in so a test can fix it.
+ * (the table requires both or neither), and only by the call that ends the career: a later write
+ * of an ended career (leaving the outcome, the ranking) keeps the time the row already holds,
+ * passed in as `endedAt` (null for a career that has not ended). `now` is passed in so a test can
+ * fix it.
  */
-export function careerStateColumns(state: CareerState, now: Date) {
+export function careerStateColumns(
+  state: CareerState,
+  now: Date,
+  endedAt: Date | null,
+) {
   return {
     week: state.week,
     money: state.stats.money,
@@ -76,7 +83,7 @@ export function careerStateColumns(state: CareerState, now: Date) {
         ? Prisma.DbNull
         : (state.activeSponsor as unknown as Prisma.InputJsonValue),
     endReason: state.endReason,
-    endedAt: state.endReason === null ? null : now,
+    endedAt: state.endReason === null ? null : (endedAt ?? now),
   };
 }
 

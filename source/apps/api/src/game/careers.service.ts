@@ -125,7 +125,7 @@ export class CareersService {
         gender: request.gender,
         startingPoint: startingPoint.id,
         settingsVersionId: current.version,
-        ...careerStateColumns(opened.state, new Date()),
+        ...careerStateColumns(opened.state, new Date(), null),
         pendingStep: envelope as unknown as Prisma.InputJsonValue,
       },
     });

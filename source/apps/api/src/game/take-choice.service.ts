@@ -1,16 +1,17 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import type { CareerView, ChoiceRequest } from '@pss/shared';
-import { DatabaseService } from '../database/database.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ApiException, ValidationException } from '../errors/api-error.js';
-import { ContentError, type Random } from '../rules/index.js';
-import { CareerAccess, type LoadedCareer } from './career-access.js';
-import { runCareerCall } from './career-call.js';
-import { moveCareer } from './career-moves.js';
-import { careerStateOf } from './career-state.js';
-import { takeChoice, type ChoiceTurn } from './choice-turn.js';
+import type { Random } from '../rules/index.js';
+import type { LoadedCareer } from './career-access.js';
+import {
+  CareerCalls,
+  guardContent,
+  recordGranted,
+  stateOfLoaded,
+} from './career-calls.js';
+import { takeChoice } from './choice-turn.js';
 import { blockersOf } from './choice-policy.js';
-import { CareerViewer } from './career-viewer.js';
 import { ContentService } from './content.service.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { RANDOM } from './secure-random.js';
@@ -26,11 +27,9 @@ export class TakeChoiceService {
   private readonly logger = new Logger(TakeChoiceService.name);
 
   constructor(
-    private readonly access: CareerAccess,
-    private readonly viewer: CareerViewer,
+    private readonly calls: CareerCalls,
     private readonly settings: GameSettingsService,
     private readonly content: ContentService,
-    private readonly database: DatabaseService,
     @Inject(RANDOM) private readonly random: Random,
   ) {}
 
@@ -39,7 +38,7 @@ export class TakeChoiceService {
    * a double click included, gets the same answer without running again; any other call that
    * does not fit is 409 (`runCareerCall`).
    */
-  async take(
+  take(
     authorization: string | undefined,
     request: ChoiceRequest,
     streamerMode: boolean,
@@ -49,16 +48,12 @@ export class TakeChoiceService {
       revision: request.revision,
       args: { choiceId: request.choiceId },
     };
-    const result = await runCareerCall({
+    return this.calls.answer(authorization, {
       call,
       fits: ['situation'],
-      read: () => this.access.find(authorization),
+      streamerMode,
       run: (career) => this.run(career, call),
     });
-    const loaded = result.ran
-      ? await this.access.find(authorization)
-      : result.career;
-    return this.viewer.render(loaded, streamerMode);
   }
 
   private async run(career: LoadedCareer, call: StepCall): Promise<void> {
@@ -78,10 +73,7 @@ export class TakeChoiceService {
         },
       ]);
     }
-    const state = careerStateOf(
-      row,
-      career.held.map((held) => held.statusId),
-    );
+    const state = stateOfLoaded(career);
     if (blockersOf(choice, state).length > 0) {
       throw new ApiException(
         HttpStatus.UNPROCESSABLE_ENTITY,
@@ -96,42 +88,27 @@ export class TakeChoiceService {
       this.content.phrases(),
       this.settings.other(),
     ]);
-    let turn: ChoiceTurn;
-    try {
-      turn = takeChoice({
-        state,
-        settings: settings.settings,
-        statuses,
-        step,
-        choice,
-        nickname: row.nickname,
-        phrases,
-        limits,
-        random: this.random,
-      });
-    } catch (error) {
-      // A status whose description the content cannot fill is the admin's to fix without a
-      // release: 503, nothing stored, and the log says which status. Any other error is a bug.
-      if (!(error instanceof ContentError)) throw error;
-      this.logger.warn(`a choice cannot be taken: ${error.message}`);
-      throw new ApiException(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        'service_unavailable',
-        'The choice cannot be taken now.',
-      );
-    }
+    // A status whose description the content cannot fill is the admin's to fix without a
+    // release: 503, nothing stored, and the log says which status.
+    const turn = guardContent(
+      this.logger,
+      'a choice cannot be taken',
+      'The choice cannot be taken now.',
+      () =>
+        takeChoice({
+          state,
+          settings: settings.settings,
+          statuses,
+          step,
+          choice,
+          nickname: row.nickname,
+          phrases,
+          limits,
+          random: this.random,
+        }),
+    );
 
-    await this.database.client.$transaction(async (tx) => {
-      // The move is the FIRST write: a racing call waits on this update and loses on the
-      // revision here, before it can reach the unique key of the log (career-moves.ts).
-      await moveCareer(tx, {
-        careerId: row.id,
-        revision: career.revision,
-        state: turn.state,
-        step: turn.step,
-        call,
-        now: new Date(),
-      });
+    await this.calls.commit(career, call, turn, async (tx) => {
       // The choice may have been deleted since the situation was drawn (an edit in the panel
       // replaces the choices of a situation): the log then keeps no reference to it.
       const stillThere = await tx.choice.findUnique({
@@ -158,16 +135,7 @@ export class TakeChoiceService {
           outcome: turn.step as unknown as Prisma.InputJsonValue,
         },
       });
-      if (turn.granted.length > 0) {
-        await tx.careerStatus.createMany({
-          data: turn.granted.map((granted) => ({
-            careerId: row.id,
-            statusId: granted.statusId,
-            acquiredWeek: row.week,
-            castNames: granted.cast as unknown as Prisma.InputJsonValue,
-          })),
-        });
-      }
+      await recordGranted(tx, career, turn.granted);
     });
   }
 }

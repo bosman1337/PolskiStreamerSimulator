@@ -38,6 +38,7 @@ import {
 } from '../rules/index.js';
 import { blockersOf } from './choice-policy.js';
 import { effectViewOf } from './effect-view.js';
+import { upgradeAt } from './shop.js';
 import type { StoredStep } from './step-record.js';
 
 // Turns a career row and its stored step into the CareerView the game draws
@@ -252,20 +253,11 @@ function shopOf(input: ViewInput): ShopItem[] {
   const { equipment } = input.settings;
   return EQUIPMENT_ITEMS.map((item) => {
     const level = stats.equipment[item];
-    const price = equipment.upgradePrices[level - 1];
     return {
       item,
       level,
       rollModifier: rollModifier(level, equipment),
-      upgrade:
-        level >= equipment.maxLevel || price === undefined
-          ? null
-          : {
-              level: level + 1,
-              rollModifier: rollModifier(level + 1, equipment),
-              price,
-              affordable: stats.money >= price,
-            },
+      upgrade: upgradeAt(level, stats.money, equipment),
     };
   });
 }

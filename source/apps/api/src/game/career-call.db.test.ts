@@ -117,6 +117,7 @@ function work(thisCall: StepCall) {
         step: BETWEEN,
         call: thisCall,
         now: new Date(),
+        endedAt: null,
       });
       // After the move: the update is what a racing call waits on and loses at, before it can
       // reach the unique key of the log (career_id, step_number).

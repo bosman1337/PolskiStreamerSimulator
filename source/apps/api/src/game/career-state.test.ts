@@ -46,7 +46,7 @@ describe('careerStateColumns', () => {
   const NOW = new Date('2026-12-12T12:00:00.000Z');
 
   it('gives back the columns it was read from', () => {
-    const columns = careerStateColumns(duelState, NOW);
+    const columns = careerStateColumns(duelState, NOW, null);
     expect(columns).toMatchObject({
       week: 14,
       money: 1850,
@@ -67,6 +67,7 @@ describe('careerStateColumns', () => {
     const columns = careerStateColumns(
       { ...duelState, activeSponsor: null },
       NOW,
+      null,
     );
     expect(columns.activeSponsor).toBe(Prisma.DbNull);
   });
@@ -75,7 +76,22 @@ describe('careerStateColumns', () => {
     const columns = careerStateColumns(
       { ...duelState, endReason: 'bankruptcy' },
       NOW,
+      null,
     );
     expect(columns).toMatchObject({ endReason: 'bankruptcy', endedAt: NOW });
+  });
+
+  it('keeps the end time the row already holds when it writes an ended career again', () => {
+    const ended = new Date('2026-12-12T10:00:00.000Z');
+    const columns = careerStateColumns(
+      { ...duelState, endReason: 'bankruptcy' },
+      NOW,
+      ended,
+    );
+    expect(columns.endedAt).toBe(ended);
+  });
+
+  it('writes no end time while the career goes on', () => {
+    expect(careerStateColumns(duelState, NOW, null).endedAt).toBeNull();
   });
 });

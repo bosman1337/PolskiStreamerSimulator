@@ -133,12 +133,41 @@ fit is an error, never a guess).
   (`drawCast` with the cast of the step as `start`). The result is the new state, the stored outcome
   (`StoredOutcome`, texts as templates, status names raw) and the granted statuses with their casts.
 - The write is one transaction: `moveCareer` first (new state, the outcome as the pending step, the
-  call), then the `career_log` row (`step_number` = rows of the career + 1; `roll`, `modifier`,
-  `threshold`, `result_tier` are NULL for a choice without a roll; `outcome` is the stored outcome;
+  call), then the `career_log` row (`step_number` = rows of the career + 1; `roll`,
+  `threshold`, `result_tier` are NULL and `modifier` is 0 for a choice without a roll; `outcome` is the stored outcome;
   `choice_id` is NULL when an edit in the panel has deleted the choice since the situation was drawn),
   then the `career_statuses` rows (`acquired_week` = the week of the choice, `cast_names` = the cast).
 - The outcome is stored before it is answered, so GET shows the same outcome and a repeat of the call
   (a double click included) gets it again without rolling or paying again.
+
+### After the choice: the sponsor, `continue`, the shop and the next week (`career-turns.service.ts`)
+
+Four calls, each with the body `{ revision, … }` (strict: no other field), each answering 200 with the
+`CareerView` after it, `Cache-Control: no-store`, `x-streamer-mode` as for GET. They take their call
+through `CareerCalls` (read, `runCareerCall`, `moveCareer` first), so a repeat gets the current state and
+a different call that lost a race is 409. Errors common to all: 401 (the token), 400 `validation_failed`
+(a body of the wrong shape), 409 `conflict` (a stale revision, or a step the call does not fit),
+503 `service_unavailable` (a text of the content cannot be filled; nothing is stored).
+
+| Call                                  | Acts on          | Body                   | What it does                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | ---------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/careers/current/sponsor`   | `sponsorOffer`   | `{ revision, accept }` | `false` leaves nothing behind. `true` applies the terms (`acceptSponsor`): money may go below 0 and bankruptcy is checked right away; the statuses it grants keep their names. Next: the week's situation, or the summary when the terms ended the career (no outcome text, no settlement)         |
+| `POST /api/careers/current/continue`  | `outcome`        | `{ revision }`         | After the outcome of the first situation of the week: the draw of the extra situation (`extraSituationChancePercent`), then that situation or the settlement. After the extra situation: the settlement. After an outcome that ended the career: the summary with the outcome text as `endingText` |
+| `POST /api/careers/current/purchase`  | `betweenStreams` | `{ revision, item }`   | Buys the next level of one item at its price. The step stays (the shop is shown again), so the player may buy again; 422 `unprocessable` for an item at the maximum level or money that does not cover the price. Money never goes below 0 here                                                    |
+| `POST /api/careers/current/next-week` | `betweenStreams` | `{ revision }`         | `week + 1`, then the week opens like the first one (`openWeek`: the sponsor check, then the situation)                                                                                                                                                                                             |
+
+- The settlement (`settle` in `week-steps.ts`, RUL-3) ends the career as `bankruptcy` or, in the last week,
+  `completed`; the step is then the summary with `lastSettlement`. The three endings are therefore: the
+  outcome (or the terms of a sponsor) `endedByOutcome`, `bankruptcy` after an outcome, a sponsor or the
+  settlement, and `completed`.
+- `careers.ended_at` is written once, by the call that ends the career: `moveCareer` is given the value
+  the row holds and keeps it on every later write (`continue` of an outcome that ended the career).
+- The draws, in order: `continue`: the extra situation d100, then the situation and its names;
+  `sponsor`: the names of the statuses its terms grant, then the situation; `next-week`: the sponsor
+  check, the situation, its names.
+- The rules are pure: `sponsor-turn.ts`, `leave-outcome.ts`, `shop.ts`, `next-week.ts`; the service
+  only reads what they need (content, settings, the career log as the draw history) and stores what
+  they return. The purchase and the sponsor answer are not logged in `career_log` (it holds situations).
 
 ## Foundations of every route
 

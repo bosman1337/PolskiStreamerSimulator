@@ -15,6 +15,11 @@ export interface Move {
   /** The call itself, kept with the step so that a repeat of it is recognised. */
   call: StepCall;
   now: Date;
+  /**
+   * The end time the career row held when the call was judged (null while it goes on). The call
+   * that ends the career writes `now`; every later call keeps this value (`careerStateColumns`).
+   */
+  endedAt: Date | null;
 }
 
 /**
@@ -34,7 +39,7 @@ export async function moveCareer(
   const { count } = await tx.career.updateMany({
     where: { id: move.careerId, revision: move.revision },
     data: {
-      ...careerStateColumns(move.state, move.now),
+      ...careerStateColumns(move.state, move.now, move.endedAt),
       pendingStep: envelope as unknown as Prisma.InputJsonValue,
       revision: move.revision + 1,
     },

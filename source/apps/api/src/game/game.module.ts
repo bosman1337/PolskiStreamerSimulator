@@ -3,6 +3,8 @@ import { DatabaseModule } from '../database/database.module.js';
 import { CareersController } from './careers.controller.js';
 import { CareersService } from './careers.service.js';
 import { CareerAccess } from './career-access.js';
+import { CareerCalls } from './career-calls.js';
+import { CareerTurnService } from './career-turns.service.js';
 import { CareerViewer } from './career-viewer.js';
 import { ContentService } from './content.service.js';
 import { CurrentCareerService } from './current-career.service.js';
@@ -15,8 +17,8 @@ import { TakeChoiceService } from './take-choice.service.js';
 
 /**
  * The public game API (docs/08-tech.md, "API"): the start screens' config, the nickname
- * generator, starting a career, showing the current one and taking a choice. The other calls that
- * move it on join with CAR-4.
+ * generator, starting a career, showing the current one and the calls that move it on: the
+ * choice, the sponsor answer, `continue`, the purchase and `next-week`.
  */
 @Module({
   imports: [DatabaseModule],
@@ -29,7 +31,9 @@ import { TakeChoiceService } from './take-choice.service.js';
     CurrentCareerService,
     CareerAccess,
     CareerViewer,
+    CareerCalls,
     TakeChoiceService,
+    CareerTurnService,
     { provide: RANDOM, useClass: SecureRandom },
   ],
   exports: [
@@ -39,7 +43,9 @@ import { TakeChoiceService } from './take-choice.service.js';
     CurrentCareerService,
     CareerAccess,
     CareerViewer,
+    CareerCalls,
     TakeChoiceService,
+    CareerTurnService,
     RANDOM,
   ],
 })
