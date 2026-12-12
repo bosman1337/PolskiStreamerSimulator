@@ -12,13 +12,19 @@ describe('main', () => {
   it('renders the app into #root', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => new Promise(() => {})),
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({ error: 'unauthorized' }, { status: 401 }),
+        ),
+      ),
     );
     document.body.innerHTML = '<div id="root"></div>';
 
     await import('./main');
 
-    expect(await screen.findByRole('heading')).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Panel administratora' }),
+    ).toBeTruthy();
   });
 
   it('fails loudly when the page has no #root', async () => {

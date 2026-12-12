@@ -14,3 +14,11 @@ export * from './career.js';
 export * from './game-api.js';
 export * from './api-error.js';
 export * from './admin-auth.js';
+export { callApi, isApiErrorBody } from './api-call.js';
+export type {
+  ApiCallOptions,
+  ApiFailure,
+  ApiNetworkCode,
+  ApiResult,
+  ApiSuccess,
+} from './api-call.js';
