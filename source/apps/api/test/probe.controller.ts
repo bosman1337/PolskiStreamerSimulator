@@ -49,7 +49,7 @@ export class ProbeController {
   conflict(): never {
     throw new ApiException(
       HttpStatus.CONFLICT,
-      'step_out_of_order',
+      'conflict',
       'That step is not the current one.',
     );
   }

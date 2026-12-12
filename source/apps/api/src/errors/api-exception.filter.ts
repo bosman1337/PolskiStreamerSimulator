@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { REQUEST_ID_HEADER } from '../logging/request-context.js';
+import type { ApiErrorBody } from '@pss/shared';
 import {
-  type ApiErrorBody,
   ApiException,
   codeForStatus,
   ValidationException,
