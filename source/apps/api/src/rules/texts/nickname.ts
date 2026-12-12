@@ -1,4 +1,5 @@
 import type { MaskedWord, NicknamePhrase, OtherSettings } from '@pss/shared';
+import { ContentError } from '../content-error.js';
 import type { Random } from '../random.js';
 import { holdsMaskedWord } from './masking.js';
 
@@ -20,7 +21,7 @@ export const NICKNAME_ATTEMPTS = 20;
  *
  * A candidate is drawn again when its length in code points is outside the limits, when it
  * equals one of `exclude` (ignoring case), or, when `avoidWords` is given, when it would be
- * masked. After `NICKNAME_ATTEMPTS` rejected candidates it throws an `Error`.
+ * masked. After `NICKNAME_ATTEMPTS` rejected candidates it throws a `ContentError`.
  *
  * Draws per candidate: the beginning `int(0, b - 1)`, the ending `int(0, e - 1)`, the chance of
  * a number `int(1, 100)`, and only on a hit the number `int(1, 99)`. None when a list is empty.
@@ -35,7 +36,7 @@ export function generateNickname(
   const beginnings = phrases.filter((phrase) => phrase.kind === 'beginning');
   const endings = phrases.filter((phrase) => phrase.kind === 'ending');
   if (beginnings.length === 0 || endings.length === 0) {
-    throw new Error('the phrase list needs a beginning and an ending');
+    throw new ContentError('the phrase list needs a beginning and an ending');
   }
   const excluded = new Set(exclude.map((name) => name.toLowerCase()));
 
@@ -57,7 +58,7 @@ export function generateNickname(
       return candidate;
     }
   }
-  throw new Error(
+  throw new ContentError(
     `no nickname fits after ${NICKNAME_ATTEMPTS} candidates: the phrase list is too small`,
   );
 }

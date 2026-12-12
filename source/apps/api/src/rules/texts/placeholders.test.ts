@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedRandom } from '../../../test/scripted-random.js';
 import { LIMITS, MASKED, PHRASES } from '../../../test/text-fixtures.js';
+import { ContentError } from '../content-error.js';
 import {
   castNamesUsed,
   drawCast,
@@ -26,7 +27,7 @@ describe('castNamesUsed', () => {
   });
 
   it('throws on an unknown placeholder', () => {
-    expect(() => castNamesUsed(['{{nazwa4}}'])).toThrow(/unknown placeholder/);
+    expect(() => castNamesUsed(['{{nazwa4}}'])).toThrow(ContentError);
   });
 });
 
@@ -139,9 +140,9 @@ describe('fillText with the mode off', () => {
     '{{gracz:a}}',
     '{{ gracz }}',
     '{{gracz:a|b|c}}',
-  ])('throws an Error on %s with an empty cast', (template) => {
+  ])('throws a ContentError on %s with an empty cast', (template) => {
     expect(() => fillText(template, context(PLAYER, 'male'), null)).toThrow(
-      Error,
+      ContentError,
     );
   });
 });

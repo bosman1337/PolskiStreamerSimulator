@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { Prisma } from '../generated/prisma/client.js';
+import { careerStateColumns, careerStateOf } from './career-state.js';
+import { duelState } from '../../test/rules-fixtures.js';
+
+const ROW = {
+  week: 14,
+  money: 1850,
+  subscriptions: 320,
+  microphoneLevel: 2,
+  cameraLevel: 1,
+  computerLevel: 4,
+  monitorLevel: 1,
+  odklejka: 35,
+  activeEffects: duelState.activeEffects,
+  activeSponsor: duelState.activeSponsor,
+  endReason: null,
+} as unknown as Parameters<typeof careerStateOf>[0];
+
+describe('careerStateOf', () => {
+  it('reads the columns of a career as the state of the rules', () => {
+    expect(careerStateOf(ROW, [])).toEqual(duelState);
+  });
+
+  it('takes the held statuses in the order given', () => {
+    expect(careerStateOf(ROW, ['b', 'a']).statusIds).toEqual(['b', 'a']);
+  });
+
+  it('refuses active effects that are not a list', () => {
+    expect(() =>
+      careerStateOf({ ...ROW, activeEffects: {} } as typeof ROW, []),
+    ).toThrow('the active effects of the career cannot be read');
+  });
+});
+
+describe('careerStateColumns', () => {
+  const NOW = new Date('2026-12-12T12:00:00.000Z');
+
+  it('gives back the columns it was read from', () => {
+    const columns = careerStateColumns(duelState, NOW);
+    expect(columns).toMatchObject({
+      week: 14,
+      money: 1850,
+      subscriptions: 320,
+      microphoneLevel: 2,
+      cameraLevel: 1,
+      computerLevel: 4,
+      monitorLevel: 1,
+      odklejka: 35,
+      activeEffects: duelState.activeEffects,
+      activeSponsor: duelState.activeSponsor,
+      endReason: null,
+      endedAt: null,
+    });
+  });
+
+  it('writes no sponsor as a database NULL', () => {
+    const columns = careerStateColumns(
+      { ...duelState, activeSponsor: null },
+      NOW,
+    );
+    expect(columns.activeSponsor).toBe(Prisma.DbNull);
+  });
+
+  it('sets the end time together with the end reason', () => {
+    const columns = careerStateColumns(
+      { ...duelState, endReason: 'bankruptcy' },
+      NOW,
+    );
+    expect(columns).toMatchObject({ endReason: 'bankruptcy', endedAt: NOW });
+  });
+});

@@ -26,7 +26,8 @@ import {
   createIsolatedDatabase,
   type IsolatedDatabase,
 } from '../../test/isolated-database.js';
-import { scriptedRandom } from '../../test/scripted-random.js';
+import { insertSituation } from '../../test/content-fixtures.js';
+import type { Random } from '../rules/index.js';
 import type { Sent } from '../../test/send.js';
 import { hashCareerToken } from './career-token.js';
 
@@ -51,6 +52,9 @@ afterAll(async () => {
 
 let app: INestApplication;
 
+/** Always the lowest number: the draws of a test that does not look at them. */
+const lowest: Random = { int: (min) => min };
+
 beforeEach(async () => {
   await sql.query('DELETE FROM careers');
   await sql.query('DELETE FROM settings_versions WHERE id > 1');
@@ -63,8 +67,10 @@ beforeEach(async () => {
       [key, value],
     );
   }
-  // No draw is made when a career starts.
-  app = await startGameApp(database.url, scriptedRandom());
+  await sql.query('DELETE FROM situations');
+  // One situation to open the first week with; its draw is not what these tests are about.
+  await insertSituation(sql);
+  app = await startGameApp(database.url, lowest);
 });
 
 afterEach(async () => {
@@ -158,12 +164,6 @@ describe('POST /api/careers', () => {
       });
     },
   );
-
-  it('leaves the pending step empty: the first step is made with CAR-2', async () => {
-    await start();
-    const [row] = await careerRows();
-    expect(row?.pending_step).toBeNull();
-  });
 
   it('stores the gender of the request', async () => {
     await start({ ...VALID, gender: 'female' });
