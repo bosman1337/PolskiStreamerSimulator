@@ -12,12 +12,6 @@ export interface NumberRange {
   to: number;
 }
 
-/** Shortest and longest allowed length of a text, in characters. */
-export interface LengthLimits {
-  min: number;
-  max: number;
-}
-
 /** A point in time as an ISO 8601 string in UTC, the way JSON carries it. */
 export type IsoDateTime = string;
 

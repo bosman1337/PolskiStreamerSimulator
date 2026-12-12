@@ -1,25 +1,29 @@
 import { assertType, describe, it } from 'vitest';
 import type { GameplaySettings, OtherSettings } from './index.js';
 
+// The values of the API's settings seed: the defaults of
+// docs/03-stats-and-dice.md and docs/10-admin-panel.md.
+
 describe('settings', () => {
-  it('hold the gameplay defaults of docs/03-stats-and-dice.md', () => {
+  it('hold the gameplay defaults', () => {
     assertType<GameplaySettings>({
-      careerWeeks: 52,
+      careerLengthWeeks: 52,
       bankruptcyLimit: -1000,
       extraSituationChancePercent: 25,
       incomePerSubscription: 2,
       livingCosts: 200,
-      growth: { basePercent: 2, minimum: 2 },
+      baseGrowthPercent: 2,
+      baseGrowthMinimum: 2,
       startingOdklejka: 50,
-      sponsor: { chancePercent: 75, intervalWeeks: 4, durationWeeks: 4 },
+      sponsorChancePercent: 75,
+      sponsorIntervalWeeks: 4,
+      sponsorDurationWeeks: 4,
       statusOfferRetryWeeks: 8,
-      equipmentLevels: [
-        { level: 1, rollModifier: 0, price: 0 },
-        { level: 2, rollModifier: 1, price: 500 },
-        { level: 3, rollModifier: 2, price: 1500 },
-        { level: 4, rollModifier: 3, price: 4000 },
-        { level: 5, rollModifier: 4, price: 10000 },
-      ],
+      equipment: {
+        maxLevel: 5,
+        upgradePrices: [500, 1500, 4000, 10000],
+        rollModifiers: [0, 1, 2, 3, 4],
+      },
       startingPoints: [
         {
           id: 'hard',
@@ -46,26 +50,27 @@ describe('settings', () => {
           scoreMultiplierPercent: 100,
         },
       ],
-      score: {
-        perSubscription: 10,
-        perZloty: 1,
-        perEquipmentLevel: 500,
-        perWeek: 100,
+      scoreWeights: {
+        subscription: 10,
+        money: 1,
+        equipmentLevel: 500,
+        week: 100,
       },
     });
   });
 
-  it('hold the other defaults of docs/10-admin-panel.md', () => {
+  it('hold the other defaults', () => {
     assertType<OtherSettings>({
-      supportUrl: null,
+      supportLink: null,
       thresholdPresets: [
-        { label: 'łatwy', threshold: 8 },
-        { label: 'średni', threshold: 12 },
-        { label: 'trudny', threshold: 16 },
-        { label: 'bardzo trudny', threshold: 19 },
+        { id: 'easy', name: 'Łatwy', threshold: 8 },
+        { id: 'medium', name: 'Średni', threshold: 12 },
+        { id: 'hard', name: 'Trudny', threshold: 16 },
+        { id: 'very_hard', name: 'Bardzo trudny', threshold: 19 },
       ],
       rankingSize: 100,
-      nicknameLength: { min: 3, max: 20 },
+      nicknameMinLength: 3,
+      nicknameMaxLength: 20,
       abandonedCareerDays: 30,
     });
   });

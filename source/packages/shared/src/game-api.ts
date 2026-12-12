@@ -10,7 +10,6 @@ import type {
 } from './career.js';
 import type {
   ChoiceId,
-  LengthLimits,
   NumberRange,
   RankingEntryId,
   SponsorId,
@@ -62,11 +61,12 @@ export const STREAMER_MODE_HEADER = 'x-streamer-mode';
 export interface GameConfig {
   /** The gameplay settings version a career started now plays on. */
   settingsVersion: number;
-  careerWeeks: number;
+  careerLengthWeeks: number;
   startingOdklejka: number;
   startingPoints: StartingPoint[];
-  nicknameLength: LengthLimits;
-  supportUrl: string | null;
+  nicknameMinLength: number;
+  nicknameMaxLength: number;
+  supportLink: string | null;
 }
 
 /** GET /api/nickname: a generated nickname. */
@@ -309,7 +309,7 @@ export interface CareerView {
   gender: Gender;
   startingPoint: StartingPointLabel;
   settingsVersion: number;
-  careerWeeks: number;
+  careerLengthWeeks: number;
   /** The current week; on the summary, the week the career ended in. */
   week: number;
   maxEquipmentLevel: number;

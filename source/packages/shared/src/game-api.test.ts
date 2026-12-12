@@ -63,7 +63,7 @@ const situationCareer: CareerView = {
   gender: 'male',
   startingPoint: { id: 'normal', name: 'Odłożone z magazynu' },
   settingsVersion: 1,
-  careerWeeks: 52,
+  careerLengthWeeks: 52,
   week: 14,
   maxEquipmentLevel: 5,
   stats,
