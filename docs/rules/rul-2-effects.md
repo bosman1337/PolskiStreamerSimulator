@@ -61,11 +61,21 @@ Sources:
 9. Accepting a sponsor takes no roll. Its effects apply, and it becomes the active
    sponsor for `sponsorDurationWeeks` weeks. No new offer comes while it is active
    (`05`).
+10. The money effects of a sponsor, instant and weekly, and the weekly costs of a
+    status work like the penalties of an outcome:
+    - they may take money below 0;
+    - bankruptcy is checked right after a sponsor is accepted.
+
+    The player sees the full terms of an offer and may decline it. The owner
+    decided this on 2026-12-12, and `02` says so.
 
 ## Architect's calls
 
-These fill gaps in the documents. They were reported to the owner through
-chief-of-staff on 2026-12-12.
+These fill gaps in the documents. Calls 1–4 were reported to the owner through
+chief-of-staff, who raised no objection on 2026-12-12. Calls 5 and 6 only spell
+out the documents:
+- call 5 follows `03`: the minimum applies "in its own direction";
+- call 6 follows `05`: a sponsor may give any effect of the catalog.
 
 1. The effects of one list apply one after another, in the order the editor shows
    them. Each starts from the state the previous one left and stops at its limit.
@@ -82,17 +92,6 @@ chief-of-staff on 2026-12-12.
 6. The catalog allows any effect for a sponsor (`05`):
    - an `endCareer` in its terms ends the career as `endedByOutcome`;
    - a `grantStatus` in its terms grants the status, as an outcome does.
-
-## Open: waiting for the owner (asked 2026-12-12)
-
-Can the money effects of a sponsor take money below 0, and is bankruptcy checked
-right after a sponsor is accepted?
-- `02-core-loop.md` says money goes below 0 only through living costs and the
-  penalties of outcomes.
-- `05-career.md` says a sponsor may give bad money effects.
-
-The recommendation is yes: accepting a sponsor works like an outcome. The lines
-below that depend on the answer are marked **(open)**.
 
 ## Functions
 
@@ -194,7 +193,7 @@ the editor's averages in SIT-2.
 3. It sets `activeSponsor` to
    `{ sponsorId: sponsor.id, name: sponsor.name, weeksLeft: sponsorDurationWeeks }`.
 4. It ends the career as `applyOutcome` does: an `endCareer` effect gives
-   `endedByOutcome`, otherwise `checkBankruptcy` runs **(open)**.
+   `endedByOutcome`, otherwise `checkBankruptcy` runs (rule 10).
 
 ### `checkBankruptcy`
 
@@ -391,8 +390,8 @@ sponsor and no active effects.
 
 The same call on `duelState`, where a sponsor is active, throws a `RangeError`.
 
-**(open)** A sponsor with `{ kind: 'money', amount: -1200 }`, accepted at money 100,
-leaves money at −1100 and `endReason: 'bankruptcy'`.
+A sponsor with `{ kind: 'money', amount: -1200 }`, accepted at money 100,
+leaves money at −1100 and `endReason: 'bankruptcy'` (rule 10).
 
 ### `payChoiceCost`
 
