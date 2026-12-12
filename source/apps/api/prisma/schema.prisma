@@ -1,6 +1,21 @@
-// Database schema of the API. The tables of the data model arrive with API-1;
-// until then the schema is empty and only proves the migration pipeline.
+// Database schema of the API: the data model of docs/08-tech.md.
 // The connection string is read from DATABASE_URL in prisma.config.ts.
+//
+// What Prisma cannot express (CHECK constraints, partial unique indexes) is added by hand to
+// the migration file that creates the table, and is explained there. Prisma does not
+// manage or drop those objects.
+//
+// JSONB columns hold what the game rules read as a whole and never filter on:
+//   settings_versions.settings   a full snapshot of the gameplay settings
+//   *.effects                    a list of effects from the effects catalog
+//   careers.active_effects       temporary effects with the weeks that remain
+//   careers.pending_step         the step the player has to take next
+//   career_log.outcome           the resolved step, exactly as it was returned
+// The shape of each is a type in @pss/shared and is validated by the API; the database
+// only checks that a list is a list.
+//
+// Deleting a situation, a status or a sponsor never removes the row (deleted_at): career
+// logs and ranking entries keep pointing at it.
 
 generator client {
   provider = "prisma-client"
@@ -9,4 +24,376 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum AdminRole {
+  superadmin
+  admin
+
+  @@map("admin_role")
+}
+
+/// The four equipment items; a choice is rolled with the level of the matching one.
+enum SituationType {
+  talking
+  appearance
+  gaming
+  chat_handling
+
+  @@map("situation_type")
+}
+
+enum ResultTier {
+  critical_failure
+  failure
+  success
+  critical_success
+
+  @@map("result_tier")
+}
+
+enum PhraseKind {
+  beginning
+  ending
+
+  @@map("phrase_kind")
+}
+
+/// When a chat message may be shown. `critical` covers both critical tiers.
+enum ChatMoment {
+  any
+  success
+  failure
+  critical
+
+  @@map("chat_moment")
+}
+
+enum Gender {
+  male
+  female
+
+  @@map("gender")
+}
+
+enum EndReason {
+  completed
+  bankruptcy
+  career_ending_outcome
+
+  @@map("end_reason")
+}
+
+model Admin {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Always lower case (CHECK), so "Admin" and "admin" are the same login.
+  login              String    @unique
+  /// Argon2id hash. Never the password.
+  passwordHash       String    @map("password_hash")
+  role               AdminRole
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  failedLogins       Int       @default(0) @map("failed_logins") @db.SmallInt
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions        AdminSession[]
+  settingsChanges SettingsVersion[]
+
+  @@map("admins")
+}
+
+model AdminSession {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId    String   @map("admin_id") @db.Uuid
+  /// Hash of the session id sent in the cookie. The id itself is never stored.
+  tokenHash  String   @unique @map("token_hash")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+/// One row per version of the gameplay settings; the newest id is the current version.
+/// A version is never edited: a change inserts a new row.
+model SettingsVersion {
+  id               Int      @id @default(autoincrement())
+  settings         Json
+  /// The login is copied, so the history stays readable after an admin is removed.
+  createdByAdminId String?  @map("created_by_admin_id") @db.Uuid
+  createdByLogin   String   @map("created_by_login")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  createdBy      Admin?         @relation(fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  careers        Career[]
+  rankingEntries RankingEntry[]
+
+  @@map("settings_versions")
+}
+
+/// Settings that are not versioned: one row per key.
+model OtherSetting {
+  key            String   @id
+  value          Json
+  updatedByLogin String?  @map("updated_by_login")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("other_settings")
+}
+
+model Status {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String    @default("")
+  /// Permanent effects of holding the status.
+  effects     Json      @default("[]")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  situations     Situation[]
+  choices        Choice[]
+  careerStatuses CareerStatus[]
+
+  @@map("statuses")
+}
+
+model Sponsor {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String    @default("")
+  odklejkaMin Int       @default(0) @map("odklejka_min") @db.SmallInt
+  odklejkaMax Int       @default(100) @map("odklejka_max") @db.SmallInt
+  effects     Json      @default("[]")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("sponsors")
+}
+
+model Situation {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// For the admin list only; never shown to players.
+  internalTitle    String    @map("internal_title")
+  text             String
+  enabled          Boolean   @default(true)
+  odklejkaMin      Int       @default(0) @map("odklejka_min") @db.SmallInt
+  odklejkaMax      Int       @default(100) @map("odklejka_max") @db.SmallInt
+  weekMin          Int?      @map("week_min") @db.SmallInt
+  weekMax          Int?      @map("week_max") @db.SmallInt
+  requiredStatusId String?   @map("required_status_id") @db.Uuid
+  /// A priority situation is drawn before ordinary ones.
+  priority         Boolean   @default(false)
+  /// Private note for the author; never shown to players.
+  sourceNote       String?   @map("source_note")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  requiredStatus Status?     @relation(fields: [requiredStatusId], references: [id], onDelete: Restrict)
+  choices        Choice[]
+  logEntries     CareerLog[]
+
+  @@index([requiredStatusId])
+  @@map("situations")
+}
+
+model Choice {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  situationId      String         @map("situation_id") @db.Uuid
+  /// The order of the buttons.
+  position         Int            @db.SmallInt
+  label            String
+  /// Selects the equipment item that modifies the roll. Empty for a choice without a roll.
+  situationType    SituationType? @map("situation_type")
+  /// The number to reach with d20 + modifier. Empty for a choice without a roll.
+  threshold        Int?           @db.SmallInt
+  /// Money paid when the choice is taken, whatever the result.
+  cost             Int            @default(0)
+  /// A choice without a roll has one outcome, with no result tier.
+  noRoll           Boolean        @default(false) @map("no_roll")
+  odklejkaMin      Int?           @map("odklejka_min") @db.SmallInt
+  odklejkaMax      Int?           @map("odklejka_max") @db.SmallInt
+  requiredStatusId String?        @map("required_status_id") @db.Uuid
+
+  situation      Situation   @relation(fields: [situationId], references: [id], onDelete: Cascade)
+  requiredStatus Status?     @relation(fields: [requiredStatusId], references: [id], onDelete: Restrict)
+  outcomes       Outcome[]
+  logEntries     CareerLog[]
+
+  @@unique([situationId, position])
+  @@index([requiredStatusId])
+  @@map("choices")
+}
+
+model Outcome {
+  id       String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  choiceId String      @map("choice_id") @db.Uuid
+  /// Empty only for the single outcome of a choice without a roll.
+  tier     ResultTier?
+  text     String
+  effects  Json        @default("[]")
+
+  choice Choice @relation(fields: [choiceId], references: [id], onDelete: Cascade)
+
+  @@unique([choiceId, tier])
+  @@map("outcomes")
+}
+
+model NicknamePhrase {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text      String
+  kind      PhraseKind
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([kind, text])
+  @@map("nickname_phrases")
+}
+
+model ChatMessage {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text        String
+  odklejkaMin Int        @default(0) @map("odklejka_min") @db.SmallInt
+  odklejkaMax Int        @default(100) @map("odklejka_max") @db.SmallInt
+  moment      ChatMoment @default(any)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("chat_messages")
+}
+
+model MaskedWord {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Always lower case (CHECK).
+  word      String   @unique
+  /// A stem also covers the inflected forms of the word.
+  isStem    Boolean  @default(false) @map("is_stem")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("masked_words")
+}
+
+model Career {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Hash of the career token. The token itself is never stored.
+  tokenHash         String     @unique @map("token_hash")
+  nickname          String
+  gender            Gender
+  /// The id of a starting point in the settings version the career plays on.
+  startingPoint     String     @map("starting_point")
+  settingsVersionId Int        @map("settings_version_id")
+  /// Counts every change of the state; a call from a tab that is behind is rejected.
+  version           Int        @default(0)
+  week              Int        @default(1) @db.SmallInt
+  money             Int
+  subscriptions     Int
+  microphoneLevel   Int        @map("microphone_level") @db.SmallInt
+  cameraLevel       Int        @map("camera_level") @db.SmallInt
+  computerLevel     Int        @map("computer_level") @db.SmallInt
+  monitorLevel      Int        @map("monitor_level") @db.SmallInt
+  odklejka          Int        @db.SmallInt
+  activeEffects     Json       @default("[]") @map("active_effects")
+  /// The step to take next, with the situation as the player saw it. Empty when ended.
+  pendingStep       Json?      @map("pending_step")
+  endReason         EndReason? @map("end_reason")
+  endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The last change; unfinished careers untouched for the configured days are deleted.
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  settingsVersion SettingsVersion @relation(fields: [settingsVersionId], references: [id], onDelete: Restrict)
+  statuses        CareerStatus[]
+  log             CareerLog[]
+  rankingEntry    RankingEntry?
+
+  @@index([endedAt, updatedAt])
+  @@index([settingsVersionId])
+  @@map("careers")
+}
+
+model CareerStatus {
+  careerId     String   @map("career_id") @db.Uuid
+  statusId     String   @map("status_id") @db.Uuid
+  acquiredWeek Int      @map("acquired_week") @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  status Status @relation(fields: [statusId], references: [id], onDelete: Restrict)
+
+  @@id([careerId, statusId])
+  @@index([statusId])
+  @@map("career_statuses")
+}
+
+/// One row per resolved step. Also the source of "already used" situations.
+model CareerLog {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  careerId    String      @map("career_id") @db.Uuid
+  /// 1, 2, 3 ... in the order the steps were resolved.
+  stepNumber  Int         @map("step_number")
+  week        Int         @db.SmallInt
+  situationId String      @map("situation_id") @db.Uuid
+  /// Empty when the choice was deleted since.
+  choiceId    String?     @map("choice_id") @db.Uuid
+  /// Empty for a choice without a roll.
+  roll        Int?        @db.SmallInt
+  modifier    Int         @default(0) @db.SmallInt
+  threshold   Int?        @db.SmallInt
+  resultTier  ResultTier? @map("result_tier")
+  cost        Int         @default(0)
+  /// The resolved step as it was returned to the player, so asking again returns the same.
+  outcome     Json
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  career    Career    @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  situation Situation @relation(fields: [situationId], references: [id], onDelete: Restrict)
+  choice    Choice?   @relation(fields: [choiceId], references: [id], onDelete: SetNull)
+
+  @@unique([careerId, stepNumber])
+  @@index([careerId, situationId])
+  @@index([situationId])
+  @@index([choiceId])
+  @@map("career_log")
+}
+
+model RankingEntry {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// One entry per career.
+  careerId            String    @unique @map("career_id") @db.Uuid
+  nick                String
+  /// The final score, rounded down: the four components times the multiplier.
+  score               Int
+  pointsSubscriptions Int       @map("points_subscriptions")
+  pointsMoney         Int       @map("points_money")
+  pointsEquipment     Int       @map("points_equipment")
+  pointsWeeks         Int       @map("points_weeks")
+  /// 100 means x1, 140 means x1.4.
+  multiplierPercent   Int       @map("multiplier_percent")
+  startingPoint       String    @map("starting_point")
+  finalMoney          Int       @map("final_money")
+  finalSubscriptions  Int       @map("final_subscriptions")
+  finalMicrophone     Int       @map("final_microphone") @db.SmallInt
+  finalCamera         Int       @map("final_camera") @db.SmallInt
+  finalComputer       Int       @map("final_computer") @db.SmallInt
+  finalMonitor        Int       @map("final_monitor") @db.SmallInt
+  finalOdklejka       Int       @map("final_odklejka") @db.SmallInt
+  endReason           EndReason @map("end_reason")
+  weeksSurvived       Int       @map("weeks_survived") @db.SmallInt
+  settingsVersionId   Int       @map("settings_version_id")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Moderation: a removed entry stays in the table, hidden from the ranking.
+  removedAt           DateTime? @map("removed_at") @db.Timestamptz(3)
+  removedByLogin      String?   @map("removed_by_login")
+
+  career          Career          @relation(fields: [careerId], references: [id], onDelete: Restrict)
+  settingsVersion SettingsVersion @relation(fields: [settingsVersionId], references: [id], onDelete: Restrict)
+
+  /// One table per settings version, best score first, the earlier entry ahead on a tie.
+  @@index([settingsVersionId, score(sort: Desc), createdAt])
+  @@map("ranking_entries")
 }

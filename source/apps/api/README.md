@@ -11,6 +11,28 @@ refuses to start without it.
 | `pnpm migrate:dev` | Creates and applies a new migration after you changed `prisma/schema.prisma`.                                 |
 | `pnpm generate`    | Generates the typed client into `src/generated/` (git-ignored). `build`, `typecheck` and `test` run it first. |
 
+### Data model
+
+`prisma/schema.prisma` holds every table of the data model in `docs/08-tech.md`. The
+migration `20261212010000_data_model` creates them and the rules Prisma cannot express
+(CHECK constraints, two partial unique indexes: exactly one superadmin, one outcome without a
+tier per choice); `20261212020000_seed_settings` adds settings version 1 and the settings that
+are not versioned. `src/database/data-model.db.test.ts` proves each rule.
+
+| Decision                                                                                                                                                                                                                                                                  | Why                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Settings, effects, the pending step and the logged outcome are JSONB (`settings_versions.settings`, `*.effects`, `careers.active_effects`, `careers.pending_step`, `career_log.outcome`). Their shape is a type in `@pss/shared`; the database checks only object or list | The rules read each of them as a whole and never filter on a field. A new effect or setting needs no migration |
+| `settings_versions` rows are never edited; the newest id is the current version                                                                                                                                                                                           | A career and a ranking entry point at the version they were played on                                          |
+| `career_statuses` is a table (the outline listed "held statuses" as a column of `careers`)                                                                                                                                                                                | A foreign key keeps a held status pointing at a real status                                                    |
+| `careers.version` counts every change of the state                                                                                                                                                                                                                        | A call from a tab that is behind can be rejected                                                               |
+| Situations, statuses and sponsors have `deleted_at` and are never physically removed while a log or an entry points at them (the foreign keys are `RESTRICT`)                                                                                                             | Docs: a deleted one is hidden so logs behind ranking entries stay readable                                     |
+| `career_log.choice_id` is cleared (`SET NULL`) when a choice is deleted; the logged outcome keeps the text                                                                                                                                                                | Editing a situation may replace its choices                                                                    |
+| Multipliers are whole percents (`140` is ×1.4)                                                                                                                                                                                                                            | No floating point in settings or in the ranking                                                                |
+| Admin logins and masked words are lower case (CHECK)                                                                                                                                                                                                                      | "Admin" and "admin" are one login                                                                              |
+
+Applying the migrations to a database that is at the previous schema (deploys do this) only
+adds tables and rows; the previous API version does not read or write any of them.
+
 `GET /api/health` answers 200 `{ status: "ok", version, database: "up" }`, or
 503 `{ status: "error", version, database: "down" }` when `SELECT 1` does not
 succeed within 2 seconds.
