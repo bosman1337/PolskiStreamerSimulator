@@ -139,8 +139,13 @@ export function rollExtraSituation(
    - return the one whose last entry comes first in `history`. This takes no draw.
 5. Otherwise it returns null, with no draw.
 
-Entries of `history` for a situation that is not in `situations` are ignored.
-Situations are only hidden, never deleted, so this should not happen.
+The caller leaves out removed situations:
+- a removed situation is hidden, with `deletedAt` set, so that the career log keeps
+  its reference (ADM-3);
+- a disabled situation can be passed, because rule 1 leaves it out.
+
+Entries of `history` for a situation that is not in `situations`, such as a removed
+one, are ignored.
 
 **Draws:** exactly one when step 3 has candidates, even a single candidate
 (`random.int(0, 0)`). None otherwise.
@@ -170,7 +175,7 @@ It makes one draw and returns `random.int(1, 100) <= extraSituationChancePercent
 | A status offer drawn 7 weeks ago, status not held | Not drawn, and not the fallback either **(open b)** |
 | A single candidate | Still one draw: `random.int(0, 0)` |
 | No candidates and no fallback | null, with no draw |
-| A `history` entry for a situation that is not in the list | Ignored |
+| A `history` entry for a situation that is not in the list, such as a removed one | Ignored |
 | An ended career, or a week outside 1–`careerLengthWeeks` | `RangeError` |
 
 ## Test cases
@@ -235,7 +240,7 @@ is written as (situation, week), oldest first.
 | 15 | `edge`: odklejka 51–100 | 7 | 50 | — | — | none | null |
 | 16 | `two-statuses` (see below), `duel` | 5 | 50 | `partner-network` | — | [0] | `two-statuses`: it still offers `fan-club` |
 | 17 | The same | 5 | 50 | `partner-network`, `fan-club` | — | [0] | `duel` |
-| 18 | `duel` | 5 | 50 | — | (`deleted-one`, 1) | [0] | `duel`: the unknown entry is ignored |
+| 18 | `duel` | 5 | 50 | — | (`removed-one`, 1) | [0] | `duel`: the entry of a removed situation is ignored |
 
 `two-statuses` is a priority situation:
 - its choice `a` grants `partner-network`;
