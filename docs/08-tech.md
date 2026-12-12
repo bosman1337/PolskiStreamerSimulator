@@ -141,6 +141,7 @@ Game, public, identified by the career token:
 | `GET /api/careers/current` | Current state and the pending step (sponsor offer, situation, outcome, between streams, summary) |
 | `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer |
 | `POST /api/careers/current/choice` | Take a choice; the server rolls and returns the outcome |
+| `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop |
 | `POST /api/careers/current/purchase` | Buy an equipment upgrade |
 | `POST /api/careers/current/next-week` | Close the week and move on |
 | `POST /api/careers/current/ranking` | Submit the finished career with a nick |
@@ -148,6 +149,16 @@ Game, public, identified by the career token:
 
 The server accepts a call only if it matches the career's pending step, so steps
 cannot be skipped, repeated or re-rolled.
+
+- Every call that moves a career on carries the revision of the career state it was
+  made from. A call made from an older state is rejected with 409 (`conflict`), and
+  the game shows the current step again. A repeat of the last accepted call (a lost
+  answer, a double click) is not run twice: it gets the current state.
+- Every such call answers with the whole career state and its pending step.
+- The career token travels as `Authorization: Bearer <token>`, streamer-friendly mode
+  as the header `x-streamer-mode: 1`.
+- The request and response shapes, error codes included, are the types in
+  `packages/shared` (`game-api.ts`, `api-error.ts`).
 
 Admin, behind login: authentication (login, logout, change password), create, read,
 update and delete for situations, statuses, sponsors, phrases, chat messages and
@@ -299,7 +310,7 @@ More rules:
 | TypeScript version | The 6.0 line, because the TypeScript plugin for ESLint does not support TypeScript 7 yet | Builder's call |
 | Hooks in CI and Docker builds | Installing dependencies there sets `HUSKY=0`, so no Git hooks are installed | Builder's call |
 | Test coverage | At least 80% of the code is covered by tests | Decided |
-| How coverage is enforced | Measured as line coverage separately for the game, the admin panel and the API. The test run fails below 80%, in CI and in the SonarQube quality gate | Decided |
+| How coverage is enforced | Measured as line coverage separately for the game, the admin panel, the API and `packages/shared`. The test run fails below 80%, in CI and in the SonarQube quality gate | Decided |
 | Static analysis | SonarQube quality gate on pull requests | Decided |
 | Where SonarQube runs | SonarQube Cloud, which is free for public repositories; no SonarQube server on the VPS | Decided |
 | Repository | Public on GitHub, MIT licence | Decided |
