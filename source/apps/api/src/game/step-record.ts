@@ -121,7 +121,8 @@ export interface StepEnvelope {
 const wholeNumber = z.number().int();
 const text = z.string();
 
-const cast = z.object({
+/** The names drawn for a step or a held status; also how `career_statuses.cast_names` is read. */
+export const castSchema = z.object({
   nazwa: text.optional(),
   nazwa2: text.optional(),
   nazwa3: text.optional(),
@@ -255,18 +256,18 @@ const storedStep = z.discriminatedUnion('kind', [
       description: text,
       effects: sponsorEffectsSchema,
     }),
-    cast,
+    cast: castSchema,
   }),
   z.object({
     kind: z.literal('situation'),
     extra: z.boolean(),
     situation: z.object({ id: z.string(), text, choices: z.array(choice) }),
-    cast,
+    cast: castSchema,
   }),
   z.object({
     kind: z.literal('outcome'),
     extra: z.boolean(),
-    cast,
+    cast: castSchema,
     choice: z.object({ id: z.string(), label: text }),
     check: checkResult.nullable(),
     text,
@@ -280,7 +281,7 @@ const storedStep = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('summary'),
     endingText: text.nullable(),
-    cast,
+    cast: castSchema,
     lastSettlement: settlement.nullable(),
   }),
 ]) satisfies z.ZodType<StoredStep>;
