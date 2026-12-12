@@ -15,8 +15,8 @@ refuses to start without it.
 
 `prisma/schema.prisma` holds every table of the data model in `docs/08-tech.md`. The
 migration `20261212010000_data_model` creates them and the rules Prisma cannot express
-(CHECK constraints, two partial unique indexes: exactly one superadmin, one outcome without a
-tier per choice); `20261212020000_seed_settings` adds settings version 1 and the settings that
+(CHECK constraints, two partial unique indexes: at most one superadmin, at most one outcome without
+a tier per choice; the rest of the rules between choices, outcomes and the log are kept by the API); `20261212020000_seed_settings` adds settings version 1 and the settings that
 are not versioned. `src/database/data-model.db.test.ts` proves each rule.
 
 | Decision                                                                                                                                                                                                                                                                  | Why                                                                                                            |

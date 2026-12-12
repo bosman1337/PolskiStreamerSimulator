@@ -386,7 +386,7 @@ describe('admins and their sessions', () => {
     );
   });
 
-  it('allows exactly one superadmin and any number of admins', async () => {
+  it('allows at most one superadmin and any number of admins', async () => {
     await admin('superadmin');
     await admin('admin');
     await admin('admin');
@@ -726,7 +726,14 @@ describe('situations, choices and outcomes', () => {
       `INSERT INTO outcomes (choice_id, tier, text) VALUES ('${choiceId}', 'failure', 'x')`,
     );
 
-    const other = await choice(await situation());
+    // The one outcome of a choice without a roll.
+    const other = (
+      await one(
+        `INSERT INTO choices (situation_id, position, label, no_roll)
+         VALUES ($1, 1, 'bez rzutu', true) RETURNING id`,
+        [await situation()],
+      )
+    ).id as string;
     await client.query(
       `INSERT INTO outcomes (choice_id, tier, text) VALUES ($1, NULL, 'jedyny')`,
       [other],

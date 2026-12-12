@@ -370,11 +370,13 @@ ALTER TABLE "ranking_entries" ADD CONSTRAINT "ranking_entries_settings_version_i
 -- Rules Prisma cannot express. Prisma neither creates nor drops these, so they are not in
 -- schema.prisma; the tests in src/database/data-model.db.test.ts prove each of them.
 
--- Exactly one superadmin (docs/10-admin-panel.md).
+-- At most one superadmin (docs/10-admin-panel.md); ADM-1 creates that one.
 CREATE UNIQUE INDEX "admins_one_superadmin" ON "admins" ("role") WHERE "role" = 'superadmin';
 
--- A choice without a roll has exactly one outcome and no tier; the unique index on
--- (choice_id, tier) does not stop two rows with an empty tier, this one does.
+-- At most one outcome without a tier per choice: the unique index on (choice_id, tier)
+-- does not stop two rows with an empty tier, this one does. Whether a choice has no roll (and
+-- so exactly this one outcome) or a roll (and so four tiers) is checked by the editor and the
+-- API (docs/10), not by the database.
 CREATE UNIQUE INDEX "outcomes_one_untiered" ON "outcomes" ("choice_id") WHERE "tier" IS NULL;
 
 ALTER TABLE "admins"
