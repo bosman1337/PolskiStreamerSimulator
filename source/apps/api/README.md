@@ -95,6 +95,9 @@ The rules of docs/03-stats-and-dice.md, 04-events.md and 05-career.md as pure co
 | RUL-1 the check: tiers, success chance, check facts, a roll     | `check.ts`                 |
 | RUL-2 effects: outcomes, sponsors, statuses, limits, bankruptcy | `effects.ts`, `percent.ts` |
 | RUL-3 the weekly settlement and the end checks                  | `settlement.ts`            |
+| RUL-4 drawing a situation, the extra situation                  | `situation-draw.ts`        |
+| RUL-5 the sponsor check                                         | `sponsor-offer.ts`         |
+| RUL-6 the score and the weeks survived                          | `score.ts`                 |
 
 ## Tests
 

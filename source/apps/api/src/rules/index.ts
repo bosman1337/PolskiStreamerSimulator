@@ -5,4 +5,7 @@ export * from './check.js';
 export * from './effects.js';
 export * from './percent.js';
 export type * from './random.js';
+export * from './score.js';
+export * from './situation-draw.js';
+export * from './sponsor-offer.js';
 export * from './settlement.js';
