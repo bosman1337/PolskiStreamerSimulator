@@ -86,6 +86,7 @@ jobs:
           fi
           : "${SSH_USER:?set SSH_USER in the production environment}"
           : "${DEPLOY_PATH:?set DEPLOY_PATH in the production environment}"
+          : "${PROD_BASE_URL:?set PROD_BASE_URL in the production environment (the public health check is the only outside verification)}"
           echo "run=true" >> "$GITHUB_OUTPUT"
 
       # A slow older publish must never overwrite a newer deploy; a rollback target must
@@ -147,8 +148,10 @@ jobs:
           EOF
           ssh-keygen -l -f "${RUNNER_TEMP}/ssh/key" > /dev/null
 
-      # Dump first: when it fails the deploy does not start. The script and its lock are
-      # the ones of the nightly backup, so the two never run at the same time.
+      # Dump first: when it fails the deploy does not start. The script is the one INSTALLED
+      # on the server in /srv/pss/scripts (not uploaded from this commit): a change to
+      # backup-db.sh needs its own roll-out there. It shares its lock with
+      # the nightly backup, so the two never run at the same time.
       - name: Dump the database before the deploy
         if: steps.head.outputs.run == 'true'
         run: |
@@ -248,6 +251,7 @@ jobs:
           version="$(gh api "repos/${GITHUB_REPOSITORY}/contents/source/package.json?ref=${SHA}" \
             -H 'Accept: application/vnd.github.raw+json' | jq -r .version)"
           case "${version}" in
+            0.0.0) echo "::notice::version is the placeholder 0.0.0: no tag created (bump source/package.json for a release)"; exit 0 ;;
             [0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::package.json has no usable version: ${version}"; exit 1 ;;
           esac
