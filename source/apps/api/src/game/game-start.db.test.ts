@@ -104,11 +104,12 @@ describe('GET /api/config', () => {
   });
 
   it('follows the newest version of the settings and the other settings', async () => {
-    await sql.query(
+    const { rows } = await sql.query(
       `INSERT INTO settings_versions (settings, created_by_login)
        SELECT jsonb_set(jsonb_set(settings, '{careerLengthWeeks}', '30'), '{startingOdklejka}', '40'),
               'owner'
-       FROM settings_versions WHERE id = 1`,
+       FROM settings_versions WHERE id = 1
+       RETURNING id`,
     );
     await sql.query(
       `UPDATE other_settings SET value = '"https://buycoffee.to/x"'::jsonb WHERE key = 'supportLink'`,
@@ -121,7 +122,9 @@ describe('GET /api/config', () => {
     const response = await get(application, '/api/config');
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
-      settingsVersion: 2,
+      // The number the database gave it: the versions above 1 are deleted before each test,
+      // the one the migrations write among them, but a number is never given twice.
+      settingsVersion: rows[0].id as number,
       careerLengthWeeks: 30,
       startingOdklejka: 40,
       nicknameMaxLength: 25,

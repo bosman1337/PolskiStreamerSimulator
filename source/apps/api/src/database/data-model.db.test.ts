@@ -366,6 +366,83 @@ describe('the seed', () => {
   });
 });
 
+describe('settings version 2', () => {
+  const v2 = (): string =>
+    readFileSync(
+      new URL(
+        '../../prisma/migrations/20261212180000_settings_v2_living_costs/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+      // The file is its own transaction; inside this test's transaction it must not commit.
+      .replace(/^BEGIN;$/m, '')
+      .replace(/^COMMIT;$/m, '');
+
+  it('is version 1 with living costs of 130 zł, written by the system', async () => {
+    const versions = await rows(
+      `SELECT id, settings, created_by_admin_id, created_by_login
+       FROM settings_versions WHERE id IN (1, 2) ORDER BY id`,
+    );
+    expect(versions).toHaveLength(2);
+    const [first, second] = versions as [Row, Row];
+
+    expect(second).toMatchObject({
+      id: 2,
+      created_by_admin_id: null,
+      created_by_login: 'system',
+    });
+    expect(second.settings).toEqual({
+      ...(first.settings as Row),
+      livingCosts: 130,
+    });
+    expect((first.settings as Row).livingCosts).toBe(200);
+  });
+
+  it('keeps the score multipliers of the starting points', async () => {
+    const { settings } = await one(
+      `SELECT settings FROM settings_versions WHERE id = 2`,
+    );
+    const { startingPoints } = settings as {
+      startingPoints: { id: string; scoreMultiplierPercent: number }[];
+    };
+
+    expect(
+      startingPoints.map(({ id, scoreMultiplierPercent }) => [
+        id,
+        scoreMultiplierPercent,
+      ]),
+    ).toEqual([
+      ['hard', 200],
+      ['normal', 140],
+      ['easy', 100],
+    ]);
+  });
+
+  it('changes only the living costs of the newest version, as the panel would', async () => {
+    const { id } = await one(
+      `INSERT INTO settings_versions (settings, created_by_login)
+       SELECT jsonb_set(jsonb_set(settings, '{careerLengthWeeks}', '30'), '{livingCosts}', '250'),
+              'owner'
+       FROM settings_versions WHERE id = 1
+       RETURNING id`,
+    );
+
+    await client.query(v2());
+
+    const newest = await one(
+      `SELECT id, settings, created_by_login FROM settings_versions
+       ORDER BY id DESC LIMIT 1`,
+    );
+    expect(newest.id).toBeGreaterThan(id as number);
+    expect(newest.created_by_login).toBe('system');
+    expect(newest.settings).toMatchObject({
+      careerLengthWeeks: 30,
+      livingCosts: 130,
+    });
+  });
+});
+
 describe('admins and their sessions', () => {
   it('keeps logins in lower case, so "Admin" and "admin" are one login', async () => {
     await refused(

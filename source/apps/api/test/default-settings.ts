@@ -1,8 +1,8 @@
 import type { GameplaySettings } from '@pss/shared';
 
 /**
- * The gameplay settings of version 1: the defaults of docs/03-stats-and-dice.md and
- * docs/05-career.md, the same values as the API-1 seed (docs/13-rules.md, "Test fixtures").
+ * The gameplay settings of version 1, the same values as the API-1 seed. Version 2 lowered the
+ * living costs to 130 zł; the fixtures stay on version 1 (docs/13-rules.md, "Test fixtures").
  */
 export const DEFAULT_SETTINGS: GameplaySettings = {
   careerLengthWeeks: 52,

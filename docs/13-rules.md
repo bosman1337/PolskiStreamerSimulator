@@ -80,9 +80,10 @@ export interface Random {
 
 ## Test fixtures
 
-- `DEFAULT_SETTINGS` holds the gameplay settings of version 1. These are the
-  defaults of `03-stats-and-dice.md` and `05-career.md`, the same values as the
-  API-1 seed.
+- `DEFAULT_SETTINGS` holds the gameplay settings of version 1, the same values as
+  the API-1 seed. Version 2 has since lowered the living costs to 130 zł
+  (`15-balance-simulation.md`). The fixtures stay on version 1, so the examples
+  in the specifications keep their numbers.
 - Test cases take their numbers from the documents wherever a document has an
   example, and each case names its source.
 
