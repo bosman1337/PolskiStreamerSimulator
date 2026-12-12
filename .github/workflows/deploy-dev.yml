@@ -138,7 +138,7 @@ jobs:
           dir="$1"; sha="$2"
           cd "$dir" || exit 1
           old="$(sed -n 's/^PSS_TAG=//p' .env | tail -n 1)"
-          ./deploy-stack.sh --dir . --tag "$sha"
+          ./deploy-stack.sh --dir . --tag "$sha" </dev/null
           rc=$?
           if [ "$rc" -eq 0 ]; then
             # Keep the version across a server restart: PSS_TAG in .env follows the deploy.
@@ -152,7 +152,7 @@ jobs:
           if [ "$rc" -eq 4 ]; then
             if printf '%s' "$old" | grep -Eq '^[0-9a-f]{40}$'; then
               echo "[deploy] new version unhealthy; deploying the previous one: ${old}"
-              ./deploy-stack.sh --dir . --tag "$old" || echo "[deploy] ROLLBACK FAILED, look at the server"
+              ./deploy-stack.sh --dir . --tag "$old" </dev/null || echo "[deploy] ROLLBACK FAILED, look at the server"
             else
               echo "[deploy] no previous version to go back to (first deploy)"
             fi
