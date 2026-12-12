@@ -1,11 +1,22 @@
-import { Injectable } from '@nestjs/common';
-import type { CreateCareerRequest } from '@pss/shared';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import type {
+  CareerState,
+  CreateCareerRequest,
+  GameplaySettings,
+  StartingPoint,
+} from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
-import { ValidationException } from '../errors/api-error.js';
-import type { Career } from '../generated/prisma/client.js';
+import { ApiException, ValidationException } from '../errors/api-error.js';
+import { Prisma, type Career } from '../generated/prisma/client.js';
+import type { Random } from '../rules/index.js';
+import { careerStateColumns } from './career-state.js';
 import { hashCareerToken, newCareerToken } from './career-token.js';
+import { ContentService } from './content.service.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { nicknameProblem } from './nickname-rules.js';
+import { RANDOM } from './secure-random.js';
+import type { StepEnvelope } from './step-record.js';
+import { openWeek } from './week-steps.js';
 
 /** What a new career is made of: the row as stored and the token, which is shown once. */
 export interface StartedCareer {
@@ -13,17 +24,40 @@ export interface StartedCareer {
   career: Career;
 }
 
+/** The state of a career before its first week is played. */
+function startingState(
+  settings: GameplaySettings,
+  startingPoint: StartingPoint,
+): CareerState {
+  return {
+    week: 1,
+    stats: {
+      money: startingPoint.money,
+      subscriptions: startingPoint.subscriptions,
+      odklejka: settings.startingOdklejka,
+      equipment: { ...startingPoint.equipment },
+    },
+    activeEffects: [],
+    statusIds: [],
+    activeSponsor: null,
+    endReason: null,
+  };
+}
+
 @Injectable()
 export class CareersService {
   constructor(
     private readonly database: DatabaseService,
     private readonly settings: GameSettingsService,
+    private readonly content: ContentService,
+    @Inject(RANDOM) private readonly random: Random,
   ) {}
 
   /**
    * Starts a career: checks the request against the settings a career started now plays on,
-   * and stores the starting state. The settings version is bound to the career here and does
-   * not change when the superadmin saves a newer one. Only the hash of the token is stored.
+   * makes the first step of week 1 and stores both in one INSERT, so a career never exists
+   * without its pending step. The settings version is bound to the career here and does not
+   * change when the superadmin saves a newer one. Only the hash of the token is stored.
    */
   async start(request: CreateCareerRequest): Promise<StartedCareer> {
     const [current, other] = await Promise.all([
@@ -52,6 +86,34 @@ export class CareersService {
       ]);
     }
 
+    const [situations, sponsors, phrases] = await Promise.all([
+      this.content.drawableSituations(),
+      this.content.offerableSponsors(),
+      this.content.phrases(),
+    ]);
+    let opened;
+    try {
+      opened = openWeek({
+        state: startingState(current.settings, startingPoint),
+        settings: current.settings,
+        content: { situations, sponsors, phrases },
+        limits: other,
+        nickname,
+        history: [],
+        random: this.random,
+      });
+    } catch (error) {
+      // A RangeError is a broken precondition, a bug. Any other error is the content: a text
+      // with an unknown placeholder or a phrase list too small for the names it needs.
+      if (error instanceof RangeError || !(error instanceof Error)) throw error;
+      throw new ApiException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'service_unavailable',
+        'A career cannot be started now.',
+      );
+    }
+    const envelope: StepEnvelope = { step: opened.step, madeBy: null };
+
     const token = newCareerToken();
     const career = await this.database.client.career.create({
       data: {
@@ -60,13 +122,8 @@ export class CareersService {
         gender: request.gender,
         startingPoint: startingPoint.id,
         settingsVersionId: current.version,
-        money: startingPoint.money,
-        subscriptions: startingPoint.subscriptions,
-        microphoneLevel: startingPoint.equipment.microphone,
-        cameraLevel: startingPoint.equipment.camera,
-        computerLevel: startingPoint.equipment.computer,
-        monitorLevel: startingPoint.equipment.monitor,
-        odklejka: current.settings.startingOdklejka,
+        ...careerStateColumns(opened.state, new Date()),
+        pendingStep: envelope as unknown as Prisma.InputJsonValue,
       },
     });
     return { token, career };

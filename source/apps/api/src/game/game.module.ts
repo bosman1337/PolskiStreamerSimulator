@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module.js';
 import { CareersController } from './careers.controller.js';
 import { CareersService } from './careers.service.js';
+import { ContentService } from './content.service.js';
 import { GameConfigController } from './game-config.controller.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { NicknameController } from './nickname.controller.js';
@@ -17,10 +18,11 @@ import { RANDOM, SecureRandom } from './secure-random.js';
   controllers: [GameConfigController, NicknameController, CareersController],
   providers: [
     GameSettingsService,
+    ContentService,
     NicknameService,
     CareersService,
     { provide: RANDOM, useClass: SecureRandom },
   ],
-  exports: [GameSettingsService, CareersService, RANDOM],
+  exports: [GameSettingsService, ContentService, CareersService, RANDOM],
 })
 export class GameModule {}

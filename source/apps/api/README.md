@@ -53,11 +53,35 @@ The calls are in [docs/08-tech.md](../../../docs/08-tech.md), the types in `@pss
   characters), the gender and the starting point against the newest settings, stores the career with
   the starting point's money, equipment, subscriptions and the starting odklejka, tied to that settings
   version, and answers 201 with the career token only. The token is 256 random bits; the database holds
-  its SHA-256 and nothing else. Limited to 20 a minute per address. The first step of the career is
-  made with the career in CAR-2: until then a career has no pending step.
+  its SHA-256 and nothing else. Limited to 20 a minute per address. The first step of week 1 is made
+  with the career, in the same INSERT (see below), so an unfinished career always has a pending step.
 
 Chance comes through the `RANDOM` token (`SecureRandom`, `crypto.randomInt(min, max + 1)`), so a test
 gives it scripted draws (`test/game-app.ts` starts the whole app on a database with one).
+
+### The pending step (`step-record.ts`, `week-steps.ts`, `step-view.ts`)
+
+`careers.pending_step` holds the step the player has to take next, and after the end of the career its
+summary. It is an envelope `{ step, madeBy }` that the API reads through a schema (a value that does not
+fit is an error, never a guess).
+
+- **What is stored.** The step as the player saw it, with the TEMPLATES of its texts and the names drawn for
+  the placeholders (the cast), not the final texts: streamer-friendly mode is decided per request. A situation
+  is stored whole (its choices and the outcomes of every tier), a sponsor offer with its terms, so editing
+  or disabling content changes nothing about a step that is on screen. Locks, chances and the shop are worked
+  out when the step is read, from the career's state. The type is internal to the API and only changes by
+  gaining a field that has a default, because a stored step has to outlive deploys.
+- **Making a step.** `openWeek` does the sponsor check (every week, the settings say which are sponsor
+  weeks) and then `openSituation`; when no situation is eligible `settle` makes the weekly settlement, which
+  can end the career (the summary). They only decide: `POST /api/careers` stores the new state and step in
+  one INSERT, and CAR-4 will use the same functions to open the next week in one UPDATE.
+- **Reading a step.** `renderCareer` turns the career and its step into the `CareerView`. With
+  `x-streamer-mode: 1` every text of the view passes through the one masking context: step texts and
+  descriptions with the rules of `fillText`, the nickname as a whole, names of statuses, sponsors and the
+  starting point word by word. The score of a summary and its ranking state are worked out here, not stored.
+- **Content** is read by `ContentService` in a fixed order (creation time, then id; phrases by text), so a
+  drawn number always means the same situation, sponsor or phrase. Hidden and disabled content is never
+  drawn.
 
 ## Foundations of every route
 

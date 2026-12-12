@@ -9,9 +9,12 @@
 //   settings_versions.settings   a full snapshot of the gameplay settings
 //   *.effects                    a list of effects from the effects catalog
 //   careers.active_effects       temporary effects with the weeks that remain
-//   careers.pending_step         the step the player has to take next
-//   career_log.outcome           the resolved step, exactly as it was returned
-// The shape of each is a type in @pss/shared and is validated by the API; the database
+//   careers.pending_step         the step the player has to take next, then its summary
+//   career_log.outcome           the resolved step
+// The shape of the first three is a type in @pss/shared. The shape of the last two is internal to
+// the API (src/game/step-record.ts): the game never sees it, because it holds the texts of a step
+// as templates with the names drawn for them, not as the final texts (streamer-friendly mode is
+// decided per request). The API validates every JSONB column when it reads it; the database
 // only checks that a list is a list.
 //
 // Deleting a situation, a status or a sponsor never removes the row (deleted_at): career
@@ -302,7 +305,8 @@ model Career {
   /// The sponsor that pays now, `{ sponsorId, name, weeksLeft }`, or null. It blocks new offers
   /// and cannot be told from the effects: a sponsor can have one-off effects only.
   activeSponsor     Json?      @map("active_sponsor")
-  /// The step to take next, with the situation as the player saw it. Empty when ended.
+  /// The step to take next, with the situation as the player saw it. After the end of the career,
+  /// its summary. Empty only for a career made before the first step existed.
   pendingStep       Json?      @map("pending_step")
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)
@@ -350,7 +354,8 @@ model CareerLog {
   threshold   Int?        @db.SmallInt
   resultTier  ResultTier? @map("result_tier")
   cost        Int         @default(0)
-  /// The resolved step as it was returned to the player, so asking again returns the same.
+  /// The resolved step, in the form of a stored step (templates and names, not final texts), so
+  /// asking again returns the same.
   outcome     Json
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
