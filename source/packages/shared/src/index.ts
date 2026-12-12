@@ -1,2 +1,13 @@
 export { HEALTH_PATH, isHealthResponse } from './health.js';
 export type { DatabaseState, HealthResponse } from './health.js';
+
+// The contract between the rules module, the API, the game and the admin
+// panel. Everything these modules export is public.
+export * from './common.js';
+export * from './rules.js';
+export * from './effects.js';
+export * from './settings.js';
+export * from './content.js';
+export * from './career.js';
+export * from './game-api.js';
+export * from './api-error.js';
