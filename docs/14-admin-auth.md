@@ -96,9 +96,13 @@ expired; say so) and `password_change_required` as "show the change screen".
   `SESSION_SECRET` ends every session.
 - A session ends after 12 hours from the login or after 2 hours without a call,
   whichever is first. The panel is not told in advance: the next call answers 401.
-- If the panel is served from another origin than the API, the origin must be in
-  `ADMIN_ORIGIN` (CORS with credentials) and the panel must send `credentials: 'include'`.
-  `Retry-After` is exposed to it.
+- **The panel must be served from the same origin as the API** (in production the proxy sends
+  `/api` to the API on the panel's own host; in development the Vite dev server does the same, so the
+  browser still sees one origin). The panel's client (`callApi`) therefore sends
+  `credentials: 'same-origin'`, and a panel on another origin would not send the cookie. There is no
+  `credentials: 'include'` option, on purpose: a cross-origin panel is not a supported setup.
+- `ADMIN_ORIGIN` (CORS with credentials, `Retry-After` exposed) is for local development only, when the
+  panel is opened from another origin than the API on purpose. Leave it unset in production.
 - A call with another method than GET, HEAD or OPTIONS is refused (403 `forbidden`) when it carries an
   `Origin` header that is neither the API's own origin nor `ADMIN_ORIGIN`. **`GAME_ORIGIN` is not
   allowed here**: the game is same-site with the API, so `SameSite=Strict` does not keep a page of
