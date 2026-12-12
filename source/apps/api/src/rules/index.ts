@@ -8,4 +8,5 @@ export type * from './random.js';
 export * from './score.js';
 export * from './situation-draw.js';
 export * from './sponsor-offer.js';
+export * from './texts/index.js';
 export * from './settlement.js';
