@@ -78,7 +78,8 @@ beforeAll(async () => {
     [HELPER, hash],
   );
   helper = cookieOf(await login(HELPER, HELPER_PASSWORD));
-});
+  // A database to migrate and two Argon2 hashes: more than the 10 s of a hook on a busy runner.
+}, 60_000);
 
 afterAll(async () => {
   await app.close();
