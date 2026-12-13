@@ -15,8 +15,9 @@ It covers the five kinds of content that are not situations or settings:
 | Chat messages | `/api/admin/chat-messages` | Removed |
 | Masked words | `/api/admin/masked-words` | Removed |
 
-Situations are SIT-1 and the gameplay and other settings (equipment prices and levels
-included) are ADM-4. Neither is here.
+Situations are SIT-1 ([21-admin-situations.md](21-admin-situations.md)) and the gameplay and
+other settings (equipment prices and levels included) are ADM-4
+([17-admin-settings.md](17-admin-settings.md)). Neither is here.
 
 Every call sits behind the guard of [14-admin-auth.md](14-admin-auth.md): 401 `unauthorized`
 without a session, 403 `password_change_required` while the first password is in place. Both
@@ -41,7 +42,7 @@ And for statuses and sponsors only:
 |------|---------|--------------------|
 | `POST {path}/{id}/restore` | 200 | the item, `hidden` false |
 
-- Bodies are JSON, at most 16 kB (the limit of the whole API), with exactly the fields of the `…Input` type of the
+- Bodies are JSON, at most 16 kB (the limit of the API; a situation may take 64 kB, `21-admin-situations.md`), with exactly the fields of the `…Input` type of the
   shared file. A field that is missing, of another type or unknown is a 400
   `validation_failed`, as everywhere.
 - `PUT` replaces the whole item (there is no partial update), so a form sends all its fields.

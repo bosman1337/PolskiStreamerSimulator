@@ -16,6 +16,7 @@ export * from './api-error.js';
 export * from './admin-auth.js';
 export * from './admin-content.js';
 export * from './admin-settings.js';
+export * from './admin-situations.js';
 export { callApi, isApiErrorBody } from './api-call.js';
 export type {
   ApiCallOptions,
