@@ -847,3 +847,38 @@ describe('a reset or a removal that meets the own calls of the account', () => {
     expect(await sessionsOf(id)).toBe(0);
   });
 });
+
+// A password is at most 128 UTF-16 code units (docs/14, "Rules"): what `String.length` and the
+// `maxlength` of a browser field count, in any plane. Zod's own `.max()` counts code points, so a
+// password of 64 characters outside the basic plane and a letter (129 units) once got through.
+describe('the longest password', () => {
+  const planes: [string, string, string][] = [
+    ['ASCII', 'x'.repeat(128), 'x'.repeat(129)],
+    ['outside the basic plane', '😀'.repeat(64), `${'😀'.repeat(64)}a`],
+  ];
+
+  it.each(planes)(
+    'is taken at 128 code units and refused at 129 when an account is made and when it is reset: %s',
+    async (_plane, longest, tooLong) => {
+      const refused = await create('longone', tooLong);
+      expect(refused.status).toBe(400);
+      expect(errorOf(refused)).toBe('validation_failed');
+      expect(detailsOf(refused)).toEqual(['password']);
+      expect(JSON.stringify(refused.body)).not.toContain(tooLong);
+      expect(itemsOf(await as(owner).get(ACCOUNTS))).toHaveLength(1);
+
+      const created = await create('longone', longest);
+      expect(created.status).toBe(201);
+      const id = accountOf(created).id;
+      const before = await row(id);
+      const tooLongReset = await reset(id, tooLong);
+      expect(tooLongReset.status).toBe(400);
+      expect(errorOf(tooLongReset)).toBe('validation_failed');
+      expect(detailsOf(tooLongReset)).toEqual(['password']);
+      expect(await row(id)).toEqual(before);
+
+      expect((await reset(id, longest)).status).toBe(200);
+      expect((await login('longone', longest)).status).toBe(200);
+    },
+  );
+});

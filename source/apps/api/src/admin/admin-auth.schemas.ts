@@ -1,10 +1,10 @@
-import {
-  ADMIN_PASSWORD_MAX_LENGTH,
-  type AdminChangePasswordRequest,
-  type AdminLoginRequest,
+import type {
+  AdminChangePasswordRequest,
+  AdminLoginRequest,
 } from '@pss/shared';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
+import { passwordText } from './password-policy.js';
 
 /** A login is not worth more than this; the real limit is checked when an account is made. */
 const LOGIN_FIELD_MAX = 64;
@@ -12,7 +12,7 @@ const LOGIN_FIELD_MAX = 64;
 const loginBody = z
   .object({
     login: z.string().min(1).max(LOGIN_FIELD_MAX),
-    password: z.string().min(1).max(ADMIN_PASSWORD_MAX_LENGTH),
+    password: passwordText(1),
   })
   .strict() satisfies z.ZodType<AdminLoginRequest>;
 
@@ -20,8 +20,8 @@ const loginBody = z
 // is not a minimum here.
 const passwordBody = z
   .object({
-    currentPassword: z.string().min(1).max(ADMIN_PASSWORD_MAX_LENGTH),
-    newPassword: z.string().min(1).max(ADMIN_PASSWORD_MAX_LENGTH),
+    currentPassword: passwordText(1),
+    newPassword: passwordText(1),
   })
   .strict() satisfies z.ZodType<AdminChangePasswordRequest>;
 

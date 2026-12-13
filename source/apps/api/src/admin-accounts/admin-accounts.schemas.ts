@@ -1,10 +1,10 @@
-import {
-  ADMIN_PASSWORD_MAX_LENGTH,
-  type CreateAdminAccountRequest,
-  type ResetAdminPasswordRequest,
+import type {
+  CreateAdminAccountRequest,
+  ResetAdminPasswordRequest,
 } from '@pss/shared';
 import { z } from 'zod';
 import { loginProblem, normalizeLogin } from '../admin/admin-login.js';
+import { passwordText } from '../admin/password-policy.js';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 
 // The bodies of docs/22-admin-accounts.md. The length of a password below the minimum is a rule
@@ -14,7 +14,7 @@ import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 /** A login is not worth more than this; the real limit is the rule of `loginProblem`. */
 const LOGIN_FIELD_MAX = 64;
 
-const password = z.string().max(ADMIN_PASSWORD_MAX_LENGTH);
+const password = passwordText();
 
 const createBody = z
   .object({

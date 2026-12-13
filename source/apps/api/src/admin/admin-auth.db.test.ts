@@ -1007,3 +1007,56 @@ describe('POST /api/admin/auth/change-password', () => {
     expect(statuses[10]).toBe(429);
   });
 });
+
+// A password is at most 128 UTF-16 code units (docs/14, "Rules"), counted as `String.length` and
+// the `maxlength` of a browser field count them, in any plane: Zod's own `.max()` counts code
+// points, so 64 characters outside the basic plane and a letter (129 units) once got through.
+describe('the longest password', () => {
+  const planes: [string, string, string][] = [
+    ['ASCII', 'x'.repeat(128), 'x'.repeat(129)],
+    ['outside the basic plane', '😀'.repeat(64), `${'😀'.repeat(64)}a`],
+  ];
+
+  beforeEach(async () => {
+    await start();
+  });
+
+  it.each(planes)(
+    'is taken at 128 code units and refused at 129 on login: %s',
+    async (_plane, longest, tooLong) => {
+      await createAdmin('longone', longest);
+
+      const refused = await login('longone', tooLong);
+      expect(refused.status).toBe(400);
+      expect(errorOf(refused)).toBe('validation_failed');
+      expect(refused.headers['set-cookie']).toBeUndefined();
+      // Not a wrong password: nothing is counted against the account.
+      expect((await adminRow('longone')).failed_logins).toBe(0);
+
+      expect((await login('longone', longest)).status).toBe(200);
+    },
+  );
+
+  it.each(planes)(
+    'is taken at 128 code units and refused at 129 when the password is changed: %s',
+    async (_plane, longest, tooLong) => {
+      await createAdmin('longone', FIRST_PASSWORD);
+      const cookie = await signIn('longone', FIRST_PASSWORD);
+      const hash = (await adminRow('longone')).password_hash;
+
+      for (const [current, next] of [
+        [FIRST_PASSWORD, tooLong],
+        [tooLong, NEW_PASSWORD],
+      ] as const) {
+        const refused = await changePassword(cookie, current, next);
+        expect(refused.status).toBe(400);
+        expect(errorOf(refused)).toBe('validation_failed');
+      }
+      expect((await adminRow('longone')).password_hash).toBe(hash);
+
+      const changed = await changePassword(cookie, FIRST_PASSWORD, longest);
+      expect(changed.status).toBe(200);
+      expect((await login('longone', longest)).status).toBe(200);
+    },
+  );
+});
