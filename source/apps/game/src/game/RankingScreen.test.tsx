@@ -50,10 +50,13 @@ function table(change: Partial<RankingTable> = {}): RankingTable {
   };
 }
 
-function setup(onBack = vi.fn()) {
+function setup(onBack = vi.fn(), settingsVersion?: number) {
   return (
     <GameProvider>
-      <RankingScreen onBack={onBack} />
+      <RankingScreen
+        onBack={onBack}
+        {...(settingsVersion === undefined ? {} : { settingsVersion })}
+      />
     </GameProvider>
   );
 }
@@ -162,6 +165,30 @@ describe('RankingScreen', () => {
       'GET /api/ranking?settingsVersion=2',
       'GET /api/ranking',
     ]);
+  });
+
+  it('opens the table of the version it was asked for', async () => {
+    const fetchMock = routeFetch({
+      'GET /api/ranking?settingsVersion=2': () =>
+        api.ok(
+          table({
+            settingsVersion: 2,
+            current: false,
+            versions: [3, 2],
+            ownEntryId: 'e2',
+          }),
+        ),
+    });
+    render(setup(vi.fn(), 2));
+    await ranking();
+
+    expect(rankingCalls(fetchMock)).toEqual([
+      'GET /api/ranking?settingsVersion=2',
+    ]);
+    expect(screen.getByText(/Szalony_Kabanos \(to ty\)/)).toBeTruthy();
+    expect((screen.getByLabelText('Tabela') as HTMLSelectElement).value).toBe(
+      '2',
+    );
   });
 
   it('says that a table is gone (404) and shows the current one on request', async () => {

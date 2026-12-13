@@ -18,6 +18,8 @@ type TableState =
 
 export type RankingScreenProps = {
   onBack: () => void;
+  /** The table to open; the current one when not given. */
+  settingsVersion?: number;
   focusTitle?: boolean;
 };
 
@@ -26,9 +28,15 @@ export type RankingScreenProps = {
  * archives of the earlier ones a choice away. The player's own entry is marked in words as
  * well as by its frame. The API masks the nicks in streamer-friendly mode.
  */
-export function RankingScreen({ onBack, focusTitle }: RankingScreenProps) {
+export function RankingScreen({
+  onBack,
+  settingsVersion,
+  focusTitle,
+}: RankingScreenProps) {
   const { call } = useGame();
-  const [version, setVersion] = useState<number | null>(null);
+  const [version, setVersion] = useState<number | null>(
+    settingsVersion ?? null,
+  );
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<TableState>({ kind: 'loading' });
   const versionId = useId();

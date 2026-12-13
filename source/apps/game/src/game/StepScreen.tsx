@@ -14,7 +14,7 @@ export function StepScreen({
   career: CareerView;
   /** "Play again" on the summary. */
   onNewCareer?: () => void;
-  onRanking?: () => void;
+  onRanking?: (settingsVersion: number) => void;
 }) {
   const { step } = career;
   if (step.kind === 'sponsorOffer') {

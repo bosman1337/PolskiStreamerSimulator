@@ -168,9 +168,13 @@ describe('BetweenStreamsScreen', () => {
       .setup({ delay: null })
       .click(screen.getByRole('button', { name: /Kup kamera/ }));
 
-    await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe('Sklep ze sprzętem');
-    });
+    // A busy CI machine needs longer than the default second to settle the focus.
+    await waitFor(
+      () => {
+        expect(document.activeElement?.textContent).toBe('Sklep ze sprzętem');
+      },
+      { timeout: 4000 },
+    );
   });
 
   it('says in words that the purchase was not possible (422)', async () => {

@@ -9,8 +9,11 @@ export function GameScreen({
 }: {
   /** "Play again" on the summary of a career. */
   onNewCareer?: () => void;
-  /** The ranking, from the summary once the career is in it. */
-  onRanking?: () => void;
+  /**
+   * The ranking, from the summary once the career is in it: the table of the settings
+   * version the career played on, which may no longer be the current one.
+   */
+  onRanking?: (settingsVersion: number) => void;
 }) {
   const { state, reload } = useGame();
 

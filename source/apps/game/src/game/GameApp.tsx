@@ -20,6 +20,8 @@ export function GameApp() {
   const { streamerMode, setStreamerMode } = useGame();
   const [view, setView] = useState<View>('menu');
   // The first screen is not "moved to", so it does not take the focus.
+  // The ranking table to open: the current one, or the one of a career just submitted.
+  const [rankingVersion, setRankingVersion] = useState<number | undefined>();
   const [navigated, setNavigated] = useState(false);
   const [entryAccepted, setEntryAccepted] = useState(readEntryAccepted);
 
@@ -36,7 +38,10 @@ export function GameApp() {
           onContinue={() => go('playing')}
           onNewCareer={() => go('newCareer')}
           onSettings={() => go('settings')}
-          onRanking={() => go('ranking')}
+          onRanking={() => {
+            setRankingVersion(undefined);
+            go('ranking');
+          }}
         />
       )}
       {view === 'newCareer' && (
@@ -50,13 +55,22 @@ export function GameApp() {
         <SettingsScreen focusTitle={navigated} onBack={() => go('menu')} />
       )}
       {view === 'ranking' && (
-        <RankingScreen focusTitle={navigated} onBack={() => go('menu')} />
+        <RankingScreen
+          focusTitle={navigated}
+          onBack={() => go('menu')}
+          {...(rankingVersion === undefined
+            ? {}
+            : { settingsVersion: rankingVersion })}
+        />
       )}
       {view === 'playing' && (
         <>
           <GameScreen
             onNewCareer={() => go('newCareer')}
-            onRanking={() => go('ranking')}
+            onRanking={(version) => {
+              setRankingVersion(version);
+              go('ranking');
+            }}
           />
           <Button variant="quiet" onClick={() => go('menu')}>
             Menu

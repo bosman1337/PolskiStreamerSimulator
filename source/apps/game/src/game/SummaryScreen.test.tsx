@@ -22,7 +22,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(onNewCareer?: () => void, onRanking?: () => void) {
+function setup(
+  onNewCareer?: () => void,
+  onRanking?: (settingsVersion: number) => void,
+) {
   return (
     <GameProvider>
       <GameScreen
@@ -217,7 +220,8 @@ describe('SummaryScreen', () => {
       .setup({ delay: null })
       .click(within(region).getByRole('button', { name: 'Zobacz ranking' }));
 
-    expect(onRanking).toHaveBeenCalledTimes(1);
+    // The table of the settings the career played on, not necessarily the current one.
+    expect(onRanking).toHaveBeenCalledWith(1);
   });
 
   it('asks for a nick before sending anything', async () => {
