@@ -66,7 +66,7 @@ interface AdminContentTimes {
  * it, kept as it was then, so it stays after the admin is removed. `null` for an item written
  * before the author was kept. The API writes it; it is not part of any body.
  */
-interface AdminContentAuthor {
+export interface AdminContentAuthor {
   updatedByLogin: string | null;
 }
 

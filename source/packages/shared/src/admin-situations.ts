@@ -1,3 +1,4 @@
+import type { AdminContentAuthor } from './admin-content.js';
 import type { ChoiceId, IsoDateTime } from './common.js';
 import type { NoRollChoice, RolledChoice, Situation } from './content.js';
 
@@ -49,19 +50,20 @@ export const ADMIN_SITUATION_LIMITS = {
 } as const;
 
 /**
- * A situation as the panel sees it: the shape the game reads, plus its state. A removed
+ * A situation as the panel sees it: the shape the game reads, plus its state and the login of
+ * the admin who changed it last (`updatedByLogin`, set by every call that writes it). A removed
  * situation is `hidden`: it stays in the database, as the career log refers to it
  * (docs/08-tech.md). Neither a hidden nor a disabled situation is drawn.
  */
-export interface AdminSituation extends Situation {
+export interface AdminSituation extends Situation, AdminContentAuthor {
   hidden: boolean;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }
 
 /**
- * A situation in the list: what the filters and the coverage view need, without its texts
- * and choices. The panel filters the list itself.
+ * A situation in the list: what the filters and the coverage view need, and who changed it
+ * last, without its texts and choices. The panel filters the list itself.
  */
 export type AdminSituationSummary = Omit<
   AdminSituation,
