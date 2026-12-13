@@ -6,6 +6,7 @@ import { careerAt } from '../test/career';
 import { api, gameConfig } from '../test/config';
 import { bodyOf, callsOf, headersOf, routeFetch } from '../test/fetch';
 import { GameProvider } from './GameProvider';
+import { useGame } from './useGame';
 import { NewCareerScreen } from './NewCareerScreen';
 import { CAREER_TOKEN_KEY, STREAMER_MODE_KEY } from './storage';
 
@@ -220,6 +221,75 @@ describe('NewCareerScreen', () => {
 
     const draw = callsOf(fetchMock).indexOf('GET /api/nickname');
     expect(headersOf(fetchMock, draw)['x-streamer-mode']).toBe('1');
+  });
+
+  it('asks for the masked starting points when streamer-friendly mode is on', async () => {
+    window.localStorage.setItem(STREAMER_MODE_KEY, '1');
+    const fetchMock = stubApi({
+      'GET /api/config': (init) =>
+        api.ok({
+          ...gameConfig,
+          startingPoints: gameConfig.startingPoints.map((point) => ({
+            ...point,
+            name:
+              (init.headers as Record<string, string> | undefined)?.[
+                'x-streamer-mode'
+              ] === '1'
+                ? 'K****** w domu'
+                : 'Kabanos w domu',
+          })),
+        }),
+    });
+    render(setup().ui);
+
+    await nicknameField();
+
+    expect(
+      headersOf(fetchMock, callsOf(fetchMock).indexOf('GET /api/config'))[
+        'x-streamer-mode'
+      ],
+    ).toBe('1');
+    expect(screen.getAllByText(/K\*{6} w domu/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Kabanos w domu/)).toBeNull();
+  });
+
+  it('asks for the starting points again when the mode is switched on', async () => {
+    const fetchMock = stubApi({
+      'GET /api/config': (init) =>
+        api.ok({
+          ...gameConfig,
+          startingPoints: gameConfig.startingPoints.map((point) => ({
+            ...point,
+            name:
+              (init.headers as Record<string, string> | undefined)?.[
+                'x-streamer-mode'
+              ] === '1'
+                ? 'K****** w domu'
+                : 'Kabanos w domu',
+          })),
+        }),
+    });
+    function Switcher() {
+      const { setStreamerMode } = useGame();
+      return <button onClick={() => setStreamerMode(true)}>Maskuj</button>;
+    }
+    render(
+      <GameProvider>
+        <Switcher />
+        <NewCareerScreen onBack={vi.fn()} onStarted={vi.fn()} />
+      </GameProvider>,
+    );
+    await screen.findAllByText(/Kabanos w domu/);
+
+    await userEvent.setup({ delay: null }).click(screen.getByText('Maskuj'));
+
+    expect(
+      (await screen.findAllByText(/K\*{6} w domu/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/Kabanos w domu/)).toBeNull();
+    expect(
+      callsOf(fetchMock).filter((call) => call === 'GET /api/config'),
+    ).toHaveLength(2);
   });
 
   it('shows that a career in progress will be replaced', async () => {
