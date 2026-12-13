@@ -143,8 +143,9 @@ These fill gaps in the documents.
     missing names are drawn:
     - by `drawCast`, with the kept cast as its start, so the kept names never change;
     - with a random source seeded from the career and the status (the API uses a hash
-      of the two ids), and with the phrases in a fixed order (by id). Every view then
-      draws the same names, as long as the phrases stay the same;
+      of the two ids), and with the phrases in a fixed order: by text, then by id, the
+      order in which the API reads them. Every view then draws the same names, as long
+      as the phrases stay the same;
     - without the mode: masking comes after the draw, as for every side character
       (call 4), so the mode never changes who is named.
 
