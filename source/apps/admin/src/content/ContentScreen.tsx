@@ -24,6 +24,13 @@ export interface Notice {
   severity: 'success' | 'warning' | 'error';
 }
 
+/** What every content item has for the screen: the id, and who made the last change. */
+export interface ContentItem {
+  id: string;
+  /** The login of the admin who changed it last; null before the author was kept. */
+  updatedByLogin: string | null;
+}
+
 export interface ContentColumn<Item> {
   header: string;
   render: (item: Item) => ReactNode;
@@ -38,7 +45,7 @@ export interface ContentFormProps<Item> {
   onClose: () => void;
 }
 
-export interface ContentScreenProps<Item extends { id: string }> {
+export interface ContentScreenProps<Item extends ContentItem> {
   /** The heading of the screen. */
   title: string;
   intro?: ReactNode;
@@ -69,7 +76,7 @@ type Editing<Item> = { kind: 'closed' } | { kind: 'form'; item: Item | null };
  * remove, each form in its own window. A kind brings its columns and its form; loading,
  * errors, the empty list, the confirmation and the notices are done here.
  */
-export function ContentScreen<Item extends { id: string }>(
+export function ContentScreen<Item extends ContentItem>(
   props: ContentScreenProps<Item>,
 ) {
   const { title, intro, path } = props;
@@ -141,7 +148,7 @@ export function ContentScreen<Item extends { id: string }>(
   );
 }
 
-function ContentTable<Item extends { id: string }>({
+function ContentTable<Item extends ContentItem>({
   items,
   title,
   path,
@@ -253,6 +260,9 @@ function ContentTable<Item extends { id: string }>({
                       {header}
                     </TableCell>
                   ))}
+                  <TableCell component="th" scope="col">
+                    Zmienił
+                  </TableCell>
                   {hiding && (
                     <TableCell component="th" scope="col">
                       Stan
@@ -269,6 +279,7 @@ function ContentTable<Item extends { id: string }>({
                     {columns.map(({ header, render }) => (
                       <TableCell key={header}>{render(item)}</TableCell>
                     ))}
+                    <TableCell>{item.updatedByLogin}</TableCell>
                     {hiding && (
                       <TableCell>
                         {hiding.isHidden(item) ? 'Ukryty' : 'Aktywny'}
