@@ -67,6 +67,30 @@ refusals of the guard have it too): `/api/admin/nickname-phrases`, `/chat-messag
   stays good, so saving unchanged or moving an effect creates no reference.
 - Every list is sorted in the Polish alphabet (`Intl.Collator('pl')`), then by id.
 
+## Admin settings (`src/admin-settings/`)
+
+The calls, the checks and the errors are in
+[docs/17-admin-settings.md](../../../docs/17-admin-settings.md), the types and limits in `@pss/shared`
+(`admin-settings.ts`, and `SUBSCRIPTIONS_MAX`, `MONEY_MIN`, `MONEY_MAX` in `rules.ts`).
+`AdminSettingsModule` has `/api/admin/settings/gameplay` (the current version, `POST` saves a new
+one), `/gameplay/versions` and `/other`, for the superadmin only (`@Roles('superadmin')` on the
+controller) and with `Cache-Control: no-store`, as the content API. What the module keeps:
+
+- A version is never edited. A save runs in one transaction under its own advisory lock (7304): it
+  reads the newest version, answers 200 with it when the settings are the same, 409 when
+  `basedOnVersion` is behind, and otherwise inserts the next row with the superadmin's id and login.
+  The game reads the newest row, so a career started before keeps the version it points to.
+- `gameplay-settings.schemas.ts` checks the whole settings: strict at every level, whole numbers,
+  the bounds of the docs, and the rules that join fields (the prices and modifiers of each level, the
+  levels of the starting points, unique ids and names, the bankruptcy limit of RUL-2 rule 3 and the
+  highest possible score of RUL-6, computed in `highest-score.ts`, against `int4`).
+- `PUT other` takes the lock of the nickname phrase writes (7301) before it reads the stored values,
+  so two saves run one after the other and the limits are checked as they end up. When a nickname
+  limit changes, `nickname-limits.ts` checks it against the phrases (409). A phrase write checks the
+  same from its side after the same lock (`nickname-phrases.service.ts`, 400 on `text`): at most the
+  longest nickname minus two, and with `_` and the shortest phrase of the other kind at least the
+  shortest one. Only a value that changes is written, with the login.
+
 ## Game API: the start of a career (`src/game/`)
 
 The calls are in [docs/08-tech.md](../../../docs/08-tech.md), the types in `@pss/shared`

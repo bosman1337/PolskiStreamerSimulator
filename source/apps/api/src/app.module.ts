@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminContentModule } from './admin-content/admin-content.module.js';
+import { AdminSettingsModule } from './admin-settings/admin-settings.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
@@ -14,6 +15,7 @@ import { HttpModule } from './http/http.module.js';
     HttpModule,
     AdminModule,
     AdminContentModule,
+    AdminSettingsModule,
     GameModule,
   ],
   controllers: [HealthController],
