@@ -35,6 +35,8 @@ const GAME_ORIGIN = 'https://game.example.test';
 const PHRASES = '/api/admin/nickname-phrases';
 const CHAT = '/api/admin/chat-messages';
 const WORDS = '/api/admin/masked-words';
+const STATUSES = '/api/admin/statuses';
+const SPONSORS = '/api/admin/sponsors';
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
 let database: IsolatedDatabase;
@@ -91,6 +93,8 @@ beforeEach(async () => {
   await sql.query('DELETE FROM nickname_phrases');
   await sql.query('DELETE FROM chat_messages');
   await sql.query('DELETE FROM masked_words');
+  await sql.query('DELETE FROM sponsors');
+  await sql.query('DELETE FROM statuses');
   await sql.query(
     `UPDATE other_settings SET value = '20'::jsonb WHERE key = 'nicknameMaxLength'`,
   );
@@ -170,7 +174,7 @@ async function addPhrase(text: string, kind: 'beginning' | 'ending') {
 }
 
 describe('who may call the content API', () => {
-  const collections = [PHRASES, CHAT, WORDS];
+  const collections = [PHRASES, CHAT, WORDS, STATUSES, SPONSORS];
 
   it('refuses a call without a session with 401', async () => {
     for (const path of collections) {
@@ -219,6 +223,8 @@ describe('who may call the content API', () => {
       expect((await as(cookie).get(PHRASES)).status).toBe(200);
       expect((await as(cookie).get(CHAT)).status).toBe(200);
       expect((await as(cookie).get(WORDS)).status).toBe(200);
+      expect((await as(cookie).get(STATUSES)).status).toBe(200);
+      expect((await as(cookie).get(SPONSORS)).status).toBe(200);
     }
     const created = await as(helper).post(WORDS, { word: 'dzik', stem: false });
     expect(created.status).toBe(201);
@@ -753,5 +759,449 @@ describe('masked words', () => {
       'ćma',
       'żaba',
     ]);
+  });
+});
+
+const WEEKLY = [{ kind: 'weeklyPayment', amount: 300 }];
+const GAIN = [{ kind: 'money', amount: 500 }];
+
+async function addStatus(
+  name: string,
+  effects: object[] = WEEKLY,
+): Promise<string> {
+  const created = await as(owner).post(STATUSES, {
+    name,
+    description: '',
+    effects,
+  });
+  expect(created.status, name).toBe(201);
+  return idOf(created);
+}
+
+async function addSponsor(
+  name: string,
+  effects: object[] = GAIN,
+): Promise<string> {
+  const created = await as(owner).post(SPONSORS, {
+    name,
+    description: '',
+    odklejka: { from: 0, to: 100 },
+    effects,
+  });
+  expect(created.status, name).toBe(201);
+  return idOf(created);
+}
+
+describe.each([
+  { kind: 'status', path: STATUSES, add: addStatus },
+  { kind: 'sponsor', path: SPONSORS, add: addSponsor },
+])('hiding and restoring a $kind', ({ path, add }) => {
+  it('hides instead of removing, and keeps the item readable and editable', async () => {
+    const api = as(owner);
+    const id = await add('Zbanowany');
+    expect((await api.get(`${path}/${id}`)).body).toMatchObject({
+      hidden: false,
+    });
+
+    expect((await api.delete(`${path}/${id}`)).status).toBe(204);
+    const hidden = await api.get(`${path}/${id}`);
+    expect(hidden.status).toBe(200);
+    expect(hidden.body).toMatchObject({ id, name: 'Zbanowany', hidden: true });
+    expect(itemsOf(await api.get(path)).map((item) => item.hidden)).toEqual([
+      true,
+    ]);
+    const rows = await sql.query(
+      `SELECT deleted_at FROM ${path.endsWith('statuses') ? 'statuses' : 'sponsors'}`,
+    );
+    expect(rows.rows).toHaveLength(1);
+
+    // A second DELETE of a hidden item is 204 again, and keeps the time it was hidden.
+    const first = await sql.query(
+      `SELECT deleted_at FROM ${path.endsWith('statuses') ? 'statuses' : 'sponsors'}`,
+    );
+    expect((await api.delete(`${path}/${id}`)).status).toBe(204);
+    const second = await sql.query(
+      `SELECT deleted_at FROM ${path.endsWith('statuses') ? 'statuses' : 'sponsors'}`,
+    );
+    expect(second.rows).toEqual(first.rows);
+
+    expect((await api.delete(`${path}/${MISSING_ID}`)).status).toBe(404);
+    expect((await api.delete(`${path}/abc`)).status).toBe(404);
+  });
+
+  it('restores, and answers a restore of an item that is not hidden as it is', async () => {
+    const api = as(owner);
+    const id = await add('Zbanowany');
+    const visible = await api.post(`${path}/${id}/restore`, {});
+    expect(visible.status).toBe(200);
+    expect(visible.body).toMatchObject({ id, hidden: false });
+
+    await api.delete(`${path}/${id}`);
+    const restored = await api.post(`${path}/${id}/restore`, {});
+    expect(restored.status).toBe(200);
+    expect(restored.body).toMatchObject({ id, hidden: false });
+    expect((await api.get(`${path}/${id}`)).body).toMatchObject({
+      hidden: false,
+    });
+
+    expect((await api.post(`${path}/${MISSING_ID}/restore`, {})).status).toBe(
+      404,
+    );
+    expect((await api.post(`${path}/abc/restore`, {})).status).toBe(404);
+  });
+
+  it('keeps names unique among the items that are not hidden, whatever the case', async () => {
+    const api = as(owner);
+    const first = await add('Zbanowany');
+    const body = (name: string) =>
+      path === STATUSES
+        ? { name, description: '', effects: WEEKLY }
+        : {
+            name,
+            description: '',
+            odklejka: { from: 0, to: 100 },
+            effects: GAIN,
+          };
+
+    for (const name of ['Zbanowany', 'zbanowany', 'ZBANOWANY']) {
+      const response = await api.post(path, body(name));
+      expect(response.status, name).toBe(409);
+      expect(errorOf(response)).toBe('conflict');
+    }
+    const other = await add('Wolny');
+    expect((await api.put(`${path}/${other}`, body('zbanowany'))).status).toBe(
+      409,
+    );
+    // Its own name again, in another case, is fine.
+    expect((await api.put(`${path}/${first}`, body('ZBANOWANY'))).status).toBe(
+      200,
+    );
+
+    // A hidden item does not hold its name: the name can be used again, and then the first
+    // cannot come back until the name is free.
+    await api.delete(`${path}/${first}`);
+    const again = await api.post(path, body('ZBANOWANY'));
+    expect(again.status).toBe(201);
+    const refused = await api.post(`${path}/${first}/restore`, {});
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused)).toBe('conflict');
+    // A hidden item can be edited whatever the name; the check is on the way back.
+    expect((await api.put(`${path}/${first}`, body('ZBANOWANY'))).status).toBe(
+      200,
+    );
+    expect((await api.get(`${path}/${first}`)).body).toMatchObject({
+      hidden: true,
+    });
+    await api.delete(`${path}/${idOf(again)}`);
+    expect((await api.post(`${path}/${first}/restore`, {})).status).toBe(200);
+  });
+
+  it('lets one of two simultaneous calls take a name', async () => {
+    const api = as(owner);
+    const body =
+      path === STATUSES
+        ? { name: 'Ten sam', description: '', effects: WEEKLY }
+        : {
+            name: 'Ten sam',
+            description: '',
+            odklejka: { from: 0, to: 100 },
+            effects: GAIN,
+          };
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => api.post(path, body)),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([
+      201, 409, 409, 409, 409,
+    ]);
+  });
+
+  it('sorts the list in the Polish alphabet', async () => {
+    for (const name of ['Żaba', 'Ćma', 'Cyk']) await add(name);
+    expect(itemsOf(await as(owner).get(path)).map((item) => item.name)).toEqual(
+      ['Cyk', 'Ćma', 'Żaba'],
+    );
+  });
+
+  it('answers an unknown id, or one that is no id, with 404', async () => {
+    for (const id of [MISSING_ID, 'abc']) {
+      expect((await as(owner).get(`${path}/${id}`)).status).toBe(404);
+    }
+  });
+});
+
+describe('statuses', () => {
+  const status = {
+    name: 'Konto na platformie dla dorosłych',
+    description: '{{gracz:Zarejestrowany|Zarejestrowana}} na stałe.',
+    effects: [
+      { kind: 'weeklyPayment', amount: 800 },
+      { kind: 'growth', percent: 25 },
+    ],
+  };
+
+  it('adds, reads and edits a status', async () => {
+    const api = as(owner);
+    const created = await api.post(STATUSES, status);
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      ...status,
+      id: idOf(created),
+      hidden: false,
+    });
+    const body = created.body as { createdAt: string; updatedAt: string };
+    expect(new Date(body.createdAt).toISOString()).toBe(body.createdAt);
+
+    const id = idOf(created);
+    expect((await api.get(`${STATUSES}/${id}`)).body).toEqual(created.body);
+
+    const edited = await api.put(`${STATUSES}/${id}`, {
+      name: 'Partner',
+      description: '',
+      effects: [],
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({
+      id,
+      name: 'Partner',
+      description: '',
+      effects: [],
+    });
+    expect(
+      new Date((edited.body as { updatedAt: string }).updatedAt).getTime(),
+    ).toBeGreaterThanOrEqual(new Date(body.updatedAt).getTime());
+    expect((await api.put(`${STATUSES}/${MISSING_ID}`, status)).status).toBe(
+      404,
+    );
+  });
+
+  it('takes the weekly effects only, and at most twenty', async () => {
+    const api = as(owner);
+    for (const effects of [
+      [{ kind: 'money', amount: 5 }],
+      [{ kind: 'grantStatus', statusId: MISSING_ID }],
+      [{ kind: 'endCareer' }],
+      [{ kind: 'growth', percent: 0 }],
+      [{ kind: 'weeklyPayment', amount: 5, weeks: 4 }],
+      Array.from({ length: 21 }, () => ({ kind: 'growth', percent: 1 })),
+    ]) {
+      const response = await api.post(STATUSES, { ...status, effects });
+      expect(response.status, JSON.stringify(effects).slice(0, 60)).toBe(400);
+      expect(
+        detailsOf(response).some((path) => path.startsWith('effects')),
+      ).toBe(true);
+    }
+    const twenty = Array.from({ length: 20 }, () => ({
+      kind: 'growth',
+      percent: 1,
+    }));
+    expect(
+      (await api.post(STATUSES, { ...status, effects: twenty })).status,
+    ).toBe(201);
+  });
+
+  it('checks the texts: no placeholder in the name, the known ones in the description', async () => {
+    const api = as(owner);
+    const cases: [object, string][] = [
+      [{ ...status, name: 'Dla {{gracz}}' }, 'name'],
+      [{ ...status, name: '' }, 'name'],
+      [{ ...status, name: 'a'.repeat(61) }, 'name'],
+      [{ ...status, description: '{{nazwa4}}' }, 'description'],
+      [{ ...status, description: '{{gracz' }, 'description'],
+      [{ ...status, description: 'a'.repeat(501) }, 'description'],
+      [{ ...status, description: 'dwie\nlinie' }, 'description'],
+      [{ ...status, extra: true }, ''],
+      [{ name: 'Bez opisu', effects: [] }, 'description'],
+    ];
+    for (const [body, path] of cases) {
+      const response = await api.post(STATUSES, body);
+      expect(response.status, JSON.stringify(body).slice(0, 80)).toBe(400);
+      expect(detailsOf(response)).toContain(path);
+      expect(JSON.stringify(response.body)).not.toContain('nazwa4');
+    }
+    expect(
+      (
+        await api.post(STATUSES, {
+          ...status,
+          name: 'a'.repeat(60),
+          description: '{{nazwa}} {{nazwa2}} {{nazwa3}} {{gracz}}',
+        })
+      ).status,
+    ).toBe(201);
+  });
+});
+
+describe('sponsors', () => {
+  const sponsor = {
+    name: 'Kebab u Mietka',
+    description: 'Mietek stawia, {{nazwa}} patrzy.',
+    odklejka: { from: 10, to: 60 },
+    effects: [
+      { kind: 'money', amount: 1500 },
+      { kind: 'subscriptionsPercent', percent: -5, minimum: 10 },
+      { kind: 'equipment', item: 'microphone', levels: -1 },
+    ],
+  };
+
+  it('adds, reads and edits a sponsor', async () => {
+    const api = as(owner);
+    const created = await api.post(SPONSORS, sponsor);
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      ...sponsor,
+      id: idOf(created),
+      hidden: false,
+    });
+    const id = idOf(created);
+    expect((await api.get(`${SPONSORS}/${id}`)).body).toEqual(created.body);
+
+    const edited = await api.put(`${SPONSORS}/${id}`, {
+      ...sponsor,
+      odklejka: { from: 0, to: 100 },
+      effects: [{ kind: 'endCareer' }],
+    });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({
+      id,
+      odklejka: { from: 0, to: 100 },
+      effects: [{ kind: 'endCareer' }],
+    });
+    expect((await api.put(`${SPONSORS}/${MISSING_ID}`, sponsor)).status).toBe(
+      404,
+    );
+  });
+
+  it('needs an effect, a range, and no duration on an effect', async () => {
+    const api = as(owner);
+    const cases: [object, string][] = [
+      [{ ...sponsor, effects: [] }, 'effects'],
+      [{ ...sponsor, odklejka: { from: 60, to: 10 } }, 'odklejka.to'],
+      [{ ...sponsor, odklejka: { from: -1, to: 10 } }, 'odklejka.from'],
+      [{ ...sponsor, odklejka: undefined }, 'odklejka'],
+      [
+        { ...sponsor, effects: [{ kind: 'growth', percent: 50, weeks: 4 }] },
+        'effects.0',
+      ],
+      [
+        {
+          ...sponsor,
+          effects: [{ kind: 'equipment', item: 'chair', levels: 1 }],
+        },
+        'effects.0',
+      ],
+      [{ ...sponsor, name: 'Dla {{gracz}}' }, 'name'],
+      [{ ...sponsor, description: '{{zły}}' }, 'description'],
+    ];
+    for (const [body, path] of cases) {
+      const response = await api.post(SPONSORS, body);
+      expect(response.status, JSON.stringify(body).slice(0, 80)).toBe(400);
+      expect(
+        detailsOf(response).some(
+          (entry) => entry === path || entry.startsWith(`${path}.`),
+        ),
+        detailsOf(response).join(),
+      ).toBe(true);
+    }
+  });
+
+  it('wants the status of a grantStatus to exist and not to be hidden', async () => {
+    const api = as(owner);
+    const shown = await addStatus('Widoczny');
+    const hidden = await addStatus('Ukryty');
+    await api.delete(`${STATUSES}/${hidden}`);
+
+    const granting = (...ids: string[]) => ({
+      ...sponsor,
+      effects: [
+        { kind: 'money', amount: 5 },
+        ...ids.map((statusId) => ({ kind: 'grantStatus', statusId })),
+      ],
+    });
+
+    expect((await api.post(SPONSORS, granting(shown))).status).toBe(201);
+    for (const [ids, path] of [
+      [[MISSING_ID], 'effects.1.statusId'],
+      [[hidden], 'effects.1.statusId'],
+      [[shown, hidden], 'effects.2.statusId'],
+    ] as const) {
+      const response = await api.post(SPONSORS, {
+        ...granting(...ids),
+        name: `Inny ${ids.length}${path}`,
+      });
+      expect(response.status, path).toBe(400);
+      expect(detailsOf(response)).toEqual([path]);
+    }
+    // An upper case id names the same status, and is stored in lower case: the game looks a
+    // status up by the exact id.
+    const upper = await api.post(SPONSORS, {
+      ...granting(shown.toUpperCase()),
+      name: 'Wielkie litery',
+    });
+    expect(upper.status).toBe(201);
+    expect((upper.body as { effects: object[] }).effects[1]).toEqual({
+      kind: 'grantStatus',
+      statusId: shown,
+    });
+    const stored = await sql.query(
+      'SELECT effects FROM sponsors WHERE id = $1',
+      [idOf(upper)],
+    );
+    expect(JSON.stringify(stored.rows[0])).toContain(shown);
+    expect(JSON.stringify(stored.rows[0])).not.toContain(shown.toUpperCase());
+  });
+
+  it('checks a grantStatus on a set: a reference the item had already stays good', async () => {
+    const api = as(owner);
+    const status = await addStatus('Zbanowany');
+    const other = await addStatus('Inny');
+    const created = await api.post(SPONSORS, {
+      ...sponsor,
+      effects: [
+        { kind: 'grantStatus', statusId: status },
+        { kind: 'money', amount: 5 },
+      ],
+    });
+    const id = idOf(created);
+    await api.delete(`${STATUSES}/${status}`);
+    await api.delete(`${STATUSES}/${other}`);
+
+    const put = (effects: object[]) =>
+      api.put(`${SPONSORS}/${id}`, { ...sponsor, effects });
+    // Saved again unchanged, with the effects moved, or with the same reference twice.
+    expect(
+      (
+        await put([
+          { kind: 'grantStatus', statusId: status },
+          { kind: 'money', amount: 5 },
+        ])
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await put([
+          { kind: 'money', amount: 5 },
+          { kind: 'grantStatus', statusId: status },
+        ])
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await put([
+          { kind: 'grantStatus', statusId: status },
+          { kind: 'grantStatus', statusId: status },
+        ])
+      ).status,
+    ).toBe(200);
+    // A reference to another hidden status is a new one.
+    const refused = await put([
+      { kind: 'grantStatus', statusId: status },
+      { kind: 'grantStatus', statusId: other },
+    ]);
+    expect(refused.status).toBe(400);
+    expect(detailsOf(refused)).toEqual(['effects.1.statusId']);
+    // Dropping the reference is fine, and then it counts as new.
+    expect((await put([{ kind: 'money', amount: 5 }])).status).toBe(200);
+    expect(
+      (await put([{ kind: 'grantStatus', statusId: status }])).status,
+    ).toBe(400);
   });
 });

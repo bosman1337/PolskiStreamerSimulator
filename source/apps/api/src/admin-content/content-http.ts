@@ -17,7 +17,8 @@ export function conflict(message: string): ApiException {
   return new ApiException(HttpStatus.CONFLICT, 'conflict', message);
 }
 
-const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The `:id` of a route. A value that is not an id cannot name an item, so it is a 404. */
 export class ContentIdPipe implements PipeTransform<string, string> {
