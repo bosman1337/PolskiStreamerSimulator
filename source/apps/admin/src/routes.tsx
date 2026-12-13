@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
+import { ChatMessagesPage } from './pages/ChatMessagesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
@@ -26,6 +27,12 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Frazy do ksywek',
     roles: EVERYONE,
     element: <NicknamePhrasesPage />,
+  },
+  {
+    path: '/wiadomosci-czatu',
+    label: 'Wiadomości czatu',
+    roles: EVERYONE,
+    element: <ChatMessagesPage />,
   },
   {
     path: '/zakazane-slowa',
