@@ -273,6 +273,9 @@ describe('RankingEntryPage', () => {
     ).toBeTruthy();
     expect(await screen.findByText(/Usunięty przez ala/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Przywróć wpis' })).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Przywróć wpis' }),
+    );
   });
 
   it('brings a removed entry back', async () => {
@@ -302,6 +305,9 @@ describe('RankingEntryPage', () => {
       await screen.findByText(/Wpis „KrólKebaba” wrócił do rankingu/),
     ).toBeTruthy();
     expect(await screen.findByText(/Miejsce 2 w tabeli/)).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Usuń wpis' }),
+    );
   });
 
   it('says what happened when the removal or the restore fails', async () => {

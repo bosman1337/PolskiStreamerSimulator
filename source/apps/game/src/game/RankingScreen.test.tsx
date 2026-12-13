@@ -233,6 +233,9 @@ describe('RankingScreen', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Tej tabeli nie ma',
     );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Pokaż aktualny ranking' }),
+    );
 
     await user.click(
       screen.getByRole('button', { name: 'Pokaż aktualny ranking' }),
