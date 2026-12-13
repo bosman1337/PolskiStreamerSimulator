@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminAccountsModule } from './admin-accounts/admin-accounts.module.js';
 import { AdminContentModule } from './admin-content/admin-content.module.js';
 import { AdminSettingsModule } from './admin-settings/admin-settings.module.js';
 import { AdminModule } from './admin/admin.module.js';
@@ -14,6 +15,7 @@ import { HttpModule } from './http/http.module.js';
     DatabaseModule,
     HttpModule,
     AdminModule,
+    AdminAccountsModule,
     AdminContentModule,
     AdminSettingsModule,
     GameModule,

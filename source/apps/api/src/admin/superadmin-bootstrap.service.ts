@@ -64,6 +64,20 @@ export class SuperadminBootstrap implements OnApplicationBootstrap {
       select: { id: true },
     });
 
+    // The login of the environment may be held by an admin account (docs/22-admin-accounts.md,
+    // "The environment's superadmin and the admins"): neither the creation nor the reset can
+    // give it to the superadmin then, and trying would fail on the unique login at every login.
+    // Only a reset and a missing superadmin need the login, so only they are checked.
+    if (wanted !== null && (existing === null || wanted.reset)) {
+      if (await this.heldByAnAdmin(wanted.login)) {
+        const message =
+          'SUPERADMIN_LOGIN is the login of an admin account: the superadmin is left as it is. Use another login, or remove that admin';
+        if (this.config.production) throw new SuperadminSetupError(message);
+        this.logger.warn(message);
+        return;
+      }
+    }
+
     if (existing === null) {
       if (wanted === null) {
         const message =
@@ -107,5 +121,14 @@ export class SuperadminBootstrap implements OnApplicationBootstrap {
         'SUPERADMIN_RESET is true: the superadmin password was restored and a change is forced. Remove SUPERADMIN_RESET and deploy again',
       );
     }
+  }
+
+  /** An account with this login that is not the superadmin's. */
+  private async heldByAnAdmin(login: string): Promise<boolean> {
+    const holder = await this.database.client.admin.findUnique({
+      where: { login },
+      select: { role: true },
+    });
+    return holder !== null && holder.role !== 'superadmin';
   }
 }

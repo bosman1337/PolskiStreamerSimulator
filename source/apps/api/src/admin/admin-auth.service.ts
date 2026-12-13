@@ -80,17 +80,28 @@ export class AdminAuthService {
       throw await this.failedLogin(admin);
     }
 
-    if (admin.failedLogins > 0 || admin.lockedUntil !== null) {
-      await client.admin.update({
-        where: { id: admin.id },
-        data: { failedLogins: 0, lockedUntil: null },
-      });
-    }
     await this.sessions.deleteExpired();
-    return {
-      session: toAdminSession(admin),
-      issued: await this.sessions.create(admin.id),
-    };
+    // The rest holds the row on the hash that was verified (docs/22-admin-accounts.md, "Races
+    // with the account's own calls"): a reset or a removal that came after the password was read
+    // leaves no row, so no session is made out of the old password, and the foreign key of the
+    // session is never met by a removed account.
+    const issued = await client.$transaction(async (tx) => {
+      const held = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "admins"
+        WHERE "id" = ${admin.id}::uuid AND "password_hash" = ${admin.passwordHash}
+        FOR UPDATE`;
+      if (held.length === 0) return null;
+      if (admin.failedLogins > 0 || admin.lockedUntil !== null) {
+        await tx.admin.update({
+          where: { id: admin.id },
+          data: { failedLogins: 0, lockedUntil: null },
+        });
+      }
+      return this.sessions.create(admin.id, tx);
+    });
+    // Not a failed login: the password was right when it was read.
+    if (issued === null) throw invalidCredentials();
+    return { session: toAdminSession(admin), issued };
   }
 
   /**
@@ -160,22 +171,27 @@ export class AdminAuthService {
     if (problem !== null) throw badNewPassword(problem);
 
     const passwordHash = await this.passwords.hash(newPassword);
-    const { updated, issued } = await this.database.client.$transaction(
-      async (tx) => {
-        const updated = await tx.admin.update({
-          where: { id: admin.id },
-          data: {
-            passwordHash,
-            mustChangePassword: false,
-            failedLogins: 0,
-            lockedUntil: null,
-          },
-        });
-        await tx.adminSession.deleteMany({ where: { adminId: admin.id } });
-        return { updated, issued: await this.sessions.create(admin.id, tx) };
-      },
-    );
-    return { session: toAdminSession(updated), issued };
+    // Only on the hash that was verified: a reset or a removal that came meanwhile ended the
+    // session of the caller, and must not be undone by this write (docs/22-admin-accounts.md).
+    const issued = await this.database.client.$transaction(async (tx) => {
+      const { count } = await tx.admin.updateMany({
+        where: { id: admin.id, passwordHash: admin.passwordHash },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          failedLogins: 0,
+          lockedUntil: null,
+        },
+      });
+      if (count === 0) return null;
+      await tx.adminSession.deleteMany({ where: { adminId: admin.id } });
+      return this.sessions.create(admin.id, tx);
+    });
+    if (issued === null) throw unauthorized();
+    return {
+      session: toAdminSession({ ...admin, mustChangePassword: false }),
+      issued,
+    };
   }
 
   /** Whether a session cookie should be marked Secure (production runs on HTTPS only). */

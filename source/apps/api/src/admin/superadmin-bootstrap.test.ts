@@ -13,8 +13,14 @@ import {
 
 const findFirst = vi.fn();
 const createMany = vi.fn();
+const findUnique = vi.fn();
+const update = vi.fn();
 const database = {
-  client: { admin: { findFirst, createMany } },
+  client: {
+    admin: { findFirst, createMany, findUnique, update },
+    adminSession: { deleteMany: vi.fn() },
+    $transaction: vi.fn(),
+  },
 } as unknown as DatabaseService;
 const passwords = {
   hash: vi.fn(() => Promise.resolve('$argon2id$a-hash')),
@@ -37,6 +43,9 @@ const superadmin = {
 beforeEach(() => {
   findFirst.mockReset();
   createMany.mockReset();
+  findUnique.mockReset();
+  findUnique.mockResolvedValue(null);
+  update.mockReset();
   vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
 });
@@ -103,6 +112,45 @@ describe('SuperadminBootstrap', () => {
       expect.stringContaining('There is no superadmin'),
     );
     expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('stops the start in production when the login of the environment is an admin account, and says which variable', async () => {
+    findFirst.mockResolvedValue(null);
+    findUnique.mockResolvedValue({ role: 'admin' });
+
+    const start = bootstrapFor({ production: true, superadmin }).ensure();
+
+    await expect(start).rejects.toBeInstanceOf(SuperadminSetupError);
+    await expect(start).rejects.toThrow('SUPERADMIN_LOGIN');
+    await expect(start).rejects.not.toThrow(superadmin.login);
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('only warns outside production, and makes no superadmin and no reset', async () => {
+    findFirst.mockResolvedValue(null);
+    findUnique.mockResolvedValue({ role: 'admin' });
+
+    await bootstrapFor({ superadmin }).ensure();
+    findFirst.mockResolvedValue({ id: 'an-id' });
+    await bootstrapFor({
+      superadmin: { ...superadmin, reset: true },
+    }).ensure();
+
+    expect(Logger.prototype.warn).toHaveBeenCalledTimes(2);
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      expect.stringContaining('SUPERADMIN_LOGIN'),
+    );
+    expect(createMany).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('does not look at the login when the superadmin exists and no reset is asked', async () => {
+    findFirst.mockResolvedValue({ id: 'an-id' });
+    findUnique.mockResolvedValue({ role: 'admin' });
+
+    await bootstrapFor({ production: true, superadmin }).ensure();
+
+    expect(findUnique).not.toHaveBeenCalled();
   });
 
   it('does not make a superadmin when one exists, whatever the environment holds', async () => {
