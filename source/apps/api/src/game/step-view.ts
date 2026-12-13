@@ -14,6 +14,7 @@ import {
   type Gender,
   type MaskedWord,
   type OutcomeEffect,
+  type OutcomeStep,
   type PendingStep,
   type RankingSubmitted,
   type ResultTier,
@@ -41,7 +42,7 @@ import {
 import { blockersOf } from './choice-policy.js';
 import { effectViewOf } from './effect-view.js';
 import { upgradeAt } from './shop.js';
-import type { StoredStep } from './step-record.js';
+import type { StoredOutcome, StoredStep } from './step-record.js';
 
 // Turns a career row and its stored step into the CareerView the game draws
 // (docs/08-tech.md, "API"). Nothing here reads the database or draws: the same row, step and
@@ -277,6 +278,33 @@ function chatView(
   }));
 }
 
+/**
+ * The outcome of a choice as the player saw it: the texts filled with the nickname and the cast
+ * the step was made with. The moderation API shows the outcomes of a career's log with it
+ * (docs/23-admin-ranking.md), with no masked words.
+ */
+export function renderOutcome(
+  step: StoredOutcome,
+  input: ViewInput,
+): OutcomeStep {
+  const text = texts(input);
+  return {
+    kind: 'outcome',
+    choice: {
+      id: step.choice.id,
+      label: text.fill(step.choice.label, step.cast),
+    },
+    check: step.check,
+    text: text.fill(step.text, step.cast),
+    cost: step.cost,
+    effects: step.effects.map((effect) => storedEffectView(effect, text.name)),
+    before: step.before,
+    after: step.after,
+    ending: step.ending,
+    chat: chatView(step.chat, input),
+  };
+}
+
 function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
   const { step, settings } = input;
   const text = texts(input);
@@ -306,23 +334,7 @@ function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
         chat: chatView(step.chat, input),
       };
     case 'outcome':
-      return {
-        kind: 'outcome',
-        choice: {
-          id: step.choice.id,
-          label: text.fill(step.choice.label, step.cast),
-        },
-        check: step.check,
-        text: text.fill(step.text, step.cast),
-        cost: step.cost,
-        effects: step.effects.map((effect) =>
-          storedEffectView(effect, text.name),
-        ),
-        before: step.before,
-        after: step.after,
-        ending: step.ending,
-        chat: chatView(step.chat, input),
-      };
+      return renderOutcome(step, input);
     case 'betweenStreams':
       return {
         kind: 'betweenStreams',

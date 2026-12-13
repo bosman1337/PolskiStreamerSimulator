@@ -124,6 +124,7 @@ describe('SummaryScreen', () => {
         entryId: 'e1',
         nick: 'Kabanos 77',
         position: 7,
+        removed: false,
       },
     });
     submitted.revision = 4;
@@ -169,6 +170,7 @@ describe('SummaryScreen', () => {
               entryId: 'e1',
               nick: 'Szalony_Kabanos',
               position: 1234,
+              removed: false,
             },
           }),
         ),
@@ -209,6 +211,7 @@ describe('SummaryScreen', () => {
               entryId: 'e1',
               nick: 'Szalony_Kabanos',
               position: 3,
+              removed: false,
             },
           }),
         ),
@@ -277,6 +280,7 @@ describe('SummaryScreen', () => {
                   entryId: 'e1',
                   nick: 'Szalony_Kabanos',
                   position: 3,
+                  removed: false,
                 },
               }),
         );

@@ -169,6 +169,7 @@ describe('POST /api/careers/current/ranking', () => {
       entryId: expect.any(String),
       nick: 'Kabanos_Pro',
       position: 1,
+      removed: false,
     });
     expect(after.score).toEqual(summary.score);
     const rows = await entries();

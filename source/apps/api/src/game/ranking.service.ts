@@ -54,7 +54,11 @@ export class RankingService {
     return ahead + 1;
   }
 
-  /** The entry of a career, or null when it was not submitted. The nick is as it was stored. */
+  /**
+   * The entry of a career, or null when it was not submitted. The nick is as it was stored. A
+   * removed entry is returned too, marked `removed`, with the place it would have among the
+   * entries that are not removed (docs/23-admin-ranking.md).
+   */
   async entryOf(careerId: string): Promise<OwnEntry | null> {
     const entry = await this.database.client.rankingEntry.findUnique({
       where: { careerId },
@@ -64,6 +68,7 @@ export class RankingService {
         score: true,
         createdAt: true,
         settingsVersionId: true,
+        removedAt: true,
       },
     });
     if (entry === null) return null;
@@ -71,6 +76,7 @@ export class RankingService {
       entryId: entry.id,
       nick: entry.nick,
       position: await this.position(entry),
+      removed: entry.removedAt !== null,
     };
   }
 

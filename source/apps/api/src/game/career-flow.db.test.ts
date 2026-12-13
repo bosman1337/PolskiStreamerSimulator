@@ -270,6 +270,7 @@ describe('a whole career, from the start to the ranking', () => {
       entryId: expect.any(String),
       nick,
       position: 1,
+      removed: false,
     });
     const repeated = await player.post('ranking', { revision: 10, nick });
     expect(repeated.status).toBe(200);
