@@ -38,6 +38,7 @@ interface PhraseRow {
   id: string;
   text: string;
   kind: 'beginning' | 'ending';
+  updatedByLogin: string | null;
 }
 
 /** The listed masked words the text holds anywhere inside, whatever the case. */
@@ -70,13 +71,14 @@ export class NicknamePhrasesService {
       text: row.text,
       kind: row.kind,
       maskedWords: maskedWordsIn(row.text, words),
+      updatedByLogin: row.updatedByLogin,
     };
   }
 
   async list(): Promise<AdminContentList<AdminNicknamePhrase>> {
     const [rows, words] = await Promise.all([
       this.database.client.nicknamePhrase.findMany({
-        select: { id: true, text: true, kind: true },
+        select: { id: true, text: true, kind: true, updatedByLogin: true },
       }),
       this.maskedWordList(),
     ]);
@@ -90,7 +92,7 @@ export class NicknamePhrasesService {
   async get(id: string): Promise<AdminNicknamePhrase> {
     const row = await this.database.client.nicknamePhrase.findUnique({
       where: { id },
-      select: { id: true, text: true, kind: true },
+      select: { id: true, text: true, kind: true, updatedByLogin: true },
     });
     if (row === null) throw notFound();
     return this.view(row, await this.maskedWordList());
@@ -143,7 +145,7 @@ export class NicknamePhrasesService {
         await this.requireNew(tx, input);
         return tx.nicknamePhrase.create({
           data: { ...input, updatedByLogin: author },
-          select: { id: true, text: true, kind: true },
+          select: { id: true, text: true, kind: true, updatedByLogin: true },
         });
       })
       .catch(rethrowDuplicate);
@@ -170,7 +172,7 @@ export class NicknamePhrasesService {
         return tx.nicknamePhrase.update({
           where: { id },
           data: { ...input, updatedByLogin: author },
-          select: { id: true, text: true, kind: true },
+          select: { id: true, text: true, kind: true, updatedByLogin: true },
         });
       })
       .catch(rethrowDuplicate);

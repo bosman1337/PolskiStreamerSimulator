@@ -31,6 +31,7 @@ const SELECT = {
   createdAt: true,
   updatedAt: true,
   deletedAt: true,
+  updatedByLogin: true,
 } as const;
 
 interface SponsorRow {
@@ -43,6 +44,7 @@ interface SponsorRow {
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
+  updatedByLogin: string | null;
 }
 
 function view(row: SponsorRow): AdminSponsor {
@@ -55,6 +57,7 @@ function view(row: SponsorRow): AdminSponsor {
     hidden: row.deletedAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    updatedByLogin: row.updatedByLogin,
   };
 }
 

@@ -17,12 +17,23 @@ interface WordRow {
   id: string;
   word: string;
   isStem: boolean;
+  updatedByLogin: string | null;
 }
 
-const SELECT = { id: true, word: true, isStem: true } as const;
+const SELECT = {
+  id: true,
+  word: true,
+  isStem: true,
+  updatedByLogin: true,
+} as const;
 
 function view(row: WordRow): AdminMaskedWord {
-  return { id: row.id, word: row.word, stem: row.isStem };
+  return {
+    id: row.id,
+    word: row.word,
+    stem: row.isStem,
+    updatedByLogin: row.updatedByLogin,
+  };
 }
 
 function columns(input: AdminMaskedWordInput, author: string) {

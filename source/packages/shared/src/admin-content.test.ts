@@ -4,6 +4,7 @@ import type {
   AdminChatMessage,
   AdminChatMessageInput,
   AdminContentList,
+  AdminMaskedWord,
   AdminMaskedWordInput,
   AdminNicknamePhrase,
   AdminNicknamePhraseInput,
@@ -46,7 +47,16 @@ describe('admin content contract', () => {
     expectTypeOf<AdminStatus>().toMatchTypeOf<Status>();
     expectTypeOf<AdminSponsor>().toMatchTypeOf<Sponsor>();
     expectTypeOf<AdminNicknamePhrase>().toMatchTypeOf<NicknamePhrase>();
-    expectTypeOf<AdminChatMessage>().toEqualTypeOf<ChatMessage>();
+    expectTypeOf<AdminChatMessage>().toMatchTypeOf<ChatMessage>();
+    for (const item of [
+      {} as AdminStatus,
+      {} as AdminSponsor,
+      {} as AdminNicknamePhrase,
+      {} as AdminChatMessage,
+      {} as AdminMaskedWord,
+    ]) {
+      expectTypeOf(item.updatedByLogin).toEqualTypeOf<string | null>();
+    }
     expectTypeOf<AdminStatus['hidden']>().toEqualTypeOf<boolean>();
     expectTypeOf<AdminSponsor['hidden']>().toEqualTypeOf<boolean>();
     expectTypeOf<AdminNicknamePhrase['maskedWords']>().toEqualTypeOf<

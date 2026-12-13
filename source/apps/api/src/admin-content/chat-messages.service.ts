@@ -13,6 +13,7 @@ interface ChatRow {
   odklejkaMin: number;
   odklejkaMax: number;
   moment: AdminChatMessage['moment'];
+  updatedByLogin: string | null;
 }
 
 const SELECT = {
@@ -21,6 +22,7 @@ const SELECT = {
   odklejkaMin: true,
   odklejkaMax: true,
   moment: true,
+  updatedByLogin: true,
 } as const;
 
 function view(row: ChatRow): AdminChatMessage {
@@ -29,6 +31,7 @@ function view(row: ChatRow): AdminChatMessage {
     text: row.text,
     odklejka: { from: row.odklejkaMin, to: row.odklejkaMax },
     moment: row.moment,
+    updatedByLogin: row.updatedByLogin,
   };
 }
 

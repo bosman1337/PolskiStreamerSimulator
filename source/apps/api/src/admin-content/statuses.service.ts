@@ -28,6 +28,7 @@ const SELECT = {
   createdAt: true,
   updatedAt: true,
   deletedAt: true,
+  updatedByLogin: true,
 } as const;
 
 interface StatusRow {
@@ -38,6 +39,7 @@ interface StatusRow {
   createdAt: Date;
   updatedAt: Date;
   deletedAt: Date | null;
+  updatedByLogin: string | null;
 }
 
 function view(row: StatusRow): AdminStatus {
@@ -49,6 +51,7 @@ function view(row: StatusRow): AdminStatus {
     hidden: row.deletedAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    updatedByLogin: row.updatedByLogin,
   };
 }
 
