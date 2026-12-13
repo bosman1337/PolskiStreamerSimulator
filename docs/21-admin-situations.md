@@ -196,10 +196,10 @@ repeats the text.
 - The checks that need the database (the situation exists, the choice ids, the statuses) come
   after the others, so a body can get a second 400 once the first is fixed. A `PUT` with a valid
   body on an id that does not exist is a 404.
-- What the API stores, the game reads. The answer of every call is built with `situationOf` of
-  `ContentService`, the function the draw uses, so a situation the game could not read would fail
-  here first. The checks of this page are stricter than the game's reading (`effects-schema.ts`),
-  so a saved situation never makes the draw answer 503.
+- What the API stores, the game reads. Every answer that holds a whole situation is built with
+  `situationOf` of `ContentService`, the function the draw uses, so a situation the game could not
+  read would fail here first. The checks of this page are stricter than the game's reading
+  (`effects-schema.ts`), so a saved situation never makes the draw answer 503.
 
 ## Duplicate, filters and coverage
 
@@ -256,10 +256,11 @@ Not part of the contract.
   places: move the kept ones to free positions first (101, 102, 103), add the new ones, then set
   the final positions. Nothing refers to an outcome row, so the outcomes of a kept choice can be
   deleted and inserted again.
-- `configure-app.ts`: register `useBodyParser('json', { limit: ADMIN_SITUATION_LIMITS.maxBodyBytes,
-  type })` before the global one, with a `type` function that is true only for a JSON request
-  under `/api/admin/situations`. The global parser then skips a body that is read already, and
-  every other path keeps 16 kB. The parser runs before the guard, so a caller without a session
+- `configure-app.ts`: two JSON parsers whose `type` functions never both match, one with
+  `ADMIN_SITUATION_LIMITS.maxBodyBytes` for a JSON request under `/api/admin/situations` and one
+  with 16 kB for every other JSON request. Each body must be read by exactly one parser: a parser
+  does not skip a body that another one has read, and body-parser 2 then fails with a 500 (found
+  while building SIT-1, PR #129). The parser runs before the guard, so a caller without a session
   can send 64 kB there before its 401; reading that much is cheap.
 - Tests: each rule of the schema (path and message); a DB test of each call; choice identity
   across a `PUT` (kept, added, removed, reordered, kind changed); the status rule (a new hidden
