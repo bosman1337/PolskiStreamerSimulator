@@ -28,8 +28,9 @@ export function conflict(): ApiException {
  * who won.
  */
 export class CareerMovedOn extends ApiException {
-  constructor() {
-    super(HttpStatus.CONFLICT, 'conflict', MOVED_ON);
+  /** `reason` is what a caller that is not a repeat is told; it defaults to the general message. */
+  constructor(reason: string = MOVED_ON) {
+    super(HttpStatus.CONFLICT, 'conflict', reason);
   }
 }
 

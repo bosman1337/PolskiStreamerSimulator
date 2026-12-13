@@ -15,6 +15,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { call, startGameApp } from '../../test/game-app.js';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../../test/isolated-database.js';
 import type { Sent } from '../../test/send.js';
 import type { Random } from '../rules/index.js';
+import { GameSettingsService } from './game-settings.service.js';
 
 // The ranking through the whole app on a database of its own (docs/18-ranking.md): submitting an
 // ended career, the place, and the table. Careers are made with the real `POST /api/careers`; with
@@ -390,6 +392,48 @@ describe('POST /api/careers/current/ranking', () => {
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(a.body).toEqual(b.body);
     expect(await entries()).toHaveLength(1);
+  });
+
+  it('answers a repeat that read the career before the other call put it in, as the repeat it is', async () => {
+    const token = await endedCareer();
+    const view = await show(token);
+    const body = { revision: view.revision, nick: 'Kabanos_Pro' };
+    // The first call has read the career and judged it; before it looks for an entry, the same call
+    // from the second tab goes through completely: the case a double click makes now and then.
+    const real = GameSettingsService.prototype.other;
+    let winner: Sent | undefined;
+    const spy = vi
+      .spyOn(GameSettingsService.prototype, 'other')
+      .mockImplementationOnce(async function (this: GameSettingsService) {
+        winner = await submit(token, body);
+        return real.call(this);
+      });
+
+    const loser = await submit(token, body);
+    spy.mockRestore();
+
+    expect(winner?.status).toBe(200);
+    expect(loser.status).toBe(200);
+    expect(loser.body).toEqual(winner?.body);
+    expect(await entries()).toHaveLength(1);
+  });
+
+  it('is a 409 that says so for another nick on the current revision after the career is in', async () => {
+    const token = await endedCareer();
+    const entered = await enter(token, 'Kabanos_Pro');
+    expect(entered.ranking).toMatchObject({ submitted: true });
+    const view = await show(token);
+
+    const response = await submit(token, {
+      revision: view.revision,
+      nick: 'Inny_Nick',
+    });
+
+    expect(response.status).toBe(409);
+    expect(errorOf(response)).toBe('conflict');
+    expect((response.body as ApiErrorBody).message).toBe(
+      'This career is in the ranking already.',
+    );
   });
 
   it('two different nicks at once give one entry and one 409', async () => {
