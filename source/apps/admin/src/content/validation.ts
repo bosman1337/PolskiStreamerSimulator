@@ -14,10 +14,12 @@ export function lettersAndDigitsProblem(
   text: string,
   max: number,
   what: string,
+  /** Replaces "Za długie: najwyżej N znaków" when N is only a ceiling, not the real limit. */
+  tooLong?: string,
 ): string | null {
   const length = textLength(text);
   if (length === 0) return `Wpisz ${what}.`;
-  if (length > max) return `Za długie: najwyżej ${max} znaków.`;
+  if (length > max) return tooLong ?? `Za długie: najwyżej ${max} znaków.`;
   if (!LETTERS_AND_DIGITS.test(text.trim().normalize('NFC'))) {
     return 'Tylko litery i cyfry, bez spacji, myślników i innych znaków.';
   }

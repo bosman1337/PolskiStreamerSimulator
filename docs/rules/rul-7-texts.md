@@ -232,7 +232,7 @@ export function maskNickname(
 |-----|-----------|--------------|
 | The player's nickname field (`GET /api/nickname`, CAR-1) | None | The masked-word list when the mode is on (call 4) |
 | Side characters (`drawCast`) | The player's nickname and the names drawn before | None |
-| Viewer names in chat (CAR-6) | The player's nickname | None |
+| Viewer names in chat (CAR-6) | The player's nickname, and what [19-chat.md](../19-chat.md) adds | None |
 
 ### `castNamesUsed`
 

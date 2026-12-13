@@ -267,7 +267,7 @@ describe('NicknamePhrasesPage: adding and editing', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
 
     expect(
-      await within(dialog).findByText(/Za długa fraza albo niedozwolone znaki/),
+      await within(dialog).findByText(/najdłuższa ksywka minus dwa/),
     ).toBeTruthy();
   });
 
@@ -397,6 +397,29 @@ describe('NicknamePhrasesPage: focus and double calls', () => {
 
     expect(await screen.findByText('Zapisano.')).toBeTruthy();
     expect(calls.find(({ key }) => key.startsWith('POST'))).toBeTruthy();
+  });
+});
+
+describe('NicknamePhrasesPage: the length of a phrase', () => {
+  it('does not name a number for a text that is far too long, as the limit is a setting', async () => {
+    stub();
+    renderScreen(<NicknamePhrasesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Dodaj frazę' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await enter(
+      user,
+      within(dialog).getByLabelText(/^Fraza/),
+      'a'.repeat(4001),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
+
+    expect(
+      await within(dialog).findByText(/najdłuższa ksywka minus dwa/),
+    ).toBeTruthy();
+    expect(within(dialog).queryByText(/4000/)).toBeNull();
   });
 });
 

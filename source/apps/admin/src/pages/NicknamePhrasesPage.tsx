@@ -15,6 +15,13 @@ import { saveProblem } from '../content/saveProblem';
 import { lettersAndDigitsProblem, PHRASE_CEILING } from '../content/validation';
 import { useSaveItem } from '../content/useContentCalls';
 
+/**
+ * What the API checks about a phrase (docs/16-admin-content.md): the limits are settings, so
+ * the sentence says what they are made of, not a number.
+ */
+const PHRASE_LENGTH_RULES =
+  'Ta fraza się nie nadaje. Może mieć tylko litery i cyfry. Musi się zmieścić w ksywce: najwyżej tyle znaków, ile ma najdłuższa ksywka minus dwa (podkreślnik i co najmniej jeden znak drugiej części), a razem z podkreślnikiem i najkrótszą frazą drugiego rodzaju musi dawać ksywkę co najmniej tak długą, jak najkrótsza dozwolona. Limity ksywek są w ustawieniach gry.';
+
 const PATH = ADMIN_CONTENT_PATHS.nicknamePhrases;
 
 const KIND_LABELS: Record<NicknamePhraseKind, string> = {
@@ -44,7 +51,7 @@ function PhraseForm({
   const problem = failure
     ? saveProblem(failure, {
         fields: {
-          text: 'Za długa fraza albo niedozwolone znaki: tylko litery i cyfry, a ksywka z początkiem, podkreślnikiem i końcem musi się zmieścić w limicie.',
+          text: PHRASE_LENGTH_RULES,
           kind: 'Wybierz rodzaj frazy.',
         },
         conflict:
@@ -54,7 +61,12 @@ function PhraseForm({
   const shownTextProblem = textProblem ?? problem?.fields['text'] ?? null;
 
   const submit = async () => {
-    const found = lettersAndDigitsProblem(text, PHRASE_CEILING, 'frazę');
+    const found = lettersAndDigitsProblem(
+      text,
+      PHRASE_CEILING,
+      'frazę',
+      PHRASE_LENGTH_RULES,
+    );
     setTextProblem(found);
     if (found) return;
     const saved = await save(item?.id ?? null, { text: text.trim(), kind });
