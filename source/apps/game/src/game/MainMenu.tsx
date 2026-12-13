@@ -6,18 +6,20 @@ export type MainMenuProps = {
   onContinue: () => void;
   onNewCareer: () => void;
   onSettings: () => void;
+  onRanking: () => void;
   focusTitle?: boolean;
 };
 
 /**
- * The main menu: continue (only while a career is in progress), a new career and
- * settings. The career is loaded in the background, so the menu is there at once and
- * says what it is waiting for or what went wrong. The ranking comes with its own task.
+ * The main menu: continue (only while a career is in progress), a new career, the ranking
+ * and settings. The career is loaded in the background, so the menu is there at once and
+ * says what it is waiting for or what went wrong.
  */
 export function MainMenu({
   onContinue,
   onNewCareer,
   onSettings,
+  onRanking,
   focusTitle,
 }: MainMenuProps) {
   const { state, reload } = useGame();
@@ -59,6 +61,9 @@ export function MainMenu({
           onClick={onNewCareer}
         >
           Nowa kariera
+        </Button>
+        <Button variant="quiet" onClick={onRanking}>
+          Ranking
         </Button>
         <Button variant="quiet" onClick={onSettings}>
           Ustawienia

@@ -202,6 +202,35 @@ describe('App: the menu', () => {
   });
 });
 
+describe('App: ranking', () => {
+  it('opens from the menu, moves the focus there and goes back', async () => {
+    returningPlayer();
+    routeFetch({
+      'GET /api/ranking': () =>
+        api.ok({
+          settingsVersion: 2,
+          current: true,
+          rows: [],
+          ownEntryId: null,
+          versions: [2],
+        }),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(screen.getByRole('button', { name: 'Ranking' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Ranking', level: 2 }),
+    );
+    expect(await screen.findByText(/Nikt jeszcze nie zapisał/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+  });
+});
+
 describe('App: settings', () => {
   it('opens from the menu, moves the focus there and goes back', async () => {
     returningPlayer();

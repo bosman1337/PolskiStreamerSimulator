@@ -5,9 +5,12 @@ import { useGame } from './useGame';
 /** What the player sees: waiting, the connection error with a retry, or the step. */
 export function GameScreen({
   onNewCareer,
+  onRanking,
 }: {
   /** "Play again" on the summary of a career. */
   onNewCareer?: () => void;
+  /** The ranking, from the summary once the career is in it. */
+  onRanking?: () => void;
 }) {
   const { state, reload } = useGame();
 
@@ -37,6 +40,7 @@ export function GameScreen({
         <StepScreen
           career={state.career}
           {...(onNewCareer ? { onNewCareer } : {})}
+          {...(onRanking ? { onRanking } : {})}
         />
       );
   }
