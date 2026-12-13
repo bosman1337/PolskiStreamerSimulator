@@ -1,4 +1,10 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
@@ -277,6 +283,120 @@ describe('NicknamePhrasesPage: adding and editing', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.filter(({ key }) => key.startsWith('POST'))).toHaveLength(0);
+  });
+});
+
+describe('NicknamePhrasesPage: focus and double calls', () => {
+  it('moves the focus to the heading after a removal, as the button is gone', async () => {
+    let items = PHRASES;
+    stub({
+      [LIST]: () => Response.json({ items }),
+      'DELETE /api/admin/nickname-phrases/p3': () => {
+        items = items.filter(({ id }) => id !== 'p3');
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderScreen(<NicknamePhrasesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Usuń frazę „Pierog” (koniec ksywki)',
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Usuń',
+      }),
+    );
+
+    await screen.findByText('Usunięto.');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Frazy do ksywek', level: 1 }),
+      );
+    });
+  });
+
+  it('moves the focus to the heading after a save too', async () => {
+    stub({
+      'PUT /api/admin/nickname-phrases/p1': () => Response.json(PHRASES[0]),
+    });
+    renderScreen(<NicknamePhrasesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Edytuj frazę „Szalony” (początek ksywki)',
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Zapisz',
+      }),
+    );
+
+    await screen.findByText('Zapisano.');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Frazy do ksywek', level: 1 }),
+      );
+    });
+  });
+
+  it('sends one request when the form is submitted twice before the answer', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const calls = stub({
+      'POST /api/admin/nickname-phrases': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderScreen(<NicknamePhrasesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Dodaj frazę' }));
+    const dialog = await screen.findByRole('dialog');
+    await enter(user, within(dialog).getByLabelText(/^Fraza/), 'Dzik');
+
+    fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+    fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+
+    expect(calls.filter(({ key }) => key.startsWith('POST'))).toHaveLength(1);
+    answer(
+      Response.json(
+        { id: 'p9', text: 'Dzik', kind: 'beginning', maskedWords: [] },
+        { status: 201 },
+      ),
+    );
+    expect(await screen.findByText('Zapisano.')).toBeTruthy();
+  });
+
+  it('accepts a phrase typed with decomposed letters, as the API does', async () => {
+    const calls = stub({
+      'POST /api/admin/nickname-phrases': () =>
+        Response.json(
+          { id: 'p9', text: 'Żółw', kind: 'beginning', maskedWords: [] },
+          { status: 201 },
+        ),
+    });
+    renderScreen(<NicknamePhrasesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Dodaj frazę' }));
+    const dialog = await screen.findByRole('dialog');
+
+    await enter(
+      user,
+      within(dialog).getByLabelText(/^Fraza/),
+      'Z\u0307o\u0301łw',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
+
+    expect(await screen.findByText('Zapisano.')).toBeTruthy();
+    expect(calls.find(({ key }) => key.startsWith('POST'))).toBeTruthy();
   });
 });
 

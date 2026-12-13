@@ -18,8 +18,15 @@ export function lettersAndDigitsProblem(
   const length = textLength(text);
   if (length === 0) return `Wpisz ${what}.`;
   if (length > max) return `Za długie: najwyżej ${max} znaków.`;
-  if (!LETTERS_AND_DIGITS.test(text.trim())) {
+  if (!LETTERS_AND_DIGITS.test(text.trim().normalize('NFC'))) {
     return 'Tylko litery i cyfry, bez spacji, myślników i innych znaków.';
   }
   return null;
 }
+
+/**
+ * The ceiling of a nickname phrase the panel can know: the longest nickname is a game
+ * setting, so the API checks the exact limit (the longest nickname minus two). This only
+ * stops absurd input, as the API's own ceiling does.
+ */
+export const PHRASE_CEILING = 4000;

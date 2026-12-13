@@ -1,5 +1,5 @@
 import type { AdminContentList, ApiFailure } from '@pss/shared';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { useAsync } from '../ui/useAsync';
 
@@ -22,15 +22,20 @@ export function useSaveItem<Input, Item>(path: string) {
   const { call } = useAuth();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<ApiFailure | null>(null);
+  // A second Enter or click before the state shows "saving" must not send a second POST.
+  const busy = useRef(false);
 
   const save = useCallback(
     async (id: string | null, input: Input): Promise<Item | null> => {
+      if (busy.current) return null;
+      busy.current = true;
       setSaving(true);
       setFailure(null);
       const result = await call<Item>(id === null ? path : `${path}/${id}`, {
         method: id === null ? 'POST' : 'PUT',
         body: input,
       });
+      busy.current = false;
       setSaving(false);
       if (!result.ok) {
         setFailure(result);
@@ -44,14 +49,24 @@ export function useSaveItem<Input, Item>(path: string) {
   return { save, saving, failure };
 }
 
-/** A call on one item that has no body: remove or hide (DELETE), restore (POST). */
+/**
+ * A call on one item that has no body: remove or hide (DELETE), restore (POST).
+ * While one runs, another is not sent: the answer is null.
+ */
 export function useItemAction(path: string) {
   const { call } = useAuth();
+  const busy = useRef(false);
   return useCallback(
-    (id: string, action: 'delete' | 'restore') =>
-      call(action === 'delete' ? `${path}/${id}` : `${path}/${id}/restore`, {
-        method: action === 'delete' ? 'DELETE' : 'POST',
-      }),
+    async (id: string, action: 'delete' | 'restore') => {
+      if (busy.current) return null;
+      busy.current = true;
+      const result = await call(
+        action === 'delete' ? `${path}/${id}` : `${path}/${id}/restore`,
+        { method: action === 'delete' ? 'DELETE' : 'POST' },
+      );
+      busy.current = false;
+      return result;
+    },
     [call, path],
   );
 }

@@ -10,7 +10,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { describeFailure } from '../errors';
 import { AsyncView } from '../ui/AsyncView';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -69,10 +69,17 @@ export function ContentScreen<Item extends { id: string }>(
   const { state, reload } = useContentList<Item>(path);
   const [editing, setEditing] = useState<Editing<Item>>({ kind: 'closed' });
   const [notice, setNotice] = useState<Notice | null>(null);
+  // After a change the button that opened the window is gone (the list is loaded again),
+  // so the focus goes to the heading: the keyboard keeps its place on the screen.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (changes > 0) heading.current?.focus();
+  }, [changes]);
 
   return (
     <Stack spacing={2}>
-      <Typography component="h1" variant="h4">
+      <Typography component="h1" variant="h4" ref={heading} tabIndex={-1}>
         {title}
       </Typography>
       {intro && <Typography>{intro}</Typography>}
@@ -104,6 +111,7 @@ export function ContentScreen<Item extends { id: string }>(
               }}
               onRemoved={(text) => {
                 setNotice({ text, severity: 'success' });
+                setChanges((count) => count + 1);
                 reload();
               }}
             />
@@ -116,6 +124,7 @@ export function ContentScreen<Item extends { id: string }>(
           onSaved: (saved) => {
             setNotice(saved ?? { text: 'Zapisano.', severity: 'success' });
             setEditing({ kind: 'closed' });
+            setChanges((count) => count + 1);
             reload();
           },
           onClose: () => setEditing({ kind: 'closed' }),
@@ -159,6 +168,7 @@ function ContentTable<Item extends { id: string }>({
     setBusy(true);
     setProblem(null);
     const result = await act(item.id, 'delete');
+    if (result === null) return;
     setBusy(false);
     if (result.ok) {
       setRemoving(null);

@@ -12,13 +12,10 @@ import { useState } from 'react';
 import { ContentScreen, type ContentFormProps } from '../content/ContentScreen';
 import { FormDialog } from '../content/FormDialog';
 import { saveProblem } from '../content/saveProblem';
-import { lettersAndDigitsProblem } from '../content/validation';
+import { lettersAndDigitsProblem, PHRASE_CEILING } from '../content/validation';
 import { useSaveItem } from '../content/useContentCalls';
 
 const PATH = ADMIN_CONTENT_PATHS.nicknamePhrases;
-
-/** The longest nickname is a game setting; the API checks the exact limit. */
-const CEILING = 4000;
 
 const KIND_LABELS: Record<NicknamePhraseKind, string> = {
   beginning: 'Początek ksywki',
@@ -57,7 +54,7 @@ function PhraseForm({
   const shownTextProblem = textProblem ?? problem?.fields['text'] ?? null;
 
   const submit = async () => {
-    const found = lettersAndDigitsProblem(text, CEILING, 'frazę');
+    const found = lettersAndDigitsProblem(text, PHRASE_CEILING, 'frazę');
     setTextProblem(found);
     if (found) return;
     const saved = await save(item?.id ?? null, { text: text.trim(), kind });
