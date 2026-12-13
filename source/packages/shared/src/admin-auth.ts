@@ -16,7 +16,10 @@ export type AdminRole = (typeof ADMIN_ROLES)[number];
 
 /** The password rule of docs/10-admin-panel.md. Counted in characters (code points). */
 export const ADMIN_PASSWORD_MIN_LENGTH = 12;
-/** A longer value is refused (`validation_failed`) before it reaches the hash. */
+/**
+ * A longer value is refused (`validation_failed`) before it reaches the hash. Counted in UTF-16
+ * code units (`String.length`, as the `maxlength` of a field counts), unlike the minimum.
+ */
 export const ADMIN_PASSWORD_MAX_LENGTH = 128;
 
 /** A login is 3 to 32 of a-z, 0-9, `.`, `_` and `-`; the API keeps it in lower case. */
