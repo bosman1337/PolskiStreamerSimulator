@@ -664,3 +664,45 @@
   margin: 0;
   color: var(--ink-soft);
 }
+
+/* The die of an outcome. */
+.pss-die {
+  width: 132px;
+  height: 132px;
+  display: block;
+  margin: 4px auto 8px;
+}
+.pss-die-body {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.pss-die-face {
+  fill: var(--inset);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.pss-die-lines {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  fill: none;
+}
+.pss-die text {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 26px;
+  fill: var(--ink);
+}
+[data-theme='win98'] .pss-die-body {
+  fill: #c0c0c0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pss-die {
+    animation: pss-settle 0.5s ease-out;
+  }
+  @keyframes pss-settle {
+    from {
+      transform: rotate(-200deg) scale(0.6);
+    }
+  }
+}
