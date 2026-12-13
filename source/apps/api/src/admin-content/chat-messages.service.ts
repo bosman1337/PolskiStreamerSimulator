@@ -13,6 +13,7 @@ interface ChatRow {
   odklejkaMin: number;
   odklejkaMax: number;
   moment: AdminChatMessage['moment'];
+  updatedByLogin: string | null;
 }
 
 const SELECT = {
@@ -21,6 +22,7 @@ const SELECT = {
   odklejkaMin: true,
   odklejkaMax: true,
   moment: true,
+  updatedByLogin: true,
 } as const;
 
 function view(row: ChatRow): AdminChatMessage {
@@ -29,11 +31,13 @@ function view(row: ChatRow): AdminChatMessage {
     text: row.text,
     odklejka: { from: row.odklejkaMin, to: row.odklejkaMax },
     moment: row.moment,
+    updatedByLogin: row.updatedByLogin,
   };
 }
 
-function columns(input: AdminChatMessageInput) {
+function columns(input: AdminChatMessageInput, author: string) {
   return {
+    updatedByLogin: author,
     text: input.text,
     odklejkaMin: input.odklejka.from,
     odklejkaMax: input.odklejka.to,
@@ -62,9 +66,12 @@ export class ChatMessagesService {
     return view(row);
   }
 
-  async create(input: AdminChatMessageInput): Promise<AdminChatMessage> {
+  async create(
+    input: AdminChatMessageInput,
+    author: string,
+  ): Promise<AdminChatMessage> {
     const row = await this.database.client.chatMessage.create({
-      data: columns(input),
+      data: columns(input, author),
       select: SELECT,
     });
     return view(row);
@@ -73,11 +80,12 @@ export class ChatMessagesService {
   async update(
     id: string,
     input: AdminChatMessageInput,
+    author: string,
   ): Promise<AdminChatMessage> {
     try {
       const row = await this.database.client.chatMessage.update({
         where: { id },
-        data: columns(input),
+        data: columns(input, author),
         select: SELECT,
       });
       return view(row);

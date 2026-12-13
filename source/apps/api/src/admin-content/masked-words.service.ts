@@ -17,16 +17,27 @@ interface WordRow {
   id: string;
   word: string;
   isStem: boolean;
+  updatedByLogin: string | null;
 }
 
-const SELECT = { id: true, word: true, isStem: true } as const;
+const SELECT = {
+  id: true,
+  word: true,
+  isStem: true,
+  updatedByLogin: true,
+} as const;
 
 function view(row: WordRow): AdminMaskedWord {
-  return { id: row.id, word: row.word, stem: row.isStem };
+  return {
+    id: row.id,
+    word: row.word,
+    stem: row.isStem,
+    updatedByLogin: row.updatedByLogin,
+  };
 }
 
-function columns(input: AdminMaskedWordInput) {
-  return { word: input.word, isStem: input.stem };
+function columns(input: AdminMaskedWordInput, author: string) {
+  return { word: input.word, isStem: input.stem, updatedByLogin: author };
 }
 
 function duplicate(error: unknown): never {
@@ -58,11 +69,14 @@ export class MaskedWordsService {
     return view(row);
   }
 
-  async create(input: AdminMaskedWordInput): Promise<AdminMaskedWord> {
+  async create(
+    input: AdminMaskedWordInput,
+    author: string,
+  ): Promise<AdminMaskedWord> {
     try {
       return view(
         await this.database.client.maskedWord.create({
-          data: columns(input),
+          data: columns(input, author),
           select: SELECT,
         }),
       );
@@ -74,12 +88,13 @@ export class MaskedWordsService {
   async update(
     id: string,
     input: AdminMaskedWordInput,
+    author: string,
   ): Promise<AdminMaskedWord> {
     try {
       return view(
         await this.database.client.maskedWord.update({
           where: { id },
-          data: columns(input),
+          data: columns(input, author),
           select: SELECT,
         }),
       );

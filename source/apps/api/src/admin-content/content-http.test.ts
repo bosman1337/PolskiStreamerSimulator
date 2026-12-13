@@ -5,6 +5,7 @@ import {
   hasPrismaCode,
   isMissingRow,
   isUniqueViolation,
+  rethrowTaken,
   sortedByText,
 } from './content-http.js';
 import { maskedWordsIn } from './nickname-phrases.service.js';
@@ -46,6 +47,25 @@ describe('Prisma error codes', () => {
     expect(isMissingRow(new Error('x'))).toBe(false);
     expect(hasPrismaCode(null, 'P2002')).toBe(false);
     expect(hasPrismaCode('P2002', 'P2002')).toBe(false);
+  });
+});
+
+describe('rethrowTaken', () => {
+  it('turns the refusal of a unique index into the 409 of the check, with its message', () => {
+    expect.assertions(3);
+    try {
+      rethrowTaken('The name is taken.')({ code: 'P2002' });
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiException);
+      expect((error as ApiException).getStatus()).toBe(409);
+      expect((error as ApiException).message).toBe('The name is taken.');
+    }
+  });
+
+  it('lets any other error through as it is', () => {
+    const other = new Error('the database is gone');
+
+    expect(() => rethrowTaken('The name is taken.')(other)).toThrow(other);
   });
 });
 

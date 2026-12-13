@@ -14,7 +14,11 @@ import type {
   AdminNicknamePhrase,
   AdminNicknamePhraseInput,
 } from '@pss/shared';
-import { AdminRoute } from '../admin/index.js';
+import {
+  AdminRoute,
+  CurrentAdmin,
+  type AuthenticatedAdmin,
+} from '../admin/index.js';
 import { ContentIdPipe } from './content-http.js';
 import { phrasePipe } from './nickname-phrases.schemas.js';
 import { NicknamePhrasesService } from './nickname-phrases.service.js';
@@ -40,16 +44,18 @@ export class NicknamePhrasesController {
   @Post()
   create(
     @Body(phrasePipe) body: AdminNicknamePhraseInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminNicknamePhrase> {
-    return this.phrases.create(body);
+    return this.phrases.create(body, admin.login);
   }
 
   @Put(':id')
   update(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(phrasePipe) body: AdminNicknamePhraseInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminNicknamePhrase> {
-    return this.phrases.update(id, body);
+    return this.phrases.update(id, body, admin.login);
   }
 
   @Delete(':id')

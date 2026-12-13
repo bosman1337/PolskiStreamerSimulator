@@ -62,17 +62,28 @@ interface AdminContentTimes {
 }
 
 /**
+ * Who made the last change (docs/20-career-journal.md): the login of the admin whose session made
+ * it, kept as it was then, so it stays after the admin is removed. `null` for an item written
+ * before the author was kept. The API writes it; it is not part of any body.
+ */
+interface AdminContentAuthor {
+  updatedByLogin: string | null;
+}
+
+/**
  * A status as the panel sees it. A removed status is `hidden`: it stays in the database, so a
  * career that holds it or whose pending step names it keeps working (docs/08-tech.md).
  */
-export interface AdminStatus extends Status, AdminContentTimes {
+export interface AdminStatus
+  extends Status, AdminContentTimes, AdminContentAuthor {
   hidden: boolean;
 }
 /** The body of `POST` and `PUT` for a status. Its effects are weekly ones only. */
 export type AdminStatusInput = Omit<Status, 'id'>;
 
 /** A sponsor as the panel sees it; `hidden` as for a status. */
-export interface AdminSponsor extends Sponsor, AdminContentTimes {
+export interface AdminSponsor
+  extends Sponsor, AdminContentTimes, AdminContentAuthor {
   hidden: boolean;
 }
 /** The body of `POST` and `PUT` for a sponsor. At least one effect. */
@@ -84,18 +95,19 @@ export type AdminSponsorInput = Omit<Sponsor, 'id'>;
  * list. Empty when there is none. The phrase is saved all the same, and the field is answered by
  * the list and by every write, so it follows the list of masked words.
  */
-export interface AdminNicknamePhrase extends NicknamePhrase {
+export interface AdminNicknamePhrase
+  extends NicknamePhrase, AdminContentAuthor {
   maskedWords: string[];
 }
 /** The body of `POST` and `PUT` for a phrase. */
 export type AdminNicknamePhraseInput = Omit<NicknamePhrase, 'id'>;
 
 /** A chat message. */
-export type AdminChatMessage = ChatMessage;
+export type AdminChatMessage = ChatMessage & AdminContentAuthor;
 /** The body of `POST` and `PUT` for a chat message. */
 export type AdminChatMessageInput = Omit<ChatMessage, 'id'>;
 
 /** A masked word, in lower case. */
-export type AdminMaskedWord = MaskedWord;
+export type AdminMaskedWord = MaskedWord & AdminContentAuthor;
 /** The body of `POST` and `PUT` for a masked word. The API turns the word into lower case. */
 export type AdminMaskedWordInput = Omit<MaskedWord, 'id'>;

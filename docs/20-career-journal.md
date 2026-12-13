@@ -4,7 +4,8 @@ Status: **contract** (ticket #31, approved by the owner on 2026-12-13 as one add
 migration, `20261213120000_content_author_career_events_names`). Decided by the owner in
 [10-admin-panel.md](10-admin-panel.md): the moderator of the ranking sees the career log
 behind an entry. What is new here is what the database keeps for that and for the content
-editors. No new route, no new error code, no change of a type in `@pss/shared`.
+editors. No new route and no new error code; the one change of a type in `@pss/shared` is the field
+`updatedByLogin` of the five admin content types (part 1).
 
 | Part | What                                                                                   | Written by                                  |
 | ---- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -30,9 +31,11 @@ A nullable `updated_by_login TEXT` on `statuses`, `sponsors`, `nickname_phrases`
 - A removed phrase, chat message or masked word is gone with its author: this is a trail of the
   last change of a row that exists, not an audit log. (`created_at` and `updated_at` stay as
   they are; the table of a full history is not part of this task.)
-- The admin views of [16-admin-content.md](16-admin-content.md) do **not** show it yet. Adding
-  `updatedByLogin` to them is a change of the types of `@pss/shared` and of the panel, and is a
-  task of its own; until then it is read from the database.
+- **The API shows it**: every item of the admin views of [16-admin-content.md](16-admin-content.md)
+  has `updatedByLogin` (`string | null`) in the answer of `GET`, `POST` and `PUT` and in the
+  list; the five `Admin*` types of `@pss/shared` carry it. It is not part of any `…Input` body.
+  The field is new in the answer, so a panel that does not know it ignores it. Showing it on the
+  screens is a task of the panel (Frontend).
 
 ## 2. The journal of a career
 
