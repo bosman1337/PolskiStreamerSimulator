@@ -58,28 +58,11 @@ export class AdminRankingService {
       WHERE "settings_version_id" = ${version}::int
       ${stateFilter(query.state)}
       ${query.nick === '' ? Prisma.empty : Prisma.sql`AND strpos(lower("nick"), lower(${query.nick})) > 0`}`;
-    const [counted, versions, maskedWords] = await Promise.all([
-      this.database.client.$queryRaw<
-        { n: number }[]
-      >`SELECT count(*)::int AS n FROM "ranking_entries" ${filters}`,
+    const [{ total, rows }, versions, maskedWords] = await Promise.all([
+      this.pageOf(query, filters),
       this.versions(current.version),
       this.content.maskedWords(),
     ]);
-    const total = counted[0]?.n ?? 0;
-
-    // A page past the last one is empty; the offset is read only when it is inside the table, so
-    // it stays within the integers of the database.
-    const offset = (query.page - 1) * query.pageSize;
-    const ids =
-      offset >= total
-        ? []
-        : (
-            await this.database.client.$queryRaw<{ id: string }[]>`
-              SELECT "id" FROM "ranking_entries" ${filters}
-              ${orderBy(query.sort)}
-              LIMIT ${query.pageSize}::int OFFSET ${offset}::int`
-          ).map((row) => row.id);
-    const rows = await this.rowsInOrder(ids);
 
     return {
       settingsVersion: version,
@@ -160,9 +143,48 @@ export class AdminRankingService {
   }
 
   /** The rows of these ids, in the order of the ids. */
-  private async rowsInOrder(ids: readonly string[]): Promise<RankingRow[]> {
+  /**
+   * The size of the filtered table and its page, read from one snapshot. The ids of the page and
+   * the rows are two statements, so a removal or a restore between them would give a row that the
+   * filter would not have chosen (a removed entry in `shown`, `total` counting another table
+   * than the rows show). A repeatable-read transaction sees the table as it was at its first
+   * statement: the page is the table before the change or after it, never a mix.
+   */
+  private pageOf(
+    query: RankingListQuery,
+    filters: Prisma.Sql,
+  ): Promise<{ total: number; rows: RankingRow[] }> {
+    return this.database.client.$transaction(
+      async (tx) => {
+        const counted = await tx.$queryRaw<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM "ranking_entries" ${filters}`;
+        const total = counted[0]?.n ?? 0;
+
+        // A page past the last one is empty; the offset is read only when it is inside the
+        // table, so it stays within the integers of the database.
+        const offset = (query.page - 1) * query.pageSize;
+        const ids =
+          offset >= total
+            ? []
+            : (
+                await tx.$queryRaw<{ id: string }[]>`
+                  SELECT "id" FROM "ranking_entries" ${filters}
+                  ${orderBy(query.sort)}
+                  LIMIT ${query.pageSize}::int OFFSET ${offset}::int`
+              ).map((row) => row.id);
+        return { total, rows: await this.rowsInOrder(tx, ids) };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
+
+  private async rowsInOrder(
+    tx: Prisma.TransactionClient,
+    ids: readonly string[],
+  ): Promise<RankingRow[]> {
     if (ids.length === 0) return [];
-    const rows = await this.database.client.rankingEntry.findMany({
+    const rows = await tx.rankingEntry.findMany({
       where: { id: { in: [...ids] } },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
