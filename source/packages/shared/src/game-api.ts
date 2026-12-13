@@ -193,7 +193,11 @@ export interface NoRollChoiceView extends ChoiceViewBase {
 
 export type ChoiceView = RolledChoiceView | NoRollChoiceView;
 
-/** A viewer message in the stream chat. */
+/**
+ * A viewer message in the stream chat (docs/19-chat.md): the viewer's name and the message with
+ * the player's nickname filled in. A step has at most CHAT_LINES_PER_STEP of them, in the order
+ * they are shown, and none when no message fits; masked in streamer-friendly mode.
+ */
 export interface ChatLine {
   author: string;
   text: string;

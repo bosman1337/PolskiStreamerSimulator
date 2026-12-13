@@ -36,6 +36,12 @@ export const MONEY_MIN = -100_000_000;
 /** The most money a career can hold, in zł. A gain that would cross it stops at it. */
 export const MONEY_MAX = 100_000_000;
 
+/**
+ * The most lines of chat a situation or an outcome shows (docs/19-chat.md). Fewer is right when
+ * fewer messages fit the odklejka and the moment.
+ */
+export const CHAT_LINES_PER_STEP = 3;
+
 /** The four equipment items; each has its own level. */
 export const EQUIPMENT_ITEMS = [
   'microphone',

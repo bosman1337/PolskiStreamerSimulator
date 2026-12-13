@@ -444,7 +444,7 @@ Zgryźliwy_Bóbr na pojedynek o kabanos.`
 
 ## Not in RUL-7
 
-- Chat (CAR-6), which uses `generateNickname` and `fillText`:
+- Chat (CAR-6, decided in [../19-chat.md](../19-chat.md)), which uses `generateNickname` and `fillText`:
   - choosing messages by odklejka and moment;
   - how many messages each step shows;
   - their viewer names.

@@ -147,6 +147,8 @@ Game, public, identified by the career token:
 | `POST /api/careers/current/ranking` | Submit the finished career with a nick (details in [18-ranking.md](18-ranking.md)) |
 | `GET /api/ranking` | The ranking table, current or archived (details in [18-ranking.md](18-ranking.md)) |
 
+The situation and the outcome of every call that returns a step also carry the lines of the stream chat (details in [19-chat.md](19-chat.md)).
+
 The server accepts a call only if it matches the career's pending step, so steps
 cannot be skipped, repeated or re-rolled.
 
