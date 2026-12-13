@@ -1,10 +1,11 @@
 import type { Gender, MaskedWord, NicknamePhrase } from '@pss/shared';
+import { ContentError } from '../content-error.js';
 import type { Random } from '../random.js';
 import { maskNickname, maskText } from './masking.js';
 import { generateNickname, type NicknameLimits } from './nickname.js';
 
 // Placeholders, docs/rules/rul-7-texts.md. The editors insert them as blocks that cannot be
-// misspelled, so a `{{...}}` that is not one of them is a content bug and throws an Error.
+// misspelled, so a `{{...}}` that is not one of them is a content bug and throws a ContentError.
 
 /** The names a text can hold, in this order. */
 export const CAST_NAMES = ['nazwa', 'nazwa2', 'nazwa3'] as const;
@@ -34,7 +35,7 @@ function parse(inner: string): Parsed {
   if (forms !== null) {
     return { kind: 'forms', male: forms[1]!, female: forms[2]! };
   }
-  throw new Error(`unknown placeholder {{${inner}}}`);
+  throw new ContentError(`unknown placeholder {{${inner}}}`);
 }
 
 /** The cast names the texts use, in the order of `CAST_NAMES`. Unknown placeholders throw. */
@@ -53,6 +54,11 @@ export function castNamesUsed(texts: readonly string[]): CastName[] {
  * Draws the names of a situation (its text, every choice label and every outcome text) or of a
  * sponsor offer (its description), once, for the placeholders the texts use, in the order of
  * `CAST_NAMES`. The player's nickname and the names drawn before are never repeated.
+ *
+ * A held status keeps its own cast (docs/rules/rul-7-texts.md, call 10): the cast of the step
+ * that grants it is passed as `start`. Its names are kept, whether the texts use them or not,
+ * and only the names the texts use and `start` lacks are drawn; nothing is drawn when it has
+ * them all.
  */
 export function drawCast(
   texts: readonly string[],
@@ -60,10 +66,12 @@ export function drawCast(
   playerNickname: string,
   limits: NicknameLimits,
   random: Random,
+  start: Cast = {},
 ): Cast {
-  const cast: Cast = {};
-  const taken = [playerNickname];
+  const cast: Cast = { ...start };
+  const taken = [playerNickname, ...Object.values(start)];
   for (const name of castNamesUsed(texts)) {
+    if (cast[name] !== undefined) continue;
     const nickname = generateNickname(phrases, taken, limits, random);
     cast[name] = nickname;
     taken.push(nickname);
@@ -89,7 +97,7 @@ export function fillText(
       case 'name': {
         const name = context.cast[parsed.name];
         if (name === undefined) {
-          throw new Error(`the cast has no name for {{${parsed.name}}}`);
+          throw new ContentError(`the cast has no name for {{${parsed.name}}}`);
         }
         return nickname(name);
       }

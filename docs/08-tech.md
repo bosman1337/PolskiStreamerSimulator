@@ -31,7 +31,7 @@ Chosen stack (decided):
 
 | Part | Technology |
 |------|------------|
-| Game | React app. Its components are written for this game and styled with the theme variables shown in the mockups; no MUI. A library of unstyled, accessible primitives is used for the hard parts (modal dialog, switch, radio group) |
+| Game | React app. Its components are written for this game and styled with the theme variables shown in the mockups; no MUI. A library of unstyled, accessible primitives is used for the hard parts (modal dialog, switch, radio group): Radix UI (`@radix-ui/react-dialog`, `@radix-ui/react-switch`, `@radix-ui/react-radio-group`), chosen because it is small, ships no styles and handles focus and keyboard use itself |
 | Admin panel | React app, separate from the game. Built with MUI (Material UI) in its standard look; the panel's appearance does not need its own design |
 | API | NestJS |
 | Database | PostgreSQL |
@@ -103,9 +103,20 @@ the code in `source/` rather than at the repository root:
   token. The browser keeps the token in local storage and sends it with every
   request.
 - The server stores only a hash of the token.
-- The main menu offers "continue" when the browser holds a token of an unfinished
-  career. One unfinished career per browser; starting a new one abandons the old.
-- Unfinished careers untouched for 30 days are deleted.
+- The main menu offers "continue" while the server keeps the career of the token the browser
+  holds: an unfinished career goes on where it stopped, an ended one opens its summary, which can
+  still be submitted to the ranking. One unfinished career per browser; starting a new one
+  abandons the old.
+- A career that no call changed for the days of the setting `abandonedCareerDays` (30 by default)
+  and that has no ranking entry is abandoned, whether it ended or not (the owner's decision of
+  2026-12-13: only its player could still use it). A sweep inside the API deletes it (CAR-7): the
+  first run a minute after the start, then every hour, in batches of 500, under the advisory lock
+  7306 (a second instance only skips). It deletes a career with its statuses, log and journal (the
+  foreign keys cascade) and never one that has a ranking entry or one a call holds at that moment.
+  Only a call that changes the career counts (`updated_at`); showing it does not. A player whose
+  career was deleted gets the 401 of an unknown token; the game forgets the token and offers a new
+  career, so a summary that was not submitted in time can no longer be submitted
+  ([18-ranking.md](18-ranking.md)).
 - A career records the version of the game settings it started with and plays on
   that version until it ends.
 
@@ -120,13 +131,14 @@ the code in `source/` rather than at the repository root:
 | `situations` | Text, enabled, odklejka range, week range, required status, priority, source note |
 | `choices` | Belongs to a situation: label, situation type, threshold, cost, requirements, no-roll flag |
 | `outcomes` | Belongs to a choice: result tier, text, list of effects |
-| `statuses` | Name, description, permanent effects |
+| `statuses` | Name, description, permanent effects, the login of the admin who made the last change |
 | `sponsors` | Name, description, odklejka range, effects |
 | `nickname_phrases` | Phrase text, kind (beginning or ending) |
 | `chat_messages` | Text, odklejka range, moment (any, success, failure, critical) |
 | `masked_words` | Word, stem flag |
 | `careers` | Token hash, nickname, gender, starting point, settings version, current week, current stats, active effects, held statuses, pending step, end reason, timestamps |
 | `career_log` | One row per resolved step: week, situation, choice, roll, modifier, threshold, result tier. Also the source of "already used" situations |
+| `career_events` | One row per sponsor answer and per equipment purchase of a career, for the moderator of the ranking ([20-career-journal.md](20-career-journal.md)) |
 | `ranking_entries` | Nick, score and its components, starting point, final stats, end reason, weeks survived, settings version, career reference, timestamp |
 
 ## API (outline; the builder may refine it)
@@ -139,13 +151,15 @@ Game, public, identified by the career token:
 | `GET /api/nickname` | A generated nickname |
 | `POST /api/careers` | Start a career: nickname, gender, starting point |
 | `GET /api/careers/current` | Current state and the pending step (sponsor offer, situation, outcome, between streams, summary) |
-| `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer |
+| `POST /api/careers/current/sponsor` | Accept or decline the pending sponsor offer; then the rest of the week, or the summary when the accepted terms ended the career |
 | `POST /api/careers/current/choice` | Take a choice; the server rolls and returns the outcome |
-| `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop |
-| `POST /api/careers/current/purchase` | Buy an equipment upgrade |
+| `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop, or the summary when the outcome or the settlement ended the career |
+| `POST /api/careers/current/purchase` | Buy the next level of one equipment item; the step stays, so the player may buy again |
 | `POST /api/careers/current/next-week` | Close the week and move on |
-| `POST /api/careers/current/ranking` | Submit the finished career with a nick |
-| `GET /api/ranking` | The ranking table, current or archived |
+| `POST /api/careers/current/ranking` | Submit the finished career with a nick (details in [18-ranking.md](18-ranking.md)) |
+| `GET /api/ranking` | The ranking table, current or archived (details in [18-ranking.md](18-ranking.md)) |
+
+The situation and the outcome of every call that returns a step also carry the lines of the stream chat (details in [19-chat.md](19-chat.md)).
 
 The server accepts a call only if it matches the career's pending step, so steps
 cannot be skipped, repeated or re-rolled.
@@ -155,15 +169,21 @@ cannot be skipped, repeated or re-rolled.
   the game shows the current step again. A repeat of the last accepted call (a lost
   answer, a double click) is not run twice: it gets the current state.
 - Every such call answers with the whole career state and its pending step.
+- `POST /api/careers` answers with the career token only. The game keeps it and loads
+  the career with `GET /api/careers/current`, the call it also uses to continue a
+  career. The career is created together with its first step, so an unfinished career
+  always has a pending step.
 - The career token travels as `Authorization: Bearer <token>`, streamer-friendly mode
   as the header `x-streamer-mode: 1`.
 - The request and response shapes, error codes included, are the types in
   `packages/shared` (`game-api.ts`, `api-error.ts`).
 
-Admin, behind login: authentication (login, logout, change password), create, read,
+Admin, behind login: authentication (login, logout, change password; the calls and errors are in [14-admin-auth.md](14-admin-auth.md)), create, read,
 update and delete for situations, statuses, sponsors, phrases, chat messages and
-masked words, ranking moderation, and for the superadmin only: admin accounts and
-game settings.
+masked words (for all of them but the situations, the calls and the rules are in
+[16-admin-content.md](16-admin-content.md)), ranking moderation, and for the superadmin
+only: admin accounts and game settings (the calls and the rules of the settings are in
+[17-admin-settings.md](17-admin-settings.md)).
 
 ## Failure and edge cases (decided)
 
@@ -175,7 +195,7 @@ game settings.
 | API unreachable | The game shows a retry screen. No progress is lost, because the state lives on the server |
 | A situation is edited or disabled while a player is looking at it | The situation shown to the player is stored with the career's pending step, so the outcome matches exactly what the player saw |
 | A situation is disabled | It is no longer drawn; careers that already used it are unaffected |
-| A situation, status or sponsor referenced by career logs or ranking entries is deleted | It is hidden, not physically removed, so logs behind ranking entries stay readable |
+| A situation, status or sponsor is deleted | It is hidden, never physically removed, even when nothing refers to it yet. Logs behind ranking entries stay readable, and a career's pending step that holds it still works: the next call writes the situation to the career log and grants the statuses its effects name (decided 2026-12-12, CAR-3) |
 
 ## Operations (decided)
 
@@ -219,8 +239,8 @@ browser. Details of masking are in `10-admin-panel.md`.
 - The game collects no personal data: no accounts, no e-mail addresses, no
   analytics, no advertising.
 - The browser's local storage holds only the career token and the player's
-  preferences (18+ warning seen, streamer-friendly mode). These are needed for the
-  game to work, so no cookie consent banner is required.
+  preferences (18+ warning seen, streamer-friendly mode, chosen theme). These are
+  needed for the game to work, so no cookie consent banner is required.
 - The ranking stores the nick the player chose to type.
 - The server keeps ordinary technical logs.
 - A short privacy note page states the above. This is not legal advice.
@@ -233,8 +253,8 @@ browser. Details of masking are in `10-admin-panel.md`.
 | API tests | Career flow against a test database, step-order enforcement, admin authentication including forced password change and lockout |
 | End-to-end smoke test | One short career played through the browser from entry modal to ranking |
 | Accessibility lint | The ESLint accessibility plugin for JSX runs on both React apps, in the pre-commit hook and in CI |
-| Automated accessibility checks | Component tests and the end-to-end test run an automated WCAG 2.0 AA check (axe) on every screen, in each of the three themes; a violation fails the build |
-| Contrast of theme colours | The colour pairs of each theme are checked against the required contrast by a test |
+| Automated accessibility checks | Component tests run an automated WCAG 2.0 AA check (axe) on every screen, in each of the three themes; a violation fails the build. jsdom does not measure colour contrast, so the CI job `browser-a11y` opens the built game (menu, new career, settings, ranking, every career step, in each of the three themes) and the built panel in a real Chromium and runs axe for WCAG 2.1 A and AA, contrast included. The API is answered by fixtures there, so the job needs no database or secret (`source/e2e/README.md`) |
+| Contrast of theme colours | The colour pairs of each theme are checked against the required contrast by a test; the browser job above checks the real rendering as well |
 | Manual check before launch | One pass through a whole career with the keyboard only and one with a screen reader; automated tools find only part of the problems |
 
 ## Hosting and deployment

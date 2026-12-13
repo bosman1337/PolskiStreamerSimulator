@@ -9,13 +9,19 @@
 //   settings_versions.settings   a full snapshot of the gameplay settings
 //   *.effects                    a list of effects from the effects catalog
 //   careers.active_effects       temporary effects with the weeks that remain
-//   careers.pending_step         the step the player has to take next
-//   career_log.outcome           the resolved step, exactly as it was returned
-// The shape of each is a type in @pss/shared and is validated by the API; the database
+//   careers.pending_step         the step the player has to take next, then its summary
+//   career_log.outcome           the resolved step
+// The shape of the first three is a type in @pss/shared. The shape of the last two is internal to
+// the API (src/game/step-record.ts): the game never sees it, because it holds the texts of a step
+// as templates with the names drawn for them, not as the final texts (streamer-friendly mode is
+// decided per request). The API validates every JSONB column when it reads it; the database
 // only checks that a list is a list.
 //
 // Deleting a situation, a status or a sponsor never removes the row (deleted_at): career
 // logs and ranking entries keep pointing at it.
+//
+// Not expressed here, only in the migrations: the unique indexes on lower case names and texts
+// (statuses and sponsors that are shown, nickname phrases per kind) and the CHECK of career_events.
 
 generator client {
   provider = "prisma-client"
@@ -67,6 +73,24 @@ enum ChatMoment {
   critical
 
   @@map("chat_moment")
+}
+
+/// What a career event records.
+enum CareerEventKind {
+  sponsorAccepted @map("sponsor_accepted")
+  sponsorDeclined @map("sponsor_declined")
+  purchase
+
+  @@map("career_event_kind")
+}
+
+enum EquipmentItem {
+  microphone
+  camera
+  computer
+  monitor
+
+  @@map("equipment_item")
 }
 
 enum Gender {
@@ -147,14 +171,16 @@ model OtherSetting {
 }
 
 model Status {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String
-  description String    @default("")
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String
+  description    String    @default("")
   /// Permanent effects of holding the status.
-  effects     Json      @default("[]")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  effects        Json      @default("[]")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin String?   @map("updated_by_login")
 
   situations     Situation[]
   choices        Choice[]
@@ -164,15 +190,19 @@ model Status {
 }
 
 model Sponsor {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String
-  description String    @default("")
-  odklejkaMin Int       @default(0) @map("odklejka_min") @db.SmallInt
-  odklejkaMax Int       @default(100) @map("odklejka_max") @db.SmallInt
-  effects     Json      @default("[]")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String
+  description    String    @default("")
+  odklejkaMin    Int       @default(0) @map("odklejka_min") @db.SmallInt
+  odklejkaMax    Int       @default(100) @map("odklejka_max") @db.SmallInt
+  effects        Json      @default("[]")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin String?   @map("updated_by_login")
+
+  careerEvents CareerEvent[]
 
   @@map("sponsors")
 }
@@ -195,6 +225,8 @@ model Situation {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin   String?   @map("updated_by_login")
 
   requiredStatus Status?     @relation(fields: [requiredStatusId], references: [id], onDelete: Restrict)
   choices        Choice[]
@@ -247,33 +279,39 @@ model Outcome {
 }
 
 model NicknamePhrase {
-  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  text      String
-  kind      PhraseKind
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text           String
+  kind           PhraseKind
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin String?    @map("updated_by_login")
 
   @@unique([kind, text])
   @@map("nickname_phrases")
 }
 
 model ChatMessage {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  text        String
-  odklejkaMin Int        @default(0) @map("odklejka_min") @db.SmallInt
-  odklejkaMax Int        @default(100) @map("odklejka_max") @db.SmallInt
-  moment      ChatMoment @default(any)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text           String
+  odklejkaMin    Int        @default(0) @map("odklejka_min") @db.SmallInt
+  odklejkaMax    Int        @default(100) @map("odklejka_max") @db.SmallInt
+  moment         ChatMoment @default(any)
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin String?    @map("updated_by_login")
 
   @@map("chat_messages")
 }
 
 model MaskedWord {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Always lower case (CHECK).
-  word      String   @unique
+  word           String   @unique
   /// A stem also covers the inflected forms of the word.
-  isStem    Boolean  @default(false) @map("is_stem")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  isStem         Boolean  @default(false) @map("is_stem")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin String?  @map("updated_by_login")
 
   @@map("masked_words")
 }
@@ -299,20 +337,24 @@ model Career {
   monitorLevel      Int        @map("monitor_level") @db.SmallInt
   odklejka          Int        @db.SmallInt
   activeEffects     Json       @default("[]") @map("active_effects")
-  /// The step to take next, with the situation as the player saw it. Empty when ended.
   /// The sponsor that pays now, `{ sponsorId, name, weeksLeft }`, or null. It blocks new offers
   /// and cannot be told from the effects: a sponsor can have one-off effects only.
   activeSponsor     Json?      @map("active_sponsor")
+  /// The step to take next, with the situation as the player saw it. After the end of the career,
+  /// its summary, and before it the outcome that ended it. Empty only for a career made before the
+  /// first step existed.
   pendingStep       Json?      @map("pending_step")
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// The last change; unfinished careers untouched for the configured days are deleted.
+  /// The last change; a career untouched for the configured days is deleted, unless it is in the
+  /// ranking (docs/08-tech.md, CAR-7).
   updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   settingsVersion SettingsVersion @relation(fields: [settingsVersionId], references: [id], onDelete: Restrict)
   statuses        CareerStatus[]
   log             CareerLog[]
+  events          CareerEvent[]
   rankingEntry    RankingEntry?
 
   @@index([endedAt, updatedAt])
@@ -324,6 +366,8 @@ model CareerStatus {
   careerId     String   @map("career_id") @db.Uuid
   statusId     String   @map("status_id") @db.Uuid
   acquiredWeek Int      @map("acquired_week") @db.SmallInt
+  /// The names the texts of the status use (`{{nazwa}}`...), drawn when it was granted: `{}` when it needs none.
+  castNames    Json     @default("{}") @map("cast_names")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   career Career @relation(fields: [careerId], references: [id], onDelete: Cascade)
@@ -350,7 +394,8 @@ model CareerLog {
   threshold   Int?        @db.SmallInt
   resultTier  ResultTier? @map("result_tier")
   cost        Int         @default(0)
-  /// The resolved step as it was returned to the player, so asking again returns the same.
+  /// The resolved step, in the form of a stored step (templates and names, not final texts), so
+  /// asking again returns the same.
   outcome     Json
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
@@ -363,6 +408,33 @@ model CareerLog {
   @@index([situationId])
   @@index([choiceId])
   @@map("career_log")
+}
+
+/// What the player answered to a sponsor offer and what the player bought between streams, one row
+/// per call that did it, written with the move of the career (docs/20-career-journal.md). The
+/// moderator of the ranking reads it with the career log.
+model CareerEvent {
+  id          String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  careerId    String          @map("career_id") @db.Uuid
+  /// The revision the career had after the call that wrote the row: a call writes at most one.
+  revision    Int
+  kind        CareerEventKind
+  week        Int             @db.SmallInt
+  /// Of a sponsor answer, with the name the offer showed (the sponsor can be renamed later).
+  sponsorId   String?         @map("sponsor_id") @db.Uuid
+  sponsorName String?         @map("sponsor_name")
+  /// Of a purchase: the item, the level it reached and the money paid.
+  item        EquipmentItem?
+  level       Int?            @db.SmallInt
+  cost        Int?
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  career  Career   @relation(fields: [careerId], references: [id], onDelete: Cascade)
+  sponsor Sponsor? @relation(fields: [sponsorId], references: [id], onDelete: Restrict)
+
+  @@unique([careerId, revision])
+  @@index([sponsorId])
+  @@map("career_events")
 }
 
 model RankingEntry {

@@ -1,0 +1,96 @@
+/*
+ * Theme variables for the game (docs/07-ui.md, "Themes").
+ *
+ * One block per theme; every block defines the same set of custom properties.
+ * Values are taken from docs/mockups/index.html. A theme changes colours,
+ * typography and decoration only; layout, texts and rules stay the same.
+ *
+ * Keep colours as plain hex values: themes.contrast.test.ts reads this file and
+ * checks the colour pairs against WCAG 2.0 AA (4.5:1 for text, 3:1 for the
+ * focus ring and for non-text shapes).
+ */
+
+:root[data-theme='ciemny'] {
+  color-scheme: dark;
+  --bg: #15122b;
+  --surface: #211c40;
+  --inset: #2d2757;
+  --ink: #f4f1ff;
+  --ink-soft: #c9c3ea;
+  --line: #5a5196;
+  --accent: #ff5cad;
+  --accent-ink: #1d0714;
+  --second: #4fe3e3;
+  --good: #86efac;
+  --bad: #ffa0b0;
+  --stage: #0c0a1c;
+  --stage-ink: #ffffff;
+  --live: #c1121f;
+  --live-ink: #ffffff;
+  /* Decoration: the sticker on the stream window. */
+  --deco: #ffd447;
+  --deco-ink: #1d0714;
+  --radius: 10px;
+  --font: 'Segoe UI', system-ui, sans-serif;
+  --display:
+    Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+}
+
+:root[data-theme='jasny'] {
+  color-scheme: light;
+  --bg: #eef1f8;
+  --surface: #ffffff;
+  --inset: #f3f5fb;
+  --ink: #131a2a;
+  --ink-soft: #465066;
+  --line: #b9c2d6;
+  --accent: #1d4ed8;
+  --accent-ink: #ffffff;
+  --second: #0f766e;
+  --good: #166534;
+  --bad: #9f1239;
+  --stage: #101a3a;
+  --stage-ink: #ffffff;
+  --live: #c1121f;
+  --live-ink: #ffffff;
+  /* Decoration: the sponsor badge. */
+  --deco: #fff4d6;
+  --deco-ink: #6b4700;
+  --radius: 16px;
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+}
+
+:root[data-theme='win98'] {
+  color-scheme: light;
+  /* The desktop behind the window, a teal light enough for black text (4.5:1, QA-2): the
+     headings and notes of a screen sit on it directly, the rest on --surface or --inset. */
+  --bg: #009999;
+  --surface: #c0c0c0;
+  --inset: #ffffff;
+  --ink: #000000;
+  --ink-soft: #1c1c1c;
+  --line: #808080;
+  --accent: #000080;
+  --accent-ink: #ffffff;
+  --second: #000080;
+  --good: #005a00;
+  --bad: #9a0000;
+  --stage: #000000;
+  --stage-ink: #ffffff;
+  --live: #c1121f;
+  --live-ink: #ffffff;
+  /* Decoration: the title bar of the window. */
+  --deco: #000080;
+  --deco-ink: #ffffff;
+  --radius: 0px;
+  --font: Tahoma, 'MS Sans Serif', Geneva, sans-serif;
+  --display: Tahoma, 'MS Sans Serif', Geneva, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+}

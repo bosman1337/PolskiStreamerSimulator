@@ -1,0 +1,122 @@
+import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import type { RefObject } from 'react';
+import type { AdminRankingEntry } from '@pss/shared';
+import { Link } from 'react-router';
+import { END_REASON_LABELS, formatDateTime } from './labels';
+
+interface RankingTableProps {
+  items: AdminRankingEntry[];
+  /** True while a removal or a restore is on its way: one at a time. */
+  busy: boolean;
+  onRemove: (entry: AdminRankingEntry) => void;
+  onRestore: (entry: AdminRankingEntry) => void;
+  /** The id of the row that just changed, so its "Przywróć" button takes the focus. */
+  refocusId: RefObject<string | null>;
+}
+
+function placeOf(entry: AdminRankingEntry): string {
+  if (entry.removal === null) return String(entry.place);
+  return `usunięty przez ${entry.removal.by}, ${formatDateTime(entry.removal.at)}`;
+}
+
+/** One page of the entries of the ranking, with the actions of the moderator. */
+export function RankingTable({
+  items,
+  busy,
+  onRemove,
+  onRestore,
+  refocusId,
+}: RankingTableProps) {
+  return (
+    <TableContainer component={Paper}>
+      <Table size="small" aria-label="Wpisy rankingu">
+        <TableHead>
+          <TableRow>
+            {[
+              'Miejsce',
+              'Streamer',
+              'Wynik',
+              'Punkt startu',
+              'Tygodnie',
+              'Koniec',
+              'Zapisany',
+              'Akcje',
+            ].map((header) => (
+              <TableCell key={header} component="th" scope="col">
+                {header}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {items.map((entry) => (
+            <TableRow key={entry.id}>
+              <TableCell>{placeOf(entry)}</TableCell>
+              <TableCell>
+                {entry.nick}
+                {entry.nickMasked && (
+                  <Chip
+                    size="small"
+                    color="warning"
+                    label="zakazane słowo"
+                    sx={{ ml: 1 }}
+                  />
+                )}
+              </TableCell>
+              <TableCell>{entry.score.total.toLocaleString('pl-PL')}</TableCell>
+              <TableCell>{entry.startingPoint.name}</TableCell>
+              <TableCell>{entry.weeksSurvived}</TableCell>
+              <TableCell>{END_REASON_LABELS[entry.endReason]}</TableCell>
+              <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
+              <TableCell>
+                <Button
+                  size="small"
+                  component={Link}
+                  to={`/ranking/${entry.id}`}
+                  state={{ entry }}
+                  aria-label={`Szczegóły wpisu ${entry.nick}`}
+                >
+                  Szczegóły
+                </Button>
+                {entry.removal === null ? (
+                  <Button
+                    size="small"
+                    color="error"
+                    disabled={busy}
+                    aria-label={`Usuń wpis ${entry.nick}`}
+                    onClick={() => onRemove(entry)}
+                  >
+                    Usuń
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    aria-label={`Przywróć wpis ${entry.nick}`}
+                    ref={(element) => {
+                      if (element && refocusId.current === entry.id) {
+                        refocusId.current = null;
+                        element.focus();
+                      }
+                    }}
+                    onClick={() => onRestore(entry)}
+                  >
+                    Przywróć
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}

@@ -13,12 +13,17 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // CI runs every app's tests at once on a few cores; a dialog or an axe check in
+    // jsdom is slow there, so give a test more than the default 5 s.
+    testTimeout: 15_000,
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
     coverage: {
       // Always on, so a plain `pnpm test` also enforces the threshold.
       enabled: true,
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
+      // public/theme-init.js is a script of its own (see index.html), so it is listed.
+      include: ['src/**/*.{ts,tsx}', 'public/**/*.js'],
       exclude: ['src/**/*.test.{ts,tsx}'],
       // lcov is the format SonarQube reads; one report per app.
       reporter: ['text', 'lcov'],

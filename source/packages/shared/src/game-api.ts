@@ -81,10 +81,12 @@ export interface CreateCareerRequest {
   startingPointId: StartingPointId;
 }
 
-/** The token is sent only once, here; the server keeps only its hash. */
+/**
+ * The token is sent only once, here; the server keeps only its hash. The game keeps it and
+ * loads the career with GET /api/careers/current, the call it also uses to continue a career.
+ */
 export interface CreateCareerResponse {
   token: string;
-  career: CareerView;
 }
 
 /**
@@ -112,7 +114,11 @@ export interface ChoiceRequest extends StepRequest {
 /** POST …/continue on an `outcome` step. */
 export type ContinueRequest = StepRequest;
 
-/** POST …/purchase on a `betweenStreams` step: the next level of one item. */
+/**
+ * POST …/purchase on a `betweenStreams` step: the next level of one item. The
+ * step stays, at the next revision, so the player may buy again. An item at the
+ * maximum level, or one the money does not cover, is 422 (`unprocessable`).
+ */
 export interface PurchaseRequest extends StepRequest {
   item: EquipmentItem;
 }
@@ -120,7 +126,13 @@ export interface PurchaseRequest extends StepRequest {
 /** POST …/next-week on a `betweenStreams` step. */
 export type NextWeekRequest = StepRequest;
 
-/** POST …/ranking on a `summary` step; optional, and once per career. */
+/**
+ * POST …/ranking on a `summary` step; optional, and once per career
+ * (docs/18-ranking.md). The nick is normalised to NFC and checked like the
+ * nickname of a career; a problem is 400 (`validation_failed`, path `nick`).
+ * A career that was submitted already is 409 (`conflict`). The score is
+ * computed by the API, never taken from the request.
+ */
 export interface RankingSubmissionRequest extends StepRequest {
   nick: string;
 }
@@ -145,6 +157,11 @@ export type EffectView =
 export interface StatusView {
   id: StatusId;
   name: string;
+  /**
+   * Filled with the status's own cast. Empty when it names someone the phrases
+   * cannot give a name to (docs/rules/rul-7-texts.md, call 10): the status is
+   * shown all the same.
+   */
   description: string;
   effects: EffectView[];
 }
@@ -181,7 +198,11 @@ export interface NoRollChoiceView extends ChoiceViewBase {
 
 export type ChoiceView = RolledChoiceView | NoRollChoiceView;
 
-/** A viewer message in the stream chat. */
+/**
+ * A viewer message in the stream chat (docs/19-chat.md): the viewer's name and the message with
+ * the player's nickname filled in. A step has at most CHAT_LINES_PER_STEP of them, in the order
+ * they are shown, and none when no message fits; masked in streamer-friendly mode.
+ */
 export interface ChatLine {
   author: string;
   text: string;
@@ -245,6 +266,10 @@ export interface ShopItem {
 /** After the week's situations: the weekly settlement and the shop. */
 export interface BetweenStreamsStep {
   kind: 'betweenStreams';
+  /**
+   * The week's settlement as it ran. It stays the same while the player buys;
+   * the money left after purchases is in `CareerView.stats`.
+   */
   settlement: WeeklySettlement;
   shop: ShopItem[];
 }
@@ -259,8 +284,18 @@ export interface RankingSubmitted {
   submitted: true;
   entryId: RankingEntryId;
   nick: string;
-  /** The entry's place in its ranking table. */
+  /**
+   * The entry's place in its ranking table among the entries that are not
+   * removed, worked out when the view is read: it moves as others submit. It
+   * may be past the table size; the entry is kept all the same. For a removed
+   * entry it is the place the entry would have, and the game does not show it.
+   */
   position: number;
+  /**
+   * True when a moderator removed the entry from the ranking (docs/23-admin-ranking.md):
+   * the summary then says so instead of showing `position`.
+   */
+  removed: boolean;
 }
 
 /** Whether the career was submitted to the ranking, which is optional. */
@@ -270,11 +305,16 @@ export type RankingSubmission = RankingNotSubmitted | RankingSubmitted;
 export interface SummaryStep {
   kind: 'summary';
   endReason: EndReason;
-  /** The outcome's text when an outcome ended the career; otherwise null. */
+  /**
+   * The text of the outcome the career ended at (an `endCareer` effect, or
+   * bankruptcy right after the outcome). null when a settlement or a sponsor's
+   * terms ended it.
+   */
   endingText: string | null;
   /**
    * The settlement that ended the career: the last week's, or the one that
-   * took money below the bankruptcy limit. null when it ended at an outcome.
+   * took money below the bankruptcy limit. null when the career ended before
+   * the week's settlement: at an outcome or at a sponsor's terms.
    */
   lastSettlement: WeeklySettlement | null;
   weeksSurvived: number;
@@ -317,11 +357,19 @@ export interface CareerView {
   /** Weekly effects working now, with the weeks they have left. */
   activeEffects: ActiveEffect[];
   statuses: StatusView[];
+  /**
+   * On the summary: the sponsor whose deal was running when the career ended,
+   * also when its own terms ended it (RUL-2, `acceptSponsor`).
+   */
   activeSponsor: ActiveSponsor | null;
   step: PendingStep;
 }
 
-/** GET /api/ranking; without settingsVersion, the current table. */
+/**
+ * GET /api/ranking; without settingsVersion, the current table. A version
+ * without a table is 404 (`not_found`), one that is not a whole number from 1
+ * up is 400 (`validation_failed`).
+ */
 export interface RankingQuery {
   settingsVersion?: number;
 }
@@ -341,8 +389,14 @@ export interface RankingTable {
   current: boolean;
   /** The best entries, at most the ranking size. */
   rows: RankingRow[];
-  /** The entry of the career whose token came with the request, if any. */
+  /**
+   * The entry of the career whose token came with the request, when it is in
+   * this table and not removed. The token is optional; a bad one is ignored.
+   */
   ownEntryId: RankingEntryId | null;
-  /** Settings versions that have a table, newest first. */
+  /**
+   * Settings versions that have a table, newest first: the current one, and
+   * every other with at least one entry that is not removed.
+   */
   versions: number[];
 }

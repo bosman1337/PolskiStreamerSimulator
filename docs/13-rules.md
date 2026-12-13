@@ -22,6 +22,10 @@ that the tasks that call the module (CAR-*, SIT-2, RUL-8) can rely on them.
 - The module does not validate content or settings: the API validates them when
   they are saved. An argument that breaks a stated precondition, such as a roll of
   21 or an equipment level of 0, is a bug, and the function throws a `RangeError`.
+- Content that cannot give what a function needs is a fault of the content, not a
+  bug. Examples are a text with an unknown placeholder and a phrase list too small
+  for a nickname. The function then throws a `ContentError` (RUL-7, call 9), and the
+  API answers it with 503 and a log entry that names the content.
 
 Proposed layout (the builder may refine it):
 
@@ -80,9 +84,10 @@ export interface Random {
 
 ## Test fixtures
 
-- `DEFAULT_SETTINGS` holds the gameplay settings of version 1. These are the
-  defaults of `03-stats-and-dice.md` and `05-career.md`, the same values as the
-  API-1 seed.
+- `DEFAULT_SETTINGS` holds the gameplay settings of version 1, the same values as
+  the API-1 seed. Version 2 has since lowered the living costs to 130 zł
+  (`15-balance-simulation.md`). The fixtures stay on version 1, so the examples
+  in the specifications keep their numbers.
 - Test cases take their numbers from the documents wherever a document has an
   example, and each case names its source.
 

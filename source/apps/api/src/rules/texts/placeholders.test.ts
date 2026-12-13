@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedRandom } from '../../../test/scripted-random.js';
 import { LIMITS, MASKED, PHRASES } from '../../../test/text-fixtures.js';
+import { ContentError } from '../content-error.js';
 import {
   castNamesUsed,
   drawCast,
@@ -26,7 +27,7 @@ describe('castNamesUsed', () => {
   });
 
   it('throws on an unknown placeholder', () => {
-    expect(() => castNamesUsed(['{{nazwa4}}'])).toThrow(/unknown placeholder/);
+    expect(() => castNamesUsed(['{{nazwa4}}'])).toThrow(ContentError);
   });
 });
 
@@ -65,6 +66,45 @@ describe('drawCast (rul-7 table)', () => {
   it('never gives a side character the player nickname, in any letter case', () => {
     expect(draw(['{{nazwa}}'], [0, 0, 26, 1, 1, 26])).toEqual({
       nazwa: 'Wąsaty_Dzik',
+    });
+  });
+
+  describe('with a start cast, as for a held status', () => {
+    const START = { nazwa: 'Wąsaty_Dzik77' };
+    const drawFrom = (texts: string[], script: number[]) => {
+      const random = scriptedRandom(...script);
+      const cast = drawCast(texts, PHRASES, PLAYER, LIMITS, random, START);
+      random.assertDone();
+      return cast;
+    };
+
+    it('#5: only the name the start lacks is drawn', () => {
+      expect(drawFrom(['{{nazwa}} i {{nazwa2}} płaczą.'], [2, 2, 100])).toEqual(
+        { nazwa: 'Wąsaty_Dzik77', nazwa2: 'Zgryźliwy_Bóbr' },
+      );
+    });
+
+    it('#6: the name of the start is not given again, and it stays though the text does not use it', () => {
+      expect(
+        drawFrom(['{{nazwa2}} dzwoni.'], [1, 1, 25, 77, 2, 2, 100]),
+      ).toEqual({ nazwa: 'Wąsaty_Dzik77', nazwa2: 'Zgryźliwy_Bóbr' });
+    });
+
+    it('#7: a start that has every name the text uses is returned unchanged, with no draw', () => {
+      expect(drawFrom(['{{nazwa}} płacze.'], [])).toEqual(START);
+    });
+
+    it('does not change the start it was given', () => {
+      const start = { nazwa: 'Wąsaty_Dzik77' };
+      drawCast(
+        ['{{nazwa2}}'],
+        PHRASES,
+        PLAYER,
+        LIMITS,
+        scriptedRandom(2, 2, 100),
+        start,
+      );
+      expect(start).toEqual({ nazwa: 'Wąsaty_Dzik77' });
     });
   });
 });
@@ -139,9 +179,9 @@ describe('fillText with the mode off', () => {
     '{{gracz:a}}',
     '{{ gracz }}',
     '{{gracz:a|b|c}}',
-  ])('throws an Error on %s with an empty cast', (template) => {
+  ])('throws a ContentError on %s with an empty cast', (template) => {
     expect(() => fillText(template, context(PLAYER, 'male'), null)).toThrow(
-      Error,
+      ContentError,
     );
   });
 });

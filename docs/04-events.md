@@ -86,8 +86,10 @@ Rules (decided):
 
 - An effect is either immediate or temporary. A temporary effect has a duration in
   weeks and is listed on screen with the weeks remaining.
-- Equipment levels stay within 1–5, odklejka within 0–100, subscriptions at 0 or
-  more. An effect that would cross a limit is cut at the limit.
+- Equipment levels stay within 1–5, odklejka within 0–100, subscriptions within
+  0–10 000 000 and money within −100 000 000 to 100 000 000 zł. The last two lie far
+  beyond play and only keep every number storable (decided 2026-12-13, RUL-2). An
+  effect that would cross a limit is cut at the limit.
 - All effects of all result tiers are shown before the player chooses.
 
 ## Placeholders
@@ -139,6 +141,13 @@ player's own nickname is never produced for a side character.
   outcome is always visible before choosing.
 - Use the typical thresholds and effect sizes from `03-stats-and-dice.md` as a
   baseline: harder choices pay more, safer ones less.
+- Only a risky choice loses money when it fails: a threshold of 19 or more, the
+  very hard preset. The typical penalty is −100 zł on a failure and −300 zł on a
+  critical failure. Other choices, the hard ones (16) among them, lose
+  subscriptions when they go wrong, not money: while a career has few
+  subscriptions the hard choice is its best bet, and a money penalty there
+  bankrupts the weakest careers (`15-balance-simulation.md`; decided by the owner
+  on 2026-12-12).
 - Spread situations across the odklejka scale so that calm and unhinged careers
   both have content. Suggested launch split: about 40 situations for any odklejka,
   about 30 for the calm half, about 30 for the unhinged half.

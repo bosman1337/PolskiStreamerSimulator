@@ -1,6 +1,9 @@
 import {
+  MONEY_MAX,
+  MONEY_MIN,
   ODKLEJKA_MAX,
   ODKLEJKA_MIN,
+  SUBSCRIPTIONS_MAX,
   type ActiveEffect,
   type CareerState,
   type Duration,
@@ -17,8 +20,8 @@ import { percentOfRoundedDown } from './percent.js';
 
 // The effects of docs/rules/rul-2-effects.md. Every function returns a new state and leaves its
 // argument alone. The limits are applied here, not by the types: equipment from level 1 to the
-// maximum level, odklejka 0-100, subscriptions 0 or more. Money has no limit of its own: the
-// bankruptcy check ends the career instead.
+// maximum level, odklejka 0-100, subscriptions 0 to SUBSCRIPTIONS_MAX, money MONEY_MIN to
+// MONEY_MAX. The bankruptcy check ends the career long before the lower limit of money.
 
 type Statuses = ReadonlyMap<StatusId, Status>;
 
@@ -43,9 +46,12 @@ export function subscriptionsPercentChange(
   return percent > 0 ? Math.max(change, minimum) : Math.min(change, -minimum);
 }
 
-/** Pays the cost of a choice: the player can only take a choice they can afford. */
+/**
+ * Pays the cost of a choice. A choice with a cost needs the money for it; a free choice can be
+ * taken at any money, below 0 too, so the player can always act (docs/02-core-loop.md).
+ */
 export function payChoiceCost(state: CareerState, cost: number): CareerState {
-  if (cost < 0 || cost > state.stats.money) {
+  if (cost < 0 || (cost > 0 && cost > state.stats.money)) {
     throw new RangeError(
       `a cost of ${cost} cannot be paid with ${state.stats.money}`,
     );
@@ -82,7 +88,7 @@ export function applyOutcome(
  */
 export function acceptSponsor(
   state: CareerState,
-  sponsor: Sponsor,
+  sponsor: Pick<Sponsor, 'id' | 'name' | 'effects'>,
   statuses: Statuses,
   settings: GameplaySettings,
 ): CareerState {
@@ -180,14 +186,20 @@ function applyInstant(
   const { stats } = state;
   switch (effect.kind) {
     case 'money':
-      return withStats(state, { money: stats.money + effect.amount });
+      return withStats(state, {
+        money: clamp(stats.money + effect.amount, MONEY_MIN, MONEY_MAX),
+      });
     case 'subscriptions':
       return withStats(state, {
-        subscriptions: Math.max(stats.subscriptions + effect.amount, 0),
+        subscriptions: clamp(
+          stats.subscriptions + effect.amount,
+          0,
+          SUBSCRIPTIONS_MAX,
+        ),
       });
     case 'subscriptionsPercent':
       return withStats(state, {
-        subscriptions: Math.max(
+        subscriptions: clamp(
           stats.subscriptions +
             subscriptionsPercentChange(
               stats.subscriptions,
@@ -195,6 +207,7 @@ function applyInstant(
               effect.minimum,
             ),
           0,
+          SUBSCRIPTIONS_MAX,
         ),
       });
     case 'odklejka':

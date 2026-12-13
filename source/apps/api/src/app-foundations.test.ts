@@ -92,7 +92,10 @@ describe('CORS', () => {
   });
 
   it('answers no origin in production when none is configured: only the same origin', async () => {
-    const running = await start({ NODE_ENV: 'production' });
+    const running = await start({
+      NODE_ENV: 'production',
+      SESSION_SECRET: 'a-session-secret-of-at-least-32-characters',
+    });
 
     const response = await send(running, {
       url: '/api/probe/ok',

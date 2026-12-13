@@ -204,6 +204,7 @@ describe('the tables of the data model', () => {
     expect(found.map((row) => row.table_name)).toEqual([
       'admin_sessions',
       'admins',
+      'career_events',
       'career_log',
       'career_statuses',
       'careers',
@@ -363,6 +364,83 @@ describe('the seed', () => {
       (await one(`SELECT value FROM other_settings WHERE key = 'rankingSize'`))
         .value,
     ).toBe(7);
+  });
+});
+
+describe('settings version 2', () => {
+  const v2 = (): string =>
+    readFileSync(
+      new URL(
+        '../../prisma/migrations/20261212180000_settings_v2_living_costs/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+      // The file is its own transaction; inside this test's transaction it must not commit.
+      .replace(/^BEGIN;$/m, '')
+      .replace(/^COMMIT;$/m, '');
+
+  it('is version 1 with living costs of 130 zł, written by the system', async () => {
+    const versions = await rows(
+      `SELECT id, settings, created_by_admin_id, created_by_login
+       FROM settings_versions WHERE id IN (1, 2) ORDER BY id`,
+    );
+    expect(versions).toHaveLength(2);
+    const [first, second] = versions as [Row, Row];
+
+    expect(second).toMatchObject({
+      id: 2,
+      created_by_admin_id: null,
+      created_by_login: 'system',
+    });
+    expect(second.settings).toEqual({
+      ...(first.settings as Row),
+      livingCosts: 130,
+    });
+    expect((first.settings as Row).livingCosts).toBe(200);
+  });
+
+  it('keeps the score multipliers of the starting points', async () => {
+    const { settings } = await one(
+      `SELECT settings FROM settings_versions WHERE id = 2`,
+    );
+    const { startingPoints } = settings as {
+      startingPoints: { id: string; scoreMultiplierPercent: number }[];
+    };
+
+    expect(
+      startingPoints.map(({ id, scoreMultiplierPercent }) => [
+        id,
+        scoreMultiplierPercent,
+      ]),
+    ).toEqual([
+      ['hard', 200],
+      ['normal', 140],
+      ['easy', 100],
+    ]);
+  });
+
+  it('changes only the living costs of the newest version, as the panel would', async () => {
+    const { id } = await one(
+      `INSERT INTO settings_versions (settings, created_by_login)
+       SELECT jsonb_set(jsonb_set(settings, '{careerLengthWeeks}', '30'), '{livingCosts}', '250'),
+              'owner'
+       FROM settings_versions WHERE id = 1
+       RETURNING id`,
+    );
+
+    await client.query(v2());
+
+    const newest = await one(
+      `SELECT id, settings, created_by_login FROM settings_versions
+       ORDER BY id DESC LIMIT 1`,
+    );
+    expect(newest.id).toBeGreaterThan(id as number);
+    expect(newest.created_by_login).toBe('system');
+    expect(newest.settings).toMatchObject({
+      careerLengthWeeks: 30,
+      livingCosts: 130,
+    });
   });
 });
 
@@ -566,6 +644,71 @@ describe('content: statuses, sponsors, phrases, chat messages, masked words', ()
       `INSERT INTO masked_words (word) VALUES ('Słowo')`,
     );
   });
+});
+
+describe('content: who made the last change, and the names that cannot repeat', () => {
+  const AUTHORED = [
+    ['statuses', "(name) VALUES ('s')"],
+    ['sponsors', "(name) VALUES ('s')"],
+    ['nickname_phrases', "(text, kind) VALUES ('Mega', 'beginning')"],
+    ['chat_messages', "(text) VALUES ('hej')"],
+    ['masked_words', "(word) VALUES ('słowo')"],
+  ] as const;
+
+  it.each(AUTHORED)(
+    'keeps no author on a %s row until the API writes one',
+    async (table, values) => {
+      await client.query(`INSERT INTO ${table} ${values}`);
+
+      expect(await one(`SELECT updated_by_login FROM ${table}`)).toEqual({
+        updated_by_login: null,
+      });
+    },
+  );
+
+  it('allows a phrase text in one case as a beginning and as an ending, but not the same text in another case twice', async () => {
+    await client.query(
+      `INSERT INTO nickname_phrases (text, kind) VALUES ('Żubr', 'beginning'), ('żubr', 'ending')`,
+    );
+
+    await refused(
+      'nickname_phrases_kind_lower_text_key',
+      `INSERT INTO nickname_phrases (text, kind) VALUES ('ŻUBR', 'ending')`,
+    );
+  });
+
+  it.each(['statuses', 'sponsors'])(
+    'gives one %s name to one shown row, whatever the case',
+    async (table) => {
+      await client.query(`INSERT INTO ${table} (name) VALUES ('Żabka')`);
+
+      await refused(
+        `${table}_shown_name_key`,
+        `INSERT INTO ${table} (name) VALUES ('ŻABKA')`,
+      );
+    },
+  );
+
+  it.each(['statuses', 'sponsors'])(
+    'lets a hidden %s row keep a name that is taken, and refuses to show it again while it is',
+    async (table) => {
+      await client.query(`INSERT INTO ${table} (name) VALUES ('Żabka')`);
+      await client.query(
+        `INSERT INTO ${table} (name, deleted_at) VALUES ('żabka', now()), ('Żabka', now())`,
+      );
+
+      await refused(
+        `${table}_shown_name_key`,
+        `UPDATE ${table} SET deleted_at = NULL WHERE name = 'żabka'`,
+      );
+      await client.query(
+        `UPDATE ${table} SET deleted_at = now() WHERE deleted_at IS NULL`,
+      );
+      await client.query(
+        `UPDATE ${table} SET deleted_at = NULL WHERE name = 'żabka'`,
+      );
+    },
+  );
 });
 
 describe('situations, choices and outcomes', () => {
@@ -894,6 +1037,47 @@ describe('careers', () => {
     await refusedByForeignKey(`DELETE FROM statuses WHERE id = $1`, [statusId]);
   });
 
+  it('keeps the cast of a status as an object, empty when it names nobody', async () => {
+    const careerId = await career();
+    const statusId = await status();
+    await client.query(
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week) VALUES ($1, $2, 8)`,
+      [careerId, statusId],
+    );
+    expect(
+      (await one(`SELECT cast_names FROM career_statuses`)).cast_names,
+    ).toEqual({});
+
+    const other = await status();
+    await client.query(
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week, cast_names) VALUES ($1, $2, 9, $3)`,
+      [careerId, other, JSON.stringify({ nazwa: 'Wąsaty_Dzik' })],
+    );
+    expect(
+      (
+        await one(
+          `SELECT cast_names FROM career_statuses WHERE status_id = $1`,
+          [other],
+        )
+      ).cast_names,
+    ).toEqual({ nazwa: 'Wąsaty_Dzik' });
+  });
+
+  it.each([
+    ['a list', '[]'],
+    ['a string', '"nazwa"'],
+    ['a number', '3'],
+    ['null', 'null'],
+  ])('refuses a cast that is %s', async (_name, value) => {
+    const careerId = await career();
+    const statusId = await status();
+    await refused(
+      'career_statuses_cast_names_is_object',
+      `INSERT INTO career_statuses (career_id, status_id, acquired_week, cast_names) VALUES ($1, $2, 8, $3::jsonb)`,
+      [careerId, statusId, value],
+    );
+  });
+
   it('deletes the log and the statuses of a deleted career', async () => {
     const careerId = await career();
     const situationId = await situation();
@@ -978,6 +1162,182 @@ describe('the career log', () => {
     expect(await one(`SELECT choice_id FROM career_log`)).toEqual({
       choice_id: null,
     });
+  });
+});
+
+async function sponsor(): Promise<string> {
+  const row = await one(
+    `INSERT INTO sponsors (name) VALUES ($1) RETURNING id`,
+    [unique('sponsor')],
+  );
+  return row.id as string;
+}
+
+const SPONSOR_ANSWER = `INSERT INTO career_events (career_id, revision, kind, week, sponsor_id, sponsor_name)
+  VALUES ($1, $2, $3::career_event_kind, 1, $4, $5)`;
+const PURCHASE = `INSERT INTO career_events (career_id, revision, kind, week, item, level, cost)
+  VALUES ($1, $2, 'purchase', 1, $3::equipment_item, $4, $5)`;
+
+describe('the career events', () => {
+  it('records a sponsor answer with the name the offer showed, and a purchase with its item, level and price', async () => {
+    const careerId = await career();
+    const sponsorId = await sponsor();
+    await client.query(SPONSOR_ANSWER, [
+      careerId,
+      3,
+      'sponsor_accepted',
+      sponsorId,
+      'Orlen',
+    ]);
+    await client.query(SPONSOR_ANSWER, [
+      careerId,
+      5,
+      'sponsor_declined',
+      sponsorId,
+      'Orlen',
+    ]);
+    await client.query(PURCHASE, [careerId, 7, 'monitor', 2, 400]);
+
+    expect(
+      await rows(
+        `SELECT kind, revision, sponsor_name, item, level, cost FROM career_events ORDER BY revision`,
+      ),
+    ).toEqual([
+      {
+        kind: 'sponsor_accepted',
+        revision: 3,
+        sponsor_name: 'Orlen',
+        item: null,
+        level: null,
+        cost: null,
+      },
+      {
+        kind: 'sponsor_declined',
+        revision: 5,
+        sponsor_name: 'Orlen',
+        item: null,
+        level: null,
+        cost: null,
+      },
+      {
+        kind: 'purchase',
+        revision: 7,
+        sponsor_name: null,
+        item: 'monitor',
+        level: 2,
+        cost: 400,
+      },
+    ]);
+  });
+
+  it('has one row per revision of a career: the call that moved it', async () => {
+    const careerId = await career();
+    const sponsorId = await sponsor();
+    await client.query(SPONSOR_ANSWER, [
+      careerId,
+      3,
+      'sponsor_accepted',
+      sponsorId,
+      'Orlen',
+    ]);
+
+    await refused('career_events_career_id_revision_key', PURCHASE, [
+      careerId,
+      3,
+      'camera',
+      2,
+      100,
+    ]);
+    await client.query(PURCHASE, [await career(), 3, 'camera', 2, 100]);
+  });
+
+  it('refuses a sponsor answer without a sponsor or a name, and a purchase that is not complete', async () => {
+    const careerId = await career();
+    const sponsorId = await sponsor();
+    const refusedFields = (sql: string, params: unknown[]) =>
+      refused('career_events_fields', sql, params);
+
+    await refusedFields(SPONSOR_ANSWER, [
+      careerId,
+      1,
+      'sponsor_accepted',
+      null,
+      'Orlen',
+    ]);
+    await refusedFields(SPONSOR_ANSWER, [
+      careerId,
+      1,
+      'sponsor_accepted',
+      sponsorId,
+      null,
+    ]);
+    await refusedFields(SPONSOR_ANSWER, [
+      careerId,
+      1,
+      'sponsor_declined',
+      sponsorId,
+      '',
+    ]);
+    await refusedFields(PURCHASE, [careerId, 1, null, 2, 100]);
+    await refusedFields(PURCHASE, [careerId, 1, 'camera', null, 100]);
+    await refusedFields(PURCHASE, [careerId, 1, 'camera', 1, 100]);
+    await refusedFields(PURCHASE, [careerId, 1, 'camera', 2, null]);
+    await refusedFields(PURCHASE, [careerId, 1, 'camera', 2, -1]);
+  });
+
+  it('refuses a row that mixes a sponsor answer and a purchase', async () => {
+    const careerId = await career();
+    const sponsorId = await sponsor();
+
+    await refused(
+      'career_events_fields',
+      `INSERT INTO career_events (career_id, revision, kind, week, sponsor_id, sponsor_name, item, level, cost)
+       VALUES ($1, 1, 'sponsor_accepted', 1, $2, 'Orlen', 'camera', 2, 100)`,
+      [careerId, sponsorId],
+    );
+    await refused(
+      'career_events_fields',
+      `INSERT INTO career_events (career_id, revision, kind, week, sponsor_id, sponsor_name, item, level, cost)
+       VALUES ($1, 1, 'purchase', 1, $2, 'Orlen', 'camera', 2, 100)`,
+      [careerId, sponsorId],
+    );
+  });
+
+  it('refuses a revision or a week below 1', async () => {
+    const careerId = await career();
+
+    await refused('career_events_positions', PURCHASE, [
+      careerId,
+      0,
+      'camera',
+      2,
+      100,
+    ]);
+    await refused(
+      'career_events_positions',
+      `INSERT INTO career_events (career_id, revision, kind, week, item, level, cost)
+       VALUES ($1, 1, 'purchase', 0, 'camera', 2, 100)`,
+      [careerId],
+    );
+  });
+
+  it('is deleted with its career, and does not let a sponsor in it be physically removed', async () => {
+    const careerId = await career();
+    const sponsorId = await sponsor();
+    await client.query(SPONSOR_ANSWER, [
+      careerId,
+      3,
+      'sponsor_accepted',
+      sponsorId,
+      'Orlen',
+    ]);
+
+    await refusedByForeignKey(`DELETE FROM sponsors WHERE id = $1`, [
+      sponsorId,
+    ]);
+    await client.query(`DELETE FROM careers WHERE id = $1`, [careerId]);
+
+    expect(await rows(`SELECT 1 FROM career_events`)).toHaveLength(0);
   });
 });
 

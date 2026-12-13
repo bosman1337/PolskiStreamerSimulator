@@ -1,0 +1,236 @@
+/*
+ * The layout of the game's own screens (the entry modal, the menu, settings, a new
+ * career), drawn with the theme variables like the components. Taken from
+ * docs/mockups/index.html.
+ */
+
+.pss-game {
+  box-sizing: border-box;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+[data-theme='win98'] .pss-game {
+  padding: 6px;
+  font-size: 14px;
+}
+
+.pss-logo {
+  margin: 0;
+  padding: 14px 0 0;
+  font-family: var(--display);
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+[data-theme='ciemny'] .pss-logo,
+[data-theme='ciemny'] .pss-screen-title {
+  font-stretch: 85%;
+  letter-spacing: 0.01em;
+}
+
+.pss-screen {
+  display: grid;
+  gap: 10px;
+}
+.pss-screen-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+/* The title takes the focus when a screen opens; it is not a control, so no ring. */
+.pss-screen-title:focus {
+  outline: none;
+}
+
+.pss-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pss-brand {
+  padding: 0;
+}
+.pss-brand p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.pss-menu,
+.pss-stack {
+  display: grid;
+  gap: 10px;
+}
+.pss-menu > .pss-btn,
+.pss-stack > .pss-btn {
+  margin-top: 0;
+}
+
+.pss-note {
+  margin: 0;
+  padding: 0;
+  color: var(--ink-soft);
+}
+
+/* The 18+ badge of the entry dialog. */
+.pss-age {
+  margin: 0;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+/* Situation and outcome screens. */
+.pss-choices {
+  display: grid;
+  gap: 10px;
+}
+.pss-lasting {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.pss-panel-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+[data-theme='ciemny'] .pss-panel-title,
+[data-theme='ciemny'] .pss-verdict {
+  font-stretch: 85%;
+  letter-spacing: 0.01em;
+}
+.pss-roll {
+  text-align: center;
+}
+.pss-picked {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pss-math {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.1rem;
+}
+.pss-verdict {
+  margin: 4px 0;
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pss-changes {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 8px 0;
+}
+.pss-changes dt,
+.pss-changes dd {
+  margin: 0;
+}
+.pss-changes dd {
+  font-family: var(--display);
+  font-weight: 700;
+  text-align: right;
+}
+.pss-effects-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.pss-changes > div {
+  display: contents;
+}
+.pss-changes .pss-total {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+.pss-actions {
+  display: grid;
+  gap: 8px;
+}
+.pss-shop {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pss-shop li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+  padding: 8px 10px;
+}
+.pss-shop b {
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+.pss-shop small {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pss-shop .pss-btn {
+  width: auto;
+  white-space: nowrap;
+  padding: 9px 12px;
+}
+.pss-shop .pss-lock {
+  grid-column: 1 / -1;
+  margin: 0;
+  background: var(--surface);
+}
+
+/* Career summary: the ending text, the score and the place in the ranking. */
+.pss-ending-text {
+  margin: 0;
+  font-style: italic;
+}
+.pss-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  border-top: 2px solid var(--ink);
+  padding-top: 6px;
+}
+.pss-score b {
+  font-family: var(--display);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.pss-ranked {
+  margin: 0;
+}
+.pss-ranked:focus {
+  outline: none;
+}
+
+.pss-table-note {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}

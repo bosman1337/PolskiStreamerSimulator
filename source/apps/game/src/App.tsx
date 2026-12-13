@@ -1,22 +1,13 @@
-import { useHealth } from './useHealth';
+import { GameApp } from './game/GameApp';
+import { GameProvider } from './game/GameProvider';
 
 export function App() {
-  const health = useHealth();
-
   return (
-    <main>
-      <h1>Polski Streamer Simulator</h1>
-      {health.kind === 'loading' && (
-        <p role="status">Sprawdzam połączenie z serwerem…</p>
-      )}
-      {health.kind === 'ok' && (
-        <p role="status">
-          Serwer działa. Wersja API: <strong>{health.version}</strong>
-        </p>
-      )}
-      {health.kind === 'error' && (
-        <p role="alert">Nie udało się połączyć z serwerem.</p>
-      )}
-    </main>
+    <GameProvider>
+      <main className="pss-game">
+        <h1 className="pss-logo">Polski Streamer Simulator</h1>
+        <GameApp />
+      </main>
+    </GameProvider>
   );
 }

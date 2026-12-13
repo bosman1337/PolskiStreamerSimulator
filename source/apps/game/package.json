@@ -1,6 +1,6 @@
 {
   "name": "@pss/game",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,16 +12,21 @@
   },
   "dependencies": {
     "@pss/shared": "workspace:*",
+    "@radix-ui/react-dialog": "^1.3.4",
+    "@radix-ui/react-radio-group": "^1.5.4",
+    "@radix-ui/react-switch": "^1.4.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "catalog:",
+    "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
     "typescript": "catalog:",
     "vite": "^8.4.1",

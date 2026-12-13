@@ -27,7 +27,9 @@ Sources:
       (defaults: 2%, at least 2);
    2. the percentages of all active growth effects are added together;
    3. growth = base growth × (100% + that sum), rounded to a whole number, never
-      below 0.
+      below 0;
+   4. subscriptions stop at `SUBSCRIPTIONS_MAX` (10 000 000, RUL-2 rule 3), so the
+      growth is cut to what is left up to the limit.
 4. Every active weekly payment counts, whatever its source: a sponsor, a status or
    an outcome. `02` names sponsors and statuses, and the catalog also allows a
    weekly payment as the outcome of a choice (`04`).
@@ -45,11 +47,13 @@ Sources:
       (`checkBankruptcy`, RUL-2);
    2. otherwise the settlement of the last week (`careerLengthWeeks`) ends it as
       `completed`.
-7. Money has no lower limit in the settlement. These may take it below 0 (`02`,
-   RUL-2 rule 10):
+7. The settlement may take money below 0 (`02`, RUL-2 rule 10). These do it:
    - living costs;
    - an outcome's weekly penalty;
    - the negative weekly payment of a sponsor or a status.
+
+   Only the limits of RUL-2 rule 3 stop it: the money after the settlement stays
+   within `MONEY_MIN`–`MONEY_MAX` (−100 000 000 to 100 000 000 zł).
 
 ## Architect's calls
 
@@ -105,7 +109,7 @@ Neither function makes a draw.
 | `basePercent` | `settings.baseGrowthPercent` |
 | `baseGrowth` | `max(subscriptions × baseGrowthPercent, baseGrowthMinimum × 100) / 100`. It is shown on screen and may be a fraction: 7.28 at 364 subscriptions. The growth is not computed from it |
 | `effectsPercent` | The `percent` of every active `growth` effect, added together; 0 when there are none |
-| `growth` | Call 1 |
+| `growth` | Call 1, cut so that `after` is at most `SUBSCRIPTIONS_MAX` (rule 3) |
 | `after` | `before + growth` |
 
 ### `settleWeek`
@@ -118,7 +122,10 @@ Neither function makes a draw.
 3. `subscriptionIncome` = `subscriptions.after × incomePerSubscription`.
 4. `payments` holds one `PaymentLine` `{ source, amount }` for each active
    `weeklyPayment` effect, in the order of `activeEffects`.
-5. `money.after` = `money.before + subscriptionIncome + the payments − livingCosts`.
+5. `money.after` = `money.before + subscriptionIncome + the payments − livingCosts`,
+   cut to `MONEY_MIN`–`MONEY_MAX` (rule 7). The sum is cut once, not line by line.
+   When the cut applies, the lines no longer add up to the change; that only
+   happens at a limit, 100 million zł away from 0.
 6. The effects:
    - an effect with `weeksLeft` 1 leaves `activeEffects` and goes to
      `expiredEffects`;
@@ -147,6 +154,8 @@ ends, for the summary (`lastSettlement`).
 | Money below 0 before the settlement | The settlement goes on as usual. Only money below the limit ends the career |
 | Money that ends exactly at the limit | The career goes on |
 | The last week, money below the limit after the settlement | `bankruptcy` (call 2) |
+| A growth that would pass 10 000 000 subscriptions | Cut: subscriptions stop at 10 000 000, and `growth` is what was added |
+| Money past 100 000 000 zł, or below −100 000 000 zł, after the settlement | Money stops at the limit; below the bankruptcy limit the career ends as usual |
 | An effect with `weeksLeft` 1 | It counts in this settlement, then is removed and listed in `expiredEffects` |
 | A status's effect | It counts in every settlement and never expires |
 | An active sponsor with `weeksLeft` 1 | Its payment counts, then `activeSponsor` becomes null |
@@ -160,7 +169,9 @@ All cases use `DEFAULT_SETTINGS`.
 ### The end of week 14 (mockups)
 
 The state is `duelState` of RUL-2 after the duel's success: 364 subscriptions,
-everything else as in `duelState`. `settleWeek` returns this settlement:
+everything else as in `duelState`. Like the mockup, it has the 200 zł of living costs
+of version 1; with the 130 zł of version 2 the money would end at 2 762 zł.
+`settleWeek` returns this settlement:
 
 | Field | Value | Mockup |
 |-------|-------|--------|
@@ -195,6 +206,22 @@ The new state has:
 | 0 | −50 | 2 | 1 | Half of the minimum |
 | 364 | +50 | 7.28 | 11 | 10.92 |
 | 1000 | +25 | 20 | 25 | — |
+| 9 999 990 | — | 199 999.8 | 10 | 200 000 by call 1, cut at 10 000 000 (rule 3) |
+
+### The limits (RUL-2 rule 3)
+
+A career near both limits, with no active effects: 9 999 990 subscriptions and
+90 000 000 zł, in week 20. `settleWeek` gives:
+
+| Field | Value |
+|-------|-------|
+| `subscriptions` | `{ before: 9999990, basePercent: 2, baseGrowth: 199999.8, effectsPercent: 0, growth: 10, after: 10000000 }` |
+| `subscriptionIncome` | 20 000 000: 10 000 000 × 2 zł |
+| `payments` | `[]` |
+| `livingCosts` | 200 |
+| `money` | `{ before: 90000000, after: 100000000 }`: the sum 109 999 800 is cut at the limit |
+
+The career goes on: the limits never end it.
 
 ### Effects running out
 
@@ -234,8 +261,9 @@ The hard start with no effects at all:
 | Subscriptions after | 12 | 14 | 16 | 18 | 20 | 22 | 24 |
 | Money after | −176 | −348 | −516 | −680 | −840 | −996 | −1148 |
 
-The career ends with `bankruptcy` in the settlement of week 7. That is the week the
-simulation of `03` names for the hard start with living costs alone.
+The career ends with `bankruptcy` in the settlement of week 7. These are the 200 zł
+of living costs of version 1, the test fixtures; with the 130 zł of version 2 the same
+career goes bankrupt in week 12.
 
 | State before the settlement | `endReason` after it |
 |-----------------------------|----------------------|

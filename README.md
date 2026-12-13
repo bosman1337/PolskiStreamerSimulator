@@ -66,6 +66,8 @@ Ports are published on `127.0.0.1` only. Change them with `API_PORT` and
   the database volume (all data in `pss` and `pss_test`) and asks you to type
   `yes` first; add `--yes` (or `-y`) to skip the question in scripts.
 - Run the tests on your machine (stack must be running): `cd source && pnpm install && pnpm test`.
+  The accessibility checks in a real browser are separate (no stack needed): see
+  [`source/e2e/README.md`](source/e2e/README.md).
   The tests do not read `.env`. They use the `TEST_DATABASE_URL` environment
   variable if it is set and otherwise the default
   `postgresql://pss:pss@localhost:5432/pss_test`, which matches the local

@@ -100,6 +100,26 @@ The caller takes both of these from the career's settings version:
 - `multiplierPercent` is the `scoreMultiplierPercent` of the career's starting
   point.
 
+### The highest possible score (ADM-4)
+
+`ranking_entries` stores the score, its four points and the final stats as `int4`,
+at most 2 147 483 647. With the limits of RUL-2 rule 3, these are the largest
+points a career can reach:
+
+| Line | Largest points |
+|------|----------------|
+| `subscriptions` | `SUBSCRIPTIONS_MAX` × `weights.subscription` |
+| `money` | `MONEY_MAX` × `weights.money` |
+| `equipment` | `EQUIPMENT_ITEMS.length` (4) × (`equipment.maxLevel` − 1) × `weights.equipmentLevel` |
+| `weeks` | `careerLengthWeeks` × `weights.week` |
+
+The largest `sum` is the four added together. The largest `total` is
+`percentOfRoundedDown` of that sum by the largest `scoreMultiplierPercent` of the
+starting points. ADM-4 refuses a gameplay settings version when the largest `sum`
+or the largest `total` is above 2 147 483 647; then no line is above it either.
+With the defaults: 100 000 000 + 100 000 000 + 8 000 + 5 200 = 200 013 200 points,
+and 400 026 400 at 200%.
+
 ## Edge cases
 
 | Case | Result |

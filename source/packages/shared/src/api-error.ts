@@ -4,7 +4,14 @@
  *
  * Most codes follow from the HTTP status: `not_found` (404), `conflict` (409:
  * in the game API, a call that does not fit the career's pending step or its
- * revision; the game fetches the current career and shows that step),
+ * revision; the game fetches the current career and shows that step. In the
+ * content API of the admin panel, a value that already exists, such as a
+ * nickname phrase, a masked word or a status name, and a change that would leave the
+ * game without something it needs, such as the last nickname beginning. In the
+ * settings API, a save based on a version that is no longer the current one,
+ * and nickname limits that the nickname phrases do not fit. In the accounts
+ * API, a login that is taken, and a reset or a removal of the superadmin's
+ * account),
  * `unprocessable` (422: the step allows the call but the rules do not),
  * `too_many_requests` (429) and so on. `request_error` and `server_error`
  * cover statuses without a code of their own.
@@ -32,6 +39,13 @@ export const API_ERROR_CODES = [
   'service_unavailable',
   'gateway_timeout',
   'server_error',
+  // Admin authentication (ADM-1, docs/14-admin-auth.md).
+  'invalid_credentials',
+  'account_locked',
+  'password_change_required',
+  'wrong_current_password',
+  'password_too_short',
+  'password_not_new',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

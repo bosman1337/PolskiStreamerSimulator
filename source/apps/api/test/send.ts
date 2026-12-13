@@ -16,7 +16,7 @@ export interface Sent {
 export async function send(
   app: INestApplication,
   request: {
-    method?: 'GET' | 'POST' | 'OPTIONS';
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'OPTIONS';
     url: string;
     headers?: Record<string, string>;
     payload?: string | object;

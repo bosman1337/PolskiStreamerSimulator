@@ -74,6 +74,141 @@ describe('subscriptionGrowth (rul-3 table)', () => {
   });
 });
 
+describe('subscriptionGrowth: the limit (rul-3, rule 3)', () => {
+  it.each([
+    [9_999_990, [], 199_999.8, 10, 'cut: 200 000 would pass the limit'],
+    [9_999_999, [50], 199_999.98, 1, 'one left'],
+    [10_000_000, [], 200_000, 0, 'at the limit'],
+    [10_000_000, [500], 200_000, 0, 'at the limit, strong effects'],
+    [10_001_000, [], 200_020, 0, 'above it (a bad state): never a loss'],
+    [
+      5_000_000,
+      [10_000],
+      100_000,
+      5_000_000,
+      'a huge effect stops at the limit',
+    ],
+  ])(
+    '%i subscriptions with %j: base %d, growth %i (%s)',
+    (subscriptions, percents, baseGrowth, expected) => {
+      const result = subscriptionGrowth(
+        subscriptions,
+        percents.map(growth),
+        DEFAULT_SETTINGS,
+      );
+
+      expect(result.baseGrowth).toBe(baseGrowth);
+      expect(result.growth).toBe(expected);
+      expect(result.after).toBe(subscriptions + expected);
+      expect(result.after).toBeLessThanOrEqual(
+        Math.max(subscriptions, 10_000_000),
+      );
+    },
+  );
+});
+
+describe('settleWeek: the limits (rul-3, rule 7)', () => {
+  const near: CareerState = withStats(duelState, {
+    subscriptions: 9_999_990,
+    money: 90_000_000,
+  });
+
+  it('a career near both limits: the money sum is cut and the career goes on', () => {
+    const { state, settlement } = settleWeek(
+      { ...near, week: 20, activeEffects: [], activeSponsor: null },
+      DEFAULT_SETTINGS,
+    );
+
+    expect(settlement.subscriptions).toEqual({
+      before: 9_999_990,
+      basePercent: 2,
+      baseGrowth: 199_999.8,
+      effectsPercent: 0,
+      growth: 10,
+      after: 10_000_000,
+    });
+    expect(settlement.subscriptionIncome).toBe(20_000_000);
+    expect(settlement.payments).toEqual([]);
+    expect(settlement.money).toEqual({
+      before: 90_000_000,
+      after: 100_000_000,
+    });
+    expect(state.stats).toMatchObject({
+      subscriptions: 10_000_000,
+      money: 100_000_000,
+    });
+    expect(state.endReason).toBeNull();
+  });
+
+  it('the sum is cut once, not line by line', () => {
+    const payment = (amount: number): ActiveEffect => ({
+      effect: { kind: 'weeklyPayment', amount },
+      weeksLeft: null,
+      source: { kind: 'status', statusId: 'partner-network', name: 'Sieć' },
+    });
+    const state: CareerState = {
+      ...withStats(duelState, { subscriptions: 0, money: 90_000_000 }),
+      activeEffects: [payment(20_000_000), payment(-15_000_000)],
+      activeSponsor: null,
+    };
+
+    const { settlement } = settleWeek(state, DEFAULT_SETTINGS);
+
+    // 90 000 000 + 4 (2 subscriptions x 2 zl) + 5 000 000 - 200; clamping after the first line
+    // would give 84 999 804.
+    expect(settlement.money.after).toBe(94_999_804);
+  });
+
+  it('money below the lower limit stops at it, and the career ends with bankruptcy', () => {
+    const state: CareerState = {
+      ...withStats(duelState, { subscriptions: 0, money: -99_999_900 }),
+      activeEffects: [
+        {
+          effect: { kind: 'weeklyPayment', amount: -3_000_000_000 },
+          weeksLeft: null,
+          source: { kind: 'status', statusId: 'partner-network', name: 'Sieć' },
+        },
+      ],
+      activeSponsor: null,
+    };
+
+    const result = settleWeek(state, DEFAULT_SETTINGS);
+
+    expect(result.settlement.money.after).toBe(-100_000_000);
+    expect(result.state.stats.money).toBe(-100_000_000);
+    expect(result.state.endReason).toBe('bankruptcy');
+  });
+
+  it('a long career with strong effects stays within int4 and is never ended by a limit', () => {
+    const settings = { ...DEFAULT_SETTINGS, careerLengthWeeks: 1000 };
+    let state: CareerState = {
+      ...withStats(duelState, { subscriptions: 10, money: 0 }),
+      activeEffects: [
+        { ...growth(100_000_000), weeksLeft: null },
+        {
+          effect: { kind: 'weeklyPayment', amount: 50_000_000 },
+          weeksLeft: null,
+          source: { kind: 'status', statusId: 'partner-network', name: 'Sieć' },
+        },
+      ],
+      activeSponsor: null,
+      week: 1,
+    };
+    const INT4 = 2_147_483_647;
+
+    for (let week = 1; week <= 200; week += 1) {
+      const settled = settleWeek({ ...state, week }, settings);
+      state = settled.state;
+      expect(Math.abs(state.stats.subscriptions)).toBeLessThanOrEqual(INT4);
+      expect(Math.abs(state.stats.money)).toBeLessThanOrEqual(INT4);
+      expect(state.endReason).toBeNull();
+    }
+
+    expect(state.stats.subscriptions).toBe(10_000_000);
+    expect(state.stats.money).toBe(100_000_000);
+  });
+});
+
 describe('settleWeek: the end of week 14 (mockups)', () => {
   const { state, settlement } = settleWeek(afterDuel, DEFAULT_SETTINGS);
 

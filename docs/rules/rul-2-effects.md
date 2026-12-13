@@ -3,7 +3,8 @@
 Part of [13-rules.md](../13-rules.md). This is task RUL-2 of `11-backlog.md`. It
 covers:
 - every entry of the effects catalog, instant and weekly;
-- the limits: equipment 1–5, odklejka 0–100, subscriptions 0 or more;
+- the limits: equipment 1–5, odklejka 0–100, subscriptions 0–10 000 000, money
+  −100 000 000 to 100 000 000;
 - percentage changes with a minimum;
 - granting a status;
 - ending the career.
@@ -27,11 +28,52 @@ Sources:
    | Stat | Limit |
    |------|-------|
    | Equipment | From level 1 to the maximum level (5 by default) |
-   | Odklejka | 0–100 |
-   | Subscriptions | 0 or more |
+   | Odklejka | 0–100 (`ODKLEJKA_MIN`, `ODKLEJKA_MAX`) |
+   | Subscriptions | 0 to 10 000 000 (`SUBSCRIPTIONS_MAX`) |
+   | Money | −100 000 000 to 100 000 000 (`MONEY_MIN`, `MONEY_MAX`) |
 
-   A change that would cross a limit stops at the limit. Money has no limit: the
-   bankruptcy check ends the career instead.
+   A change that would cross a limit stops at the limit.
+
+   The limits of subscriptions and money lie far beyond what play reaches: in
+   the balance simulation (`15-balance-simulation.md`) a career ends with about
+   23 000 points. They exist to keep every stored number within the database's
+   `int4`, whatever the content:
+   - growth effects add up, and a status lasts the whole career;
+   - without the limits, a career could grow past what can be stored and fail on
+     every later call.
+
+   Below 0, the bankruptcy check (rule 8) ends the career long before the lower
+   limit of money is reached.
+
+   The owner decided the upper limits of subscriptions and money on 2026-12-13
+   (#23). The lower limit of money is the Architect's call, for the same reason.
+   The constants `SUBSCRIPTIONS_MAX`, `MONEY_MIN` and `MONEY_MAX` are in
+   `@pss/shared`, next to `ODKLEJKA_MIN` and `ODKLEJKA_MAX`.
+
+   The settings stay within these limits too. ADM-4 refuses a gameplay settings
+   version in four cases:
+   - a starting point whose subscriptions lie outside the limits, or whose money
+     is above `MONEY_MAX` or at or below `MONEY_MIN`: no bankruptcy limit could
+     be above `MONEY_MIN` and at most that money;
+   - a bankruptcy limit at or below `MONEY_MIN`, which money could never cross;
+   - a bankruptcy limit above the money of at least one starting point: every
+     career from that point would be bankrupt at its first check. This also
+     refuses a limit above `MONEY_MAX`;
+   - a highest possible score that does not fit the database (RUL-6).
+
+   The examples use the default starting points (`03`): 0 zł, 1 500 zł and
+   6 000 zł.
+
+   | Settings (the rest as the defaults) | ADM-4 |
+   |--------------------------------------|-------|
+   | Bankruptcy limit −1000 (the default) | Accepted |
+   | Bankruptcy limit 0 | Accepted: the 0 zł of the hard start equals the limit, so it is not below it |
+   | Bankruptcy limit −100 000 000 | Refused: at `MONEY_MIN` |
+   | Bankruptcy limit 100 | Refused: above the 0 zł of the hard start, though below the money of the other two |
+   | Bankruptcy limit 200 000 000 | Refused: above the money of every starting point, and above `MONEY_MAX` |
+   | One starting point with 20 000 000 subscriptions | Refused: above `SUBSCRIPTIONS_MAX` |
+   | One starting point with −100 000 000 zł | Refused: at `MONEY_MIN`, so no bankruptcy limit fits |
+   | One starting point with −99 999 999 zł, bankruptcy limit −99 999 999 | Accepted |
 4. One-off change of subscriptions by a percentage (`03`, decided 2026-12-12):
    1. Change = subscriptions × percentage / 100, rounded down. Down means towards
       minus infinity, so −16.5 becomes −17.
@@ -51,9 +93,11 @@ Sources:
 6. A status is held from the moment it is granted until the career ends. Its effects
    are copied into the career when it is granted, together with the status name, so
    a later edit of the status changes nothing (`@pss/shared`, `ActiveEffect`).
-7. The cost of a choice is paid when the choice is taken, whatever the result. The
-   player can take a choice only with the money for its cost, so a cost never takes
-   money below 0 (`02`).
+7. The cost of a choice is paid when the choice is taken, whatever the result. A
+   choice with a cost can be taken only with the money for it, so a cost never takes
+   money below 0. A free choice can be taken at any money, below 0 too: living costs
+   take money below 0, and every situation holds a free choice so the player can
+   always act (`02`).
 8. Two things end a career here (`02`, `05`):
    - an `endCareer` effect ends it as `endedByOutcome`;
    - money below the bankruptcy limit ends it as `bankruptcy`. This is checked
@@ -129,7 +173,7 @@ export function applyOutcome(
 /** Accepts a sponsor's offer (rule 9). */
 export function acceptSponsor(
   state: CareerState,
-  sponsor: Sponsor,
+  sponsor: Pick<Sponsor, 'id' | 'name' | 'effects'>,
   statuses: ReadonlyMap<StatusId, Status>,
   settings: GameplaySettings,
 ): CareerState;
@@ -171,8 +215,9 @@ the editor's averages in SIT-2.
 ### `payChoiceCost`
 
 - Returns the state with money − cost.
-- It throws a `RangeError` when the cost is below 0 or above the money. The API
-  shows such a choice locked, so reaching this is a bug.
+- It throws a `RangeError` when the cost is below 0, or above 0 and above the
+  money. The API shows such a choice locked, so reaching this is a bug. A cost of 0
+  is paid at any money, below 0 too (rule 7).
 - It does not check bankruptcy: a cost cannot take money below 0.
 
 ### `applyOutcome`
@@ -194,6 +239,12 @@ the editor's averages in SIT-2.
    `{ sponsorId: sponsor.id, name: sponsor.name, weeksLeft: sponsorDurationWeeks }`.
 4. It ends the career as `applyOutcome` does: an `endCareer` effect gives
    `endedByOutcome`, otherwise `checkBankruptcy` runs (rule 10).
+5. When the terms end the career, the state stays as steps 2 and 3 left it:
+   `activeSponsor` is set and the effects stay. The final stats count for the score,
+   as after an outcome that ends the career (call 2). Decided 2026-12-13 (CAR-4).
+
+It reads only the sponsor's `id`, `name` and `effects`. The API passes the offer
+stored with the pending step, which holds no odklejka range.
 
 ### `checkBankruptcy`
 
@@ -211,9 +262,9 @@ throws an `Error`.
 
 | Effect | What changes | Limit |
 |--------|--------------|-------|
-| `money` | money + amount | None |
-| `subscriptions` | subscriptions + amount | 0 or more |
-| `subscriptionsPercent` | subscriptions + `subscriptionsPercentChange(subscriptions, percent, minimum)` | 0 or more |
+| `money` | money + amount | `MONEY_MIN`–`MONEY_MAX` |
+| `subscriptions` | subscriptions + amount | 0–`SUBSCRIPTIONS_MAX` |
+| `subscriptionsPercent` | subscriptions + `subscriptionsPercentChange(subscriptions, percent, minimum)` | 0–`SUBSCRIPTIONS_MAX` |
 | `odklejka` | odklejka + amount | `ODKLEJKA_MIN`–`ODKLEJKA_MAX` |
 | `equipment` | `equipment[item]` + levels | 1–`equipment.maxLevel` |
 | `grantStatus`, status not held | The status id is added at the end of `statusIds`. Each of its effects is added at the end of `activeEffects`, with `weeksLeft: null` and the source `{ kind: 'status', statusId, name }` | — |
@@ -239,6 +290,8 @@ throws an `Error`.
 | Case | Result |
 |------|--------|
 | A loss of more subscriptions than the player has | Subscriptions stop at 0 |
+| A gain past 10 000 000 subscriptions, by an amount or a percentage | Subscriptions stop at 10 000 000 |
+| A money change past 100 000 000 zł or below −100 000 000 zł | Money stops at the limit; below 0, bankruptcy is checked as usual |
 | A percentage loss at 0 subscriptions | No change, and 0, not −0 |
 | An equipment change past the maximum level, or below level 1 | The level stops at the limit |
 | A money loss that ends exactly at the bankruptcy limit | The career goes on: the money is not below the limit |
@@ -334,6 +387,10 @@ Each case is one effect on `duelState`, with the stat set as shown.
 | Computer 1 | Computer −1 | 1 |
 | Camera 1 | Camera +2 | 3 |
 | Money 100 | Money −300 | −200; the career goes on |
+| Subscriptions 9 999 990 | Subscriptions +50 | 10 000 000 |
+| Subscriptions 9 000 000 | Subscriptions +20% | 10 000 000, not 10 800 000 |
+| Money 99 999 900 | Money +300 | 100 000 000 |
+| Money −99 999 900 | Money −300 | −100 000 000; the career ends with `bankruptcy` |
 
 ### Bankruptcy and the endings
 
@@ -399,8 +456,10 @@ leaves money at −1100 and `endReason: 'bankruptcy'` (rule 10).
 |-------|------|--------|
 | 500 | 200 | Money 300 |
 | 500 | 0 | Unchanged |
+| −200 | 0 | Unchanged: a free choice is open at any money |
 | 100 | 200 | `RangeError` |
 | 500 | −1 | `RangeError` |
+| −200 | 50 | `RangeError` |
 
 ## Not in RUL-2
 

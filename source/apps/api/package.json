@@ -1,6 +1,6 @@
 {
   "name": "@pss/api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,7 +14,8 @@
     "test:unit": "pnpm generate && vitest run -c vitest.unit.config.ts",
     "migrate": "prisma migrate deploy",
     "migrate:dev": "prisma migrate dev",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "simulate:balance": "node --import ./scripts/register-source.mjs src/simulation/main.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -23,6 +24,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@pss/shared": "workspace:*",
+    "argon2": "0.45.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
