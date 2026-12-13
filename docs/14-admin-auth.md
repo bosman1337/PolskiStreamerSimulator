@@ -26,8 +26,8 @@ opens, to know whether somebody is signed in and what to show.
 ### `POST /login`
 
 Request: `AdminLoginRequest` `{ login, password }`. The login is not case sensitive and
-surrounding spaces are ignored. A password is 1 to 128 characters (the length rule is
-checked when a password is set, not when it is used).
+surrounding spaces are ignored. A password is 1 to 128 UTF-16 code units long (see "Rules"; the
+length rule is checked when a password is set, not when it is used).
 
 | Case | Status | `error` |
 |------|--------|---------|
@@ -46,7 +46,7 @@ while `mustChangePassword` is true; it is the only way out of that state.
 |------|--------|---------|
 | Changed. `mustChangePassword` is false in the answer | 200 | |
 | No session, or it has expired | 401 | `unauthorized` |
-| A field is missing, not a string or longer than 128 characters | 400 | `validation_failed` |
+| A field is missing, not a string or longer than 128 UTF-16 code units | 400 | `validation_failed` |
 | `currentPassword` is wrong | 422 | `wrong_current_password` |
 | `newPassword` has fewer than 12 characters | 422 | `password_too_short` |
 | `newPassword` is the same as `currentPassword` | 422 | `password_not_new` |
@@ -78,8 +78,11 @@ expired; say so) and `password_change_required` as "show the change screen".
 ## Rules (decided in 10-admin-panel.md)
 
 - Passwords are stored only as salted Argon2id hashes.
-- At least 12 characters; the new password must differ from the old one (the first
-  password, when it is the first change).
+- At least 12 characters, counted in code points (an emoji is one); the new password must
+  differ from the old one (the first password, when it is the first change).
+- At most 128 UTF-16 code units: what `String.length` and the `maxlength` of a field count (an
+  emoji is two). It bounds the input before the hash, and is not a rule a person meets. Every
+  password that could be set fits the sign-in. Decided in the review of ADM-2 on 2026-12-13.
 - Five failed logins in a row lock the account for 15 minutes. A correct login resets the
   count. When the lock has run out the count starts again from zero. Failed attempts on a
   login that does not exist are not counted (there is nothing to lock); the per-address

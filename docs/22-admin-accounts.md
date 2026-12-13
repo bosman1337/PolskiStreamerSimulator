@@ -68,7 +68,7 @@ never makes one up and never shows one.
 Checks, in this order:
 
 1. The body: a missing or unknown field, a value that is not a string, or a `password` longer
-   than 128 characters is a 400 `validation_failed`.
+   than 128 UTF-16 code units (`14`, "Rules") is a 400 `validation_failed`.
 2. The login, trimmed and in lower case: 3 to 32 of `a-z`, `0-9`, `.`, `_`, `-`, and not
    `system` (`loginProblem`, the rule of the superadmin's login in `14`). A problem is a 400
    `validation_failed` with the path `login`.
@@ -193,7 +193,7 @@ With admin accounts, `SUPERADMIN_LOGIN` can name a login an admin holds.
 | The first password is still in place | 403 | `password_change_required` |
 | An admin who is not the superadmin | 403 | `forbidden` |
 | A foreign `Origin` on a call that changes something | 403 | `forbidden` |
-| A body that is not valid, a password over 128 characters, a login that breaks the rules | 400 | `validation_failed`, with `details` |
+| A body that is not valid, a password over 128 UTF-16 code units, a login that breaks the rules | 400 | `validation_failed`, with `details` |
 | A password shorter than 12 characters | 422 | `password_too_short` |
 | No account with that id | 404 | `not_found` |
 | A login that is taken | 409 | `conflict` |
@@ -213,6 +213,10 @@ repeat a value from the request.
   may offer to generate one in the browser (`crypto.getRandomValues`) and show it once, so
   the superadmin can copy it. It keeps the password nowhere: no storage, and the value is
   cleared when the dialog closes.
+- Every password field counts as the API does (`14`, "Rules"): at least 12 code points
+  (`[...value].length`), at most 128 UTF-16 code units (`value.length`, the `maxlength` of the
+  field). The change form of ADM-1 counts the maximum in code points today, so it lets through
+  a long password of emoji that the API refuses with 400; ADM-7 aligns it.
 - A removal and a reset ask for confirmation, and say that the admin is signed out at once.
 - A 404 on a reset or a removal means the account is gone: the panel reloads the list.
 
