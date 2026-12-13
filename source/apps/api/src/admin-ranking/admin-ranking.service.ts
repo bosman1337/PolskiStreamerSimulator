@@ -23,7 +23,7 @@ import {
   GameSettingsService,
   type SettingsSnapshot,
 } from '../game/game-settings.service.js';
-import { RankingService } from '../game/ranking.service.js';
+import { RankingService, type RankingReader } from '../game/ranking.service.js';
 import { readStoredOutcome } from '../game/step-record.js';
 import { renderOutcome } from '../game/step-view.js';
 import type { RankingListQuery } from './admin-ranking.schemas.js';
@@ -58,7 +58,7 @@ export class AdminRankingService {
       WHERE "settings_version_id" = ${version}::int
       ${stateFilter(query.state)}
       ${query.nick === '' ? Prisma.empty : Prisma.sql`AND strpos(lower("nick"), lower(${query.nick})) > 0`}`;
-    const [{ total, rows }, versions, maskedWords] = await Promise.all([
+    const [{ total, rows, places }, versions, maskedWords] = await Promise.all([
       this.pageOf(query, filters),
       this.versions(current.version),
       this.content.maskedWords(),
@@ -68,8 +68,8 @@ export class AdminRankingService {
       settingsVersion: version,
       current: version === current.version,
       versions,
-      items: await Promise.all(
-        rows.map((row) => this.entryOf(row, snapshot, maskedWords)),
+      items: rows.map((row) =>
+        this.entryOf(row, snapshot, maskedWords, places.get(row.id) ?? null),
       ),
       total,
       page: query.page,
@@ -90,7 +90,9 @@ export class AdminRankingService {
       throw new Error(`the career of the ranking entry ${id} is missing`);
     }
     const [entry, career, timeline] = await Promise.all([
-      this.entryOf(row, snapshot, maskedWords),
+      this.placeOf(row).then((place) =>
+        this.entryOf(row, snapshot, maskedWords, place),
+      ),
       this.viewer.render(loaded, false),
       this.timelineOf(loaded, snapshot),
     ]);
@@ -131,7 +133,7 @@ export class AdminRankingService {
       this.settings.version(row.settingsVersionId),
       this.content.maskedWords(),
     ]);
-    return this.entryOf(row, snapshot, maskedWords);
+    return this.entryOf(row, snapshot, maskedWords, await this.placeOf(row));
   }
 
   private async rowOf(id: string): Promise<RankingRow> {
@@ -147,13 +149,18 @@ export class AdminRankingService {
    * The size of the filtered table and its page, read from one snapshot. The ids of the page and
    * the rows are two statements, so a removal or a restore between them would give a row that the
    * filter would not have chosen (a removed entry in `shown`, `total` counting another table
-   * than the rows show). A repeatable-read transaction sees the table as it was at its first
-   * statement: the page is the table before the change or after it, never a mix.
+   * than the rows show), and the places counted afterwards would be those of the table after it
+   * (two entries on place 1). A repeatable-read transaction sees the table as it was at its first
+   * statement: the page, with its places, is the table before the change or after it, never a mix.
    */
   private pageOf(
     query: RankingListQuery,
     filters: Prisma.Sql,
-  ): Promise<{ total: number; rows: RankingRow[] }> {
+  ): Promise<{
+    total: number;
+    rows: RankingRow[];
+    places: Map<string, number | null>;
+  }> {
     return this.database.client.$transaction(
       async (tx) => {
         const counted = await tx.$queryRaw<
@@ -173,9 +180,17 @@ export class AdminRankingService {
                   ${orderBy(query.sort)}
                   LIMIT ${query.pageSize}::int OFFSET ${offset}::int`
               ).map((row) => row.id);
-        return { total, rows: await this.rowsInOrder(tx, ids) };
+        const rows = await this.rowsInOrder(tx, ids);
+        // The places are worked out in the same snapshot, so they are of the table the rows are of.
+        const places = new Map<string, number | null>();
+        for (const row of rows) places.set(row.id, await this.placeOf(row, tx));
+        return { total, rows, places };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      {
+        isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+        // Up to one page of places (a count each) is read inside it.
+        timeout: 15_000,
+      },
     );
   }
 
@@ -216,15 +231,35 @@ export class AdminRankingService {
   }
 
   /**
-   * An entry as the moderator sees it: the score is rebuilt from the row (nothing is calculated
-   * again), the place is the one of the public table and null for a removed entry, and the nick is
-   * as it was stored.
+   * The place of an entry in the public table, null for a removed entry. `reader` is the
+   * transaction a page was read in, so its places are of the table its rows are of.
    */
-  private async entryOf(
+  private async placeOf(
+    row: RankingRow,
+    reader?: RankingReader,
+  ): Promise<number | null> {
+    if (row.removedAt !== null) return null;
+    return this.ranking.position(
+      {
+        id: row.id,
+        score: row.score,
+        createdAt: row.createdAt,
+        settingsVersionId: row.settingsVersionId,
+      },
+      reader,
+    );
+  }
+
+  /**
+   * An entry as the moderator sees it: the score is rebuilt from the row (nothing is calculated
+   * again), the place is given (see `placeOf`), and the nick is as it was stored.
+   */
+  private entryOf(
     row: RankingRow,
     snapshot: SettingsSnapshot,
     maskedWords: readonly MaskedWord[],
-  ): Promise<AdminRankingEntry> {
+    place: number | null,
+  ): AdminRankingEntry {
     const { scoreWeights, startingPoints } = snapshot.settings;
     const point = startingPoints.find(
       (candidate) => candidate.id === row.startingPoint,
@@ -287,15 +322,7 @@ export class AdminRankingService {
         row.removedAt === null
           ? null
           : { at: row.removedAt.toISOString(), by: row.removedByLogin ?? '' },
-      place:
-        row.removedAt === null
-          ? await this.ranking.position({
-              id: row.id,
-              score: row.score,
-              createdAt: row.createdAt,
-              settingsVersionId: row.settingsVersionId,
-            })
-          : null,
+      place,
       startingPoint: {
         id: row.startingPoint,
         name: point?.name ?? row.startingPoint,

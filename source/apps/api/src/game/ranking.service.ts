@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { RankingRow, RankingSubmitted, RankingTable } from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { ApiException } from '../errors/api-error.js';
 import { maskNickname, maskText } from '../rules/index.js';
 import { hashCareerToken } from './career-token.js';
@@ -15,6 +16,9 @@ interface Placed {
   createdAt: Date;
   settingsVersionId: number;
 }
+
+/** What reads the table: the client, or a transaction that reads it as of one moment. */
+export type RankingReader = Pick<Prisma.TransactionClient, 'rankingEntry'>;
 
 /** The ranking entry of a career as the summary shows it. */
 export type OwnEntry = Omit<RankingSubmitted, 'submitted'>;
@@ -36,11 +40,15 @@ export class RankingService {
   /**
    * The place of an entry in its own table: 1 and the number of entries in front of it that are
    * not removed. It is worked out when asked, so it moves as others submit and admins remove. It
-   * may be past the size of the table: every entry is kept.
+   * may be past the size of the table: every entry is kept. A caller that shows several places
+   * at once passes the transaction it read the entries in, so the places are of one table.
    */
-  async position(entry: Placed): Promise<number> {
+  async position(
+    entry: Placed,
+    reader: RankingReader = this.database.client,
+  ): Promise<number> {
     const { score, createdAt, id } = entry;
-    const ahead = await this.database.client.rankingEntry.count({
+    const ahead = await reader.rankingEntry.count({
       where: {
         settingsVersionId: entry.settingsVersionId,
         removedAt: null,
