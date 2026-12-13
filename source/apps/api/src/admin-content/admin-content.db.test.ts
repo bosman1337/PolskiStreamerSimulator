@@ -1130,15 +1130,23 @@ describe('sponsors', () => {
       expect(response.status, path).toBe(400);
       expect(detailsOf(response)).toEqual([path]);
     }
-    // Upper case ids name the same status.
-    expect(
-      (
-        await api.post(SPONSORS, {
-          ...granting(shown.toUpperCase()),
-          name: 'Wielkie litery',
-        })
-      ).status,
-    ).toBe(201);
+    // An upper case id names the same status, and is stored in lower case: the game looks a
+    // status up by the exact id.
+    const upper = await api.post(SPONSORS, {
+      ...granting(shown.toUpperCase()),
+      name: 'Wielkie litery',
+    });
+    expect(upper.status).toBe(201);
+    expect((upper.body as { effects: object[] }).effects[1]).toEqual({
+      kind: 'grantStatus',
+      statusId: shown,
+    });
+    const stored = await sql.query(
+      'SELECT effects FROM sponsors WHERE id = $1',
+      [idOf(upper)],
+    );
+    expect(JSON.stringify(stored.rows[0])).toContain(shown);
+    expect(JSON.stringify(stored.rows[0])).not.toContain(shown.toUpperCase());
   });
 
   it('checks a grantStatus on a set: a reference the item had already stays good', async () => {

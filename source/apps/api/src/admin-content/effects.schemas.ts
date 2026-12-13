@@ -52,11 +52,17 @@ const equipment = z
   })
   .strict();
 
-/** Whether the status exists is the service's check: it needs the database. */
+/**
+ * Whether the status exists is the service's check: it needs the database. The id is kept in
+ * lower case, as the database and the game have it: the game looks a status up by the exact id.
+ */
 const grantStatus = z
   .object({
     kind: z.literal('grantStatus'),
-    statusId: z.string().regex(ID, { message: 'This is not an id.' }),
+    statusId: z
+      .string()
+      .regex(ID, { message: 'This is not an id.' })
+      .transform((id) => id.toLowerCase()),
   })
   .strict();
 

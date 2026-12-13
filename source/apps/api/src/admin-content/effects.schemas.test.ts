@@ -125,6 +125,17 @@ describe('the effects of a sponsor', () => {
     ).toBe(false);
   });
 
+  it('keeps the id of a status in lower case', () => {
+    const parsed = sponsorEffectSchema.safeParse({
+      kind: 'grantStatus',
+      statusId: ID.toUpperCase(),
+    });
+    expect(parsed.success && parsed.data).toEqual({
+      kind: 'grantStatus',
+      statusId: ID,
+    });
+  });
+
   it('wants the id of a status to look like an id', () => {
     expect(
       sponsorEffectSchema.safeParse({ kind: 'grantStatus', statusId: 'abc' })
