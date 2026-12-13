@@ -23,6 +23,19 @@ export const ODKLEJKA_MIN = 0;
 /** Highest odklejka: controversial. */
 export const ODKLEJKA_MAX = 100;
 
+/**
+ * The most subscriptions a career can hold (docs/rules/rul-2-effects.md, rule 3). It lies far
+ * beyond what play reaches; it keeps every stored number within the database's int4, whatever
+ * the content. A gain that would cross it stops at it.
+ */
+export const SUBSCRIPTIONS_MAX = 10_000_000;
+
+/** The least money a career can hold, in zł. Bankruptcy ends a career long before it. */
+export const MONEY_MIN = -100_000_000;
+
+/** The most money a career can hold, in zł. A gain that would cross it stops at it. */
+export const MONEY_MAX = 100_000_000;
+
 /** The four equipment items; each has its own level. */
 export const EQUIPMENT_ITEMS = [
   'microphone',

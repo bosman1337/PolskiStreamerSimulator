@@ -1,6 +1,9 @@
 import {
+  MONEY_MAX,
+  MONEY_MIN,
   ODKLEJKA_MAX,
   ODKLEJKA_MIN,
+  SUBSCRIPTIONS_MAX,
   type ActiveEffect,
   type CareerState,
   type Duration,
@@ -17,8 +20,8 @@ import { percentOfRoundedDown } from './percent.js';
 
 // The effects of docs/rules/rul-2-effects.md. Every function returns a new state and leaves its
 // argument alone. The limits are applied here, not by the types: equipment from level 1 to the
-// maximum level, odklejka 0-100, subscriptions 0 or more. Money has no limit of its own: the
-// bankruptcy check ends the career instead.
+// maximum level, odklejka 0-100, subscriptions 0 to SUBSCRIPTIONS_MAX, money MONEY_MIN to
+// MONEY_MAX. The bankruptcy check ends the career long before the lower limit of money.
 
 type Statuses = ReadonlyMap<StatusId, Status>;
 
@@ -183,14 +186,20 @@ function applyInstant(
   const { stats } = state;
   switch (effect.kind) {
     case 'money':
-      return withStats(state, { money: stats.money + effect.amount });
+      return withStats(state, {
+        money: clamp(stats.money + effect.amount, MONEY_MIN, MONEY_MAX),
+      });
     case 'subscriptions':
       return withStats(state, {
-        subscriptions: Math.max(stats.subscriptions + effect.amount, 0),
+        subscriptions: clamp(
+          stats.subscriptions + effect.amount,
+          0,
+          SUBSCRIPTIONS_MAX,
+        ),
       });
     case 'subscriptionsPercent':
       return withStats(state, {
-        subscriptions: Math.max(
+        subscriptions: clamp(
           stats.subscriptions +
             subscriptionsPercentChange(
               stats.subscriptions,
@@ -198,6 +207,7 @@ function applyInstant(
               effect.minimum,
             ),
           0,
+          SUBSCRIPTIONS_MAX,
         ),
       });
     case 'odklejka':

@@ -1,10 +1,13 @@
-import type {
-  ActiveEffect,
-  CareerState,
-  GameplaySettings,
-  PaymentLine,
-  SubscriptionGrowth,
-  WeeklySettlement,
+import {
+  MONEY_MAX,
+  MONEY_MIN,
+  SUBSCRIPTIONS_MAX,
+  type ActiveEffect,
+  type CareerState,
+  type GameplaySettings,
+  type PaymentLine,
+  type SubscriptionGrowth,
+  type WeeklySettlement,
 } from '@pss/shared';
 import { checkBankruptcy } from './effects.js';
 
@@ -28,7 +31,8 @@ function roundGrowth(tenThousandths: number): number {
  * The subscription growth of one settlement:
  *   base growth = subscriptions x the base percentage, at least the minimum;
  *   growth = base growth x (100% + the sum of the growth effects), rounded half up, never
- *   below 0.
+ *   below 0, and cut so that the subscriptions stop at SUBSCRIPTIONS_MAX (rul-2, rule 3): the
+ *   growth is what was added.
  * It is computed with whole numbers: N = max(subscriptions x percentage, minimum x 100) x
  * (100 + sum), and the growth is N / 10 000 rounded. `baseGrowth` is only shown on screen and
  * may be a fraction (7.28 at 364 subscriptions).
@@ -47,7 +51,10 @@ export function subscriptionGrowth(
     subscriptions * settings.baseGrowthPercent,
     settings.baseGrowthMinimum * 100,
   );
-  const growth = roundGrowth(base * (100 + effectsPercent));
+  const growth = Math.min(
+    roundGrowth(base * (100 + effectsPercent)),
+    Math.max(SUBSCRIPTIONS_MAX - subscriptions, 0),
+  );
   return {
     before: subscriptions,
     basePercent: settings.baseGrowthPercent,
@@ -92,11 +99,17 @@ export function settleWeek(
       : [],
   );
   const moneyBefore = state.stats.money;
-  const moneyAfter =
-    moneyBefore +
-    subscriptionIncome +
-    payments.reduce((sum, payment) => sum + payment.amount, 0) -
-    settings.livingCosts;
+  // The sum is cut once, to the limits of money, not line by line (rul-3, rule 7).
+  const moneyAfter = Math.min(
+    Math.max(
+      moneyBefore +
+        subscriptionIncome +
+        payments.reduce((sum, payment) => sum + payment.amount, 0) -
+        settings.livingCosts,
+      MONEY_MIN,
+    ),
+    MONEY_MAX,
+  );
 
   const expiredEffects: ActiveEffect[] = [];
   const activeEffects: ActiveEffect[] = [];
