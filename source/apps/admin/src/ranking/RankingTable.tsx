@@ -77,6 +77,7 @@ export function RankingTable({
                   size="small"
                   component={Link}
                   to={`/ranking/${entry.id}`}
+                  state={{ entry }}
                   aria-label={`Szczegóły wpisu ${entry.nick}`}
                 >
                   Szczegóły

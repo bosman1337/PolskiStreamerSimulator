@@ -34,7 +34,7 @@ export const ME = () =>
 export function renderRoute(
   screen: ReactElement,
   pattern: string,
-  url: string,
+  url: string | { pathname: string; state: unknown },
 ) {
   return render(
     <MemoryRouter initialEntries={[url]}>

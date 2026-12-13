@@ -4,8 +4,11 @@ import { useAuth } from '../auth/useAuth';
 import { describeFailure } from '../errors';
 
 interface ModerationOptions {
-  /** A removal or a restore went through; the screen says so and loads its data again. */
-  onChanged: (message: string) => void;
+  /**
+   * A removal or a restore went through; the screen says so and loads its data again.
+   * `removed` is whether the entry is removed now.
+   */
+  onChanged: (message: string, removed: boolean) => void;
   /** 404: the entry, or its whole table, is gone. */
   onGone: () => void;
 }
@@ -44,6 +47,7 @@ export function useModeration({ onChanged, onGone }: ModerationOptions) {
       setRemoving(null);
       onChanged(
         `Wpis „${entry.nick}” został usunięty z rankingu. Można go przywrócić.`,
+        true,
       );
     } else if (result.code === 'not_found') {
       gone();
@@ -61,7 +65,7 @@ export function useModeration({ onChanged, onGone }: ModerationOptions) {
     );
     setBusy(false);
     if (result.ok) {
-      onChanged(`Wpis „${entry.nick}” wrócił do rankingu.`);
+      onChanged(`Wpis „${entry.nick}” wrócił do rankingu.`, false);
     } else if (result.code === 'not_found') {
       gone();
     } else {

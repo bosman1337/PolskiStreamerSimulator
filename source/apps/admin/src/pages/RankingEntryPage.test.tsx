@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
 import { expectNoA11yViolations } from '../test/axe';
+import type { AdminRankingEntry } from '@pss/shared';
 import { renderRoute } from '../test/render-screen';
 import { RankingEntryPage } from './RankingEntryPage';
 
@@ -133,6 +134,25 @@ function open(
 ) {
   const calls = stubApi({ [ENTRY_URL]: () => Response.json(detail), ...extra });
   renderRoute(<RankingEntryPage />, '/ranking/:id', '/ranking/e1');
+  return calls;
+}
+
+/** The page for an entry whose career cannot be read (503), opened from the list or by a link. */
+function openUnavailable(
+  fromList: AdminRankingEntry | null,
+  extra: Parameters<typeof stubApi>[0] = {},
+) {
+  const calls = stubApi({
+    [ENTRY_URL]: () => apiError(503, 'service_unavailable'),
+    ...extra,
+  });
+  renderRoute(
+    <RankingEntryPage />,
+    '/ranking/:id',
+    fromList === null
+      ? '/ranking/e1'
+      : { pathname: '/ranking/e1', state: { entry: fromList } },
+  );
   return calls;
 }
 
@@ -317,6 +337,66 @@ describe('RankingEntryPage', () => {
     expect(
       calls.filter((call) => call.key === ENTRY_URL).length,
     ).toBeGreaterThan(1);
+  });
+
+  it('keeps the removal and the restore when the career cannot be read (503), for an entry from the list', async () => {
+    const calls = openUnavailable(ENTRY as AdminRankingEntry, {
+      'DELETE /api/admin/ranking/entries/e1': () =>
+        new Response(null, { status: 204 }),
+      'POST /api/admin/ranking/entries/e1/restore': () => Response.json(ENTRY),
+    });
+    const user = userEvent.setup({ delay: null });
+
+    expect(
+      await screen.findByText(/Kariery tego wpisu nie da się teraz pokazać/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Wpis: KrólKebaba' }),
+    ).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Usuń wpis' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Usuń wpis',
+      }),
+    );
+
+    expect(
+      await screen.findByText(/Wpis „KrólKebaba” został usunięty z rankingu/),
+    ).toBeTruthy();
+    // The entry cannot be read again, so the buttons follow what the page just did.
+    await user.click(
+      await screen.findByRole('button', { name: 'Przywróć wpis' }),
+    );
+
+    expect(
+      await screen.findByText(/Wpis „KrólKebaba” wrócił do rankingu/),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Usuń wpis' }),
+    ).toBeTruthy();
+    expect(calls.some((call) => call.key.startsWith('DELETE'))).toBe(true);
+    await expectNoA11yViolations(document.body);
+  });
+
+  it('offers a restore for a removed entry from the list when its career cannot be read', async () => {
+    openUnavailable({
+      ...ENTRY,
+      place: null,
+      removal: { at: '2026-12-02T08:30:00Z', by: 'ala' },
+    } as AdminRankingEntry);
+
+    expect(
+      await screen.findByRole('button', { name: 'Przywróć wpis' }),
+    ).toBeTruthy();
+  });
+
+  it('only says so when the career cannot be read (503) and there is no entry from the list', async () => {
+    openUnavailable(null);
+
+    expect(
+      await screen.findByText(/Otwórz wpis z listy, żeby móc go usunąć/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Usuń wpis' })).toBeNull();
   });
 
   it('says there is no such entry (404) and leads back to the list', async () => {
