@@ -359,7 +359,7 @@ describe('GET /api/careers/current', () => {
       ]);
     });
 
-    it('is a 503 and a log line, not a 500, for a held status whose text names a character', async () => {
+    it('is a 503 and a log line, not a 500, for a held status that names a character when the content has no phrases to name it', async () => {
       await run();
       await insertSituation(sql);
       const token = await startCareer();
@@ -382,7 +382,7 @@ describe('GET /api/careers/current', () => {
           'service_unavailable',
         );
         expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
-          `a career cannot be shown: status ${rows[0].id}: the cast has no name for {{nazwa}}`,
+          `a career cannot be shown: status ${rows[0].id}: the phrase list needs a beginning and an ending`,
         ]);
       } finally {
         warn.mockRestore();

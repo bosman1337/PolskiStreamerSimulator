@@ -1,0 +1,227 @@
+import { Logger, type INestApplication } from '@nestjs/common';
+import type {
+  ApiErrorBody,
+  CareerView,
+  CreateCareerResponse,
+} from '@pss/shared';
+import pg from 'pg';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { insertPhrases, insertSituation } from '../../test/content-fixtures.js';
+import { call, startGameApp } from '../../test/game-app.js';
+import {
+  createIsolatedDatabase,
+  type IsolatedDatabase,
+} from '../../test/isolated-database.js';
+import type { Random } from '../rules/index.js';
+
+// A status an admin edits after a career got it (QA review of 2026-12-13): the description may
+// gain a `{{nazwa}}` the cast stored with the career does not have, and the career must still be
+// shown (200, not 503), with the same names on every view. The statuses are granted by the real
+// choice call, the edit is the row the admin API writes.
+
+let database: IsolatedDatabase;
+let sql: pg.Client;
+
+beforeAll(async () => {
+  database = await createIsolatedDatabase();
+  sql = new pg.Client({ connectionString: database.url });
+  await sql.connect();
+});
+
+afterAll(async () => {
+  await sql.end();
+  await database.drop();
+});
+
+let app: INestApplication | undefined;
+let token: string;
+
+/** The numbers the next draws give, in order; the lowest number when none is queued. */
+const queued: number[] = [];
+const random: Random = {
+  int(min) {
+    return queued.shift() ?? min;
+  },
+};
+
+beforeEach(async () => {
+  queued.length = 0;
+  await sql.query('DELETE FROM careers');
+  await sql.query('DELETE FROM situations');
+  await sql.query('DELETE FROM nickname_phrases');
+  await sql.query('DELETE FROM masked_words');
+  await sql.query('DELETE FROM statuses');
+  app = await startGameApp(database.url, random);
+});
+
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+/**
+ * A career that got a status through the choice of a situation: the status has `description` at
+ * that time. Returns the id of the status.
+ */
+async function careerWithStatus(
+  description: string,
+  situationText = 'Dzwoni telefon.',
+): Promise<string> {
+  const { rows } = await sql.query(
+    `INSERT INTO statuses (name, description) VALUES ('Sieć', $1) RETURNING id`,
+    [description],
+  );
+  const situation = await insertSituation(sql, {
+    text: situationText,
+    tierEffects: {
+      success: [{ kind: 'grantStatus', statusId: rows[0].id }],
+    },
+  });
+  const started = await call(app!, 'POST', '/api/careers', {
+    body: {
+      nickname: 'Wąsaty_Dzik77',
+      gender: 'female',
+      startingPointId: 'normal',
+    },
+  });
+  expect(started.status).toBe(201);
+  token = (started.body as CreateCareerResponse).token;
+  queued.push(15);
+  const chosen = await call(app!, 'POST', '/api/careers/current/choice', {
+    body: { revision: 0, choiceId: situation.rolledChoiceId },
+    headers: { authorization: `Bearer ${token}` },
+  });
+  expect(chosen.status).toBe(200);
+  return rows[0].id as string;
+}
+
+async function edit(statusId: string, description: string): Promise<void> {
+  await sql.query('UPDATE statuses SET description = $2 WHERE id = $1', [
+    statusId,
+    description,
+  ]);
+}
+
+function show(headers: Record<string, string> = {}) {
+  return call(app!, 'GET', '/api/careers/current', {
+    headers: { authorization: `Bearer ${token}`, ...headers },
+  });
+}
+
+async function descriptionOf(
+  headers: Record<string, string> = {},
+): Promise<string> {
+  const response = await show(headers);
+  expect(response.status).toBe(200);
+  return (response.body as CareerView).statuses[0]!.description;
+}
+
+describe('a status edited after a career got it', () => {
+  it('shows the career (200) when the description gained a name, the same on every view', async () => {
+    await insertPhrases(
+      sql,
+      ['Szalony', 'Wąsaty', 'Kudłaty'],
+      ['Bóbr', 'Dzik'],
+    );
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    expect(await descriptionOf()).toBe('Jesteś w sieci.');
+
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+
+    const first = await descriptionOf();
+    expect(first).toMatch(/^[^\s{}]+_[^\s{}]+ Cię wspiera\.$/u);
+    expect(first).not.toContain('Wąsaty_Dzik77');
+    expect(await descriptionOf()).toBe(first);
+    expect(await descriptionOf()).toBe(first);
+  });
+
+  it('writes nothing: the cast stored with the career stays as it was', async () => {
+    await insertPhrases(sql, ['Szalony', 'Wąsaty'], ['Bóbr', 'Dzik']);
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+    const before = await sql.query(
+      'SELECT cast_names, acquired_week FROM career_statuses',
+    );
+    const revision = await sql.query('SELECT version, updated_at FROM careers');
+
+    await descriptionOf();
+
+    expect(
+      (await sql.query('SELECT cast_names, acquired_week FROM career_statuses'))
+        .rows,
+    ).toEqual(before.rows);
+    expect(
+      (await sql.query('SELECT version, updated_at FROM careers')).rows,
+    ).toEqual(revision.rows);
+  });
+
+  it('keeps the names the career has and draws only the ones that are new', async () => {
+    await insertPhrases(sql, ['Szalony', 'Wąsaty'], ['Bóbr', 'Dzik']);
+    const statusId = await careerWithStatus(
+      '{{nazwa}} Cię wspiera.',
+      '{{nazwa}} dzwoni.',
+    );
+    const stored = (await sql.query('SELECT cast_names FROM career_statuses'))
+      .rows[0].cast_names as { nazwa: string };
+    expect(await descriptionOf()).toBe(`${stored.nazwa} Cię wspiera.`);
+
+    await edit(statusId, '{{nazwa}} i {{nazwa2}} Cię wspierają.');
+
+    const view = await descriptionOf();
+    const match = /^(\S+) i (\S+) Cię wspierają\.$/u.exec(view);
+    expect(match).not.toBeNull();
+    expect(match![1]).toBe(stored.nazwa);
+    expect(match![2]).not.toBe(stored.nazwa);
+    expect(match![2]).not.toBe('Wąsaty_Dzik77');
+    expect(await descriptionOf()).toBe(view);
+  });
+
+  it('still masks the text in streamer-friendly mode', async () => {
+    await insertPhrases(sql, ['Szalony', 'Wąsaty'], ['Bóbr', 'Dzik']);
+    await sql.query(
+      `INSERT INTO masked_words (word, is_stem) VALUES ('kabanos', false)`,
+    );
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nazwa}} kupuje kabanos.');
+
+    const masked = await descriptionOf({ 'x-streamer-mode': '1' });
+
+    expect(masked).toMatch(/ kupuje k\*{6}\.$/u);
+    expect(masked).not.toContain('kabanos');
+  });
+
+  it('is a 503 and a log line when the content cannot give the name (an admin fixes it)', async () => {
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const response = await show();
+
+      expect(response.status).toBe(503);
+      expect((response.body as ApiErrorBody).error).toBe('service_unavailable');
+      expect(
+        warn.mock.calls.map((entry) => String(entry[0])).join('\n'),
+      ).toContain(`a career cannot be shown: status ${statusId}:`);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('leaves a description without a new name alone, with no phrases read at all', async () => {
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, 'Jesteś w sieci, nadal.');
+
+    expect(await descriptionOf()).toBe('Jesteś w sieci, nadal.');
+  });
+});
