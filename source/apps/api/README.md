@@ -237,6 +237,16 @@ Contract and decisions: `docs/18-ranking.md`. No migration.
 - `CareerViewer` reads the entry only for a `summary` step. The table reads the best `rankingSize` entries of one version that are not removed; a version has a table when it is the newest or has a live entry (else 404). A bad token is ignored, `ownEntryId` is the career's entry of this version when not removed.
 - Tests: `ranking.db.test.ts` (through the whole app: submission, protocol and races, nick checks, streamer mode, places and ties, the table, archives, removed entries). A test that deletes `careers` first deletes `ranking_entries` (the key is `RESTRICT`).
 
+### The chat (`rules/chat.ts`, `step-record.ts`, `step-view.ts`)
+
+Contract and decisions: `docs/19-chat.md`. No route, no migration.
+
+- A situation and an outcome carry up to `CHAT_LINES_PER_STEP` (3) lines. `drawChat` takes the messages of the pool (creation order, then id) that fit the odklejka (after the effects for an outcome) and the moment (situation: `any`; outcome: `any` plus the moment of its tier, a critical result also that of its kind), draws each once, and gives each a viewer name that is not on the step (the player, the cast, a granted status, an earlier viewer).
+- The draws of the chat are the last of the call that makes the step (`openSituation` after the cast, `takeChoice` after the d20 and the names of the granted statuses), so the earlier draw sequences did not change.
+- A step keeps its lines as text, `{ author, text }` (the message as a template), never an id: messages are removed for good. The field has a default (`[]`), so a step stored before it reads as having no chat. `step-view.ts` fills the nickname of the player into the text and masks both parts when the request asks for streamer mode.
+- The chat is decoration, so a fault of its content (a drawn message with a placeholder other than the player's, a generator that finds no name) ends the chat of that step and is logged with `warn` (`onChatFault`), never a 503: the step is stored with the lines drawn before.
+- Tests: `rules/chat.test.ts` (the rule, scripted draws), `week-steps.test.ts` and `choice-turn.test.ts` (where the draws stand), `step-view.test.ts`, `step-record.test.ts`, and `chat.db.test.ts` through the whole app.
+
 ## Foundations of every route
 
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected

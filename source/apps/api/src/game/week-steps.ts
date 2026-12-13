@@ -1,16 +1,19 @@
 import type {
   CareerLogEntry,
   CareerState,
+  ChatMessage,
   GameplaySettings,
   NicknamePhrase,
   Situation,
   Sponsor,
 } from '@pss/shared';
 import {
+  drawChat,
   drawSituation,
   drawSponsorOffer,
   settleWeek,
   type Cast,
+  type ChatLineRecord,
   type NicknameLimits,
   type Random,
 } from '../rules/index.js';
@@ -28,6 +31,8 @@ export interface WeekContent {
   situations: readonly Situation[];
   sponsors: readonly Sponsor[];
   phrases: readonly NicknamePhrase[];
+  /** The pool of chat messages, in creation order (then id). */
+  chatMessages: readonly ChatMessage[];
 }
 
 export interface WeekInput {
@@ -40,6 +45,8 @@ export interface WeekInput {
   /** The career log, oldest first. */
   history: readonly Pick<CareerLogEntry, 'situationId' | 'week'>[];
   random: Random;
+  /** Told the fault of the chat content that ended the chat of a step (it is logged). */
+  onChatFault: (fault: string) => void;
 }
 
 /** The state after the step was made (a settlement changes it) and the step. */
@@ -85,6 +92,11 @@ export function openSituation(input: WeekInput, extra: boolean): Opened {
     input.random,
   );
   if (situation === null) return settle(input);
+  const cast = castFor(
+    `situation ${situation.id}`,
+    situationTexts(situation),
+    input,
+  );
   return {
     state: input.state,
     step: {
@@ -95,11 +107,9 @@ export function openSituation(input: WeekInput, extra: boolean): Opened {
         text: situation.text,
         choices: situation.choices,
       },
-      cast: castFor(
-        `situation ${situation.id}`,
-        situationTexts(situation),
-        input,
-      ),
+      cast,
+      // After the names of the cast: the draws of the chat are the last of the call.
+      chat: chatOf(input, cast),
     },
   };
 }
@@ -122,6 +132,21 @@ export function settle(input: Pick<WeekInput, 'state' | 'settings'>): Opened {
       lastSettlement: settlement,
     },
   };
+}
+
+/** The chat of a situation: its lines, and the fault that ended them early reported. */
+function chatOf(input: WeekInput, cast: Cast): ChatLineRecord[] {
+  const { lines, fault } = drawChat(
+    input.content.chatMessages,
+    input.state.stats.odklejka,
+    { kind: 'situation' },
+    input.content.phrases,
+    [input.nickname, ...Object.values(cast)],
+    input.limits,
+    input.random,
+  );
+  if (fault !== null) input.onChatFault(fault);
+  return lines;
 }
 
 /** Every text of a situation that can hold a placeholder: its text, labels and outcome texts. */

@@ -11,7 +11,7 @@ import {
   type WeeklySettlement,
 } from '@pss/shared';
 import { z } from 'zod';
-import type { Cast } from '../rules/index.js';
+import type { Cast, ChatLineRecord } from '../rules/index.js';
 import {
   outcomeEffectsSchema,
   sponsorEffectsSchema,
@@ -50,6 +50,8 @@ export interface StoredSituation {
   extra: boolean;
   situation: SituationSnapshot;
   cast: Cast;
+  /** The chat shown with the situation, as text (docs/19-chat.md); [] when nothing fits. */
+  chat: ChatLineRecord[];
 }
 
 /**
@@ -69,6 +71,8 @@ export interface StoredOutcome {
   before: CareerStats;
   after: CareerStats;
   ending: 'bankruptcy' | 'endedByOutcome' | null;
+  /** The chat that reacts to the result, as text (docs/19-chat.md); [] when nothing fits. */
+  chat: ChatLineRecord[];
 }
 
 export interface StoredBetweenStreams {
@@ -215,6 +219,9 @@ const settlement = z.object({
   expiredEffects: z.array(activeEffect),
 });
 
+/** A step stored before the chat existed has none: a missing field reads as no lines. */
+const chatLines = z.array(z.object({ author: text, text })).default([]);
+
 const effectView = z.union([
   z.object({ kind: z.literal('money'), amount: wholeNumber }),
   z.object({ kind: z.literal('subscriptions'), amount: wholeNumber }),
@@ -263,6 +270,7 @@ const storedStep = z.discriminatedUnion('kind', [
     extra: z.boolean(),
     situation: z.object({ id: z.string(), text, choices: z.array(choice) }),
     cast: castSchema,
+    chat: chatLines,
   }),
   z.object({
     kind: z.literal('outcome'),
@@ -276,6 +284,7 @@ const storedStep = z.discriminatedUnion('kind', [
     before: careerStats,
     after: careerStats,
     ending: z.enum(['bankruptcy', 'endedByOutcome']).nullable(),
+    chat: chatLines,
   }),
   z.object({ kind: z.literal('betweenStreams'), settlement }),
   z.object({

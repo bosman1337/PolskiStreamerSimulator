@@ -82,12 +82,14 @@ export class TakeChoiceService {
       );
     }
 
-    const [settings, statuses, phrases, limits] = await Promise.all([
-      this.settings.version(row.settingsVersionId),
-      this.content.allStatuses(),
-      this.content.phrases(),
-      this.settings.other(),
-    ]);
+    const [settings, statuses, phrases, chatMessages, limits] =
+      await Promise.all([
+        this.settings.version(row.settingsVersionId),
+        this.content.allStatuses(),
+        this.content.phrases(),
+        this.content.chatMessages(),
+        this.settings.other(),
+      ]);
     // A status whose description the content cannot fill is the admin's to fix without a
     // release: 503, nothing stored, and the log says which status.
     const turn = guardContent(
@@ -103,8 +105,11 @@ export class TakeChoiceService {
           choice,
           nickname: row.nickname,
           phrases,
+          chatMessages,
           limits,
           random: this.random,
+          onChatFault: (fault) =>
+            this.logger.warn(`the chat of an outcome ends: ${fault}`),
         }),
     );
 

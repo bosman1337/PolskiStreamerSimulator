@@ -14,11 +14,17 @@ function input(overrides: Partial<WeekInput> = {}): WeekInput {
   return {
     state: careerAt(1),
     settings: DEFAULT_SETTINGS,
-    content: { situations: [DUEL], sponsors: [BYK], phrases: PHRASES },
+    content: {
+      situations: [DUEL],
+      sponsors: [BYK],
+      phrases: PHRASES,
+      chatMessages: [],
+    },
     limits: LIMITS,
     nickname: 'Wąsaty_Dzik77',
     history: [],
     random: scriptedRandom(),
+    onChatFault: () => undefined,
     ...overrides,
   };
 }
@@ -56,7 +62,12 @@ describe('startNextWeek', () => {
     const opened = startNextWeek(
       input({
         state: careerAt(1),
-        content: { situations: [], sponsors: [], phrases: PHRASES },
+        content: {
+          situations: [],
+          sponsors: [],
+          phrases: PHRASES,
+          chatMessages: [],
+        },
       }),
     );
 

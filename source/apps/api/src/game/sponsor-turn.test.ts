@@ -31,11 +31,17 @@ function week(overrides: Partial<WeekInput> = {}): WeekInput {
   return {
     state: careerAt(4),
     settings: DEFAULT_SETTINGS,
-    content: { situations: [DUEL], sponsors: [BYK], phrases: PHRASES },
+    content: {
+      situations: [DUEL],
+      sponsors: [BYK],
+      phrases: PHRASES,
+      chatMessages: [],
+    },
     limits: LIMITS,
     nickname: 'Wąsaty_Dzik77',
     history: [],
     random: scriptedRandom(),
+    onChatFault: () => undefined,
     ...overrides,
   };
 }
@@ -72,7 +78,12 @@ describe('answerSponsor: declining', () => {
 
   it('passes the week with its settlement alone when nothing is eligible', () => {
     const turn = answer(false, {
-      content: { situations: [], sponsors: [BYK], phrases: PHRASES },
+      content: {
+        situations: [],
+        sponsors: [BYK],
+        phrases: PHRASES,
+        chatMessages: [],
+      },
     });
 
     expect(turn.step).toMatchObject({

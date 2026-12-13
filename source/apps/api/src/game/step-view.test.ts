@@ -75,6 +75,7 @@ function situationStep(
       choices,
     },
     cast: extra.cast ?? {},
+    chat: [],
   };
 }
 
@@ -381,6 +382,7 @@ describe('an outcome step', () => {
       before: stats,
       after: stats,
       ending: null,
+      chat: [],
     });
 
     expect(result.step).toEqual({
@@ -793,4 +795,77 @@ it('is the same view for the same input', () => {
     cast: { nazwa: 'A_b' },
   });
   expect(view(step)).toEqual(view(step));
+});
+
+describe('the chat of a step (docs/19-chat.md)', () => {
+  const lines = [
+    {
+      author: 'Kabanos_Dzik',
+      text: 'Dasz radę, {{gracz}}! {{gracz:Poszedł|Poszła}}.',
+    },
+    { author: 'Zgryźliwy_Bóbr', text: 'to był kabanos' },
+  ];
+  const withChat = (kind: 'situation' | 'outcome') =>
+    (kind === 'situation'
+      ? { ...situationStep([rolled()]), chat: lines }
+      : {
+          kind: 'outcome',
+          extra: false,
+          cast: {},
+          choice: { id: 'go', label: 'Odbierasz' },
+          check: null,
+          text: 'ok',
+          cost: 0,
+          effects: [],
+          before: careerAt(14, 35).stats,
+          after: careerAt(14, 35).stats,
+          ending: null,
+          chat: lines,
+        }) as StoredStep;
+
+  it.each(['situation', 'outcome'] as const)(
+    'fills the nickname of the player and the forms of the gender into the lines of a %s',
+    (kind) => {
+      const { step } = view(withChat(kind));
+
+      expect(step).toMatchObject({
+        chat: [
+          {
+            author: 'Kabanos_Dzik',
+            text: 'Dasz radę, Wąsaty_Dzik77! Poszła.',
+          },
+          { author: 'Zgryźliwy_Bóbr', text: 'to był kabanos' },
+        ],
+      });
+    },
+  );
+
+  it.each(['situation', 'outcome'] as const)(
+    'masks the lines of a %s when the request asks: the text word by word, the viewer as a nickname',
+    (kind) => {
+      const { step } = view(withChat(kind), { maskedWords: MASKED });
+
+      expect(step).toMatchObject({
+        chat: [
+          {
+            author: 'K' + '*'.repeat(11),
+            text: 'Dasz radę, W' + '*'.repeat(12) + '! Poszła.',
+          },
+          { author: 'Zgryźliwy_Bóbr', text: 'to był k******' },
+        ],
+      });
+    },
+  );
+
+  it('shows no chat for a step that has none', () => {
+    expect(view(situationStep([rolled()])).step).toMatchObject({ chat: [] });
+  });
+
+  it('is a ContentError for a stored line that holds a name the cast lacks', () => {
+    const step = {
+      ...situationStep([rolled()]),
+      chat: [{ author: 'a_b', text: '{{nazwa}}' }],
+    } as StoredStep;
+    expect(() => view(step)).toThrow(ContentError);
+  });
 });

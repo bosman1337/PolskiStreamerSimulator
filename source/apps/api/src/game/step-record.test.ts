@@ -13,6 +13,7 @@ const STEPS: Record<string, StoredStep> = {
     extra: true,
     situation: { id: 'duel', text: DUEL.text, choices: DUEL.choices },
     cast: { nazwa: 'Szalony_Dzik', nazwa3: 'Wąsaty_Bóbr' },
+    chat: [{ author: 'Zgryźliwy_Bóbr', text: 'Dasz radę, {{gracz}}!' }],
   },
   sponsorOffer: {
     kind: 'sponsorOffer',
@@ -52,6 +53,7 @@ const STEPS: Record<string, StoredStep> = {
     before: STATS,
     after: STATS,
     ending: null,
+    chat: [],
   },
   betweenStreams: { kind: 'betweenStreams', settlement: SETTLEMENT },
   summary: {
@@ -70,6 +72,28 @@ describe('readEnvelope', () => {
       expect(readEnvelope(stored)).toEqual({ step, madeBy: null });
     },
   );
+
+  it.each(['situation', 'outcome'])(
+    'reads a %s stored before the chat existed as having no lines',
+    (name) => {
+      const before: Record<string, unknown> = { ...STEPS[name] };
+      delete before.chat;
+      expect(readEnvelope({ step: before }).step).toEqual({
+        ...before,
+        chat: [],
+      });
+    },
+  );
+
+  it.each([
+    ['a line that is not an object', ['x']],
+    ['a line without an author', [{ text: 't' }]],
+    ['a line without a text', [{ author: 'a' }]],
+    ['a chat that is not a list', { author: 'a', text: 't' }],
+  ])('refuses %s in the chat', (_label, chat) => {
+    const step = { ...STEPS.situation!, chat };
+    expect(() => readEnvelope({ step })).toThrow(/cannot be read/);
+  });
 
   it('reads a step stored without the call that made it as having none', () => {
     const step = STEPS.betweenStreams!;

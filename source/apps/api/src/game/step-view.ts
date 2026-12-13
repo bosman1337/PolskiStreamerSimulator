@@ -4,6 +4,7 @@ import {
   type ActiveEffect,
   type CareerState,
   type CareerView,
+  type ChatLine,
   type Choice,
   type ChoiceLock,
   type ChoiceView,
@@ -35,6 +36,7 @@ import {
   rollModifier,
   weeksSurvived,
   type Cast,
+  type ChatLineRecord,
 } from '../rules/index.js';
 import { blockersOf } from './choice-policy.js';
 import { effectViewOf } from './effect-view.js';
@@ -262,6 +264,18 @@ function shopOf(input: ViewInput): ShopItem[] {
   });
 }
 
+/** The lines of the chat: the message with the player's nickname filled in, both masked. */
+function chatView(
+  lines: readonly ChatLineRecord[],
+  input: ViewInput,
+): ChatLine[] {
+  const text = texts(input);
+  return lines.map((line) => ({
+    author: text.nick(line.author),
+    text: text.fill(line.text, {}),
+  }));
+}
+
 function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
   const { step, settings } = input;
   const text = texts(input);
@@ -288,8 +302,7 @@ function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
         choices: step.situation.choices.map((choice) =>
           choiceView(choice, step.cast, input),
         ),
-        // The chat is CAR-6's: until then a situation shows none.
-        chat: [],
+        chat: chatView(step.chat, input),
       };
     case 'outcome':
       return {
@@ -307,7 +320,7 @@ function renderStep(input: ViewInput, point: StartingPoint): PendingStep {
         before: step.before,
         after: step.after,
         ending: step.ending,
-        chat: [],
+        chat: chatView(step.chat, input),
       };
     case 'betweenStreams':
       return {

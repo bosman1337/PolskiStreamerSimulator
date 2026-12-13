@@ -88,21 +88,24 @@ export class CareersService {
       ]);
     }
 
-    const [situations, sponsors, phrases] = await Promise.all([
+    const [situations, sponsors, phrases, chatMessages] = await Promise.all([
       this.content.drawableSituations(),
       this.content.offerableSponsors(),
       this.content.phrases(),
+      this.content.chatMessages(),
     ]);
     let opened;
     try {
       opened = openWeek({
         state: startingState(current.settings, startingPoint),
         settings: current.settings,
-        content: { situations, sponsors, phrases },
+        content: { situations, sponsors, phrases, chatMessages },
         limits: other,
         nickname,
         history: [],
         random: this.random,
+        onChatFault: (fault) =>
+          this.logger.warn(`the chat of a first step ends: ${fault}`),
       });
     } catch (error) {
       // Only a fault of the content is the admin's to fix without a release: 503, and the log
