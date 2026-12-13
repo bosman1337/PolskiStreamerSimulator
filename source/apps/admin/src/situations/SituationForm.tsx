@@ -32,6 +32,7 @@ import { AsyncView } from '../ui/AsyncView';
 import { useAsync } from '../ui/useAsync';
 import { ChoiceEditor } from './ChoiceEditor';
 import { PlaceholderField } from './PlaceholderField';
+import { SituationPreview } from './SituationPreview';
 import { without } from './problems';
 import {
   blankChoice,
@@ -368,6 +369,7 @@ function SituationEditor({
           ? `Najwyżej ${LIMITS.maxChoices} wybory`
           : 'Dodaj wybór'}
       </Button>
+      <SituationPreview draft={draft} statuses={options} />
     </FormDialog>
   );
 }
