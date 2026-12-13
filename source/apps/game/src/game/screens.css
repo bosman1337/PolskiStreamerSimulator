@@ -91,3 +91,69 @@
   font-size: 1.6rem;
   font-weight: 700;
 }
+
+/* Situation and outcome screens. */
+.pss-choices {
+  display: grid;
+  gap: 10px;
+}
+.pss-lasting {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.pss-panel-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+[data-theme='ciemny'] .pss-panel-title,
+[data-theme='ciemny'] .pss-verdict {
+  font-stretch: 85%;
+  letter-spacing: 0.01em;
+}
+.pss-roll {
+  text-align: center;
+}
+.pss-picked {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pss-math {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.1rem;
+}
+.pss-verdict {
+  margin: 4px 0;
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.pss-changes {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 8px 0;
+}
+.pss-changes dt,
+.pss-changes dd {
+  margin: 0;
+}
+.pss-changes dd {
+  font-family: var(--display);
+  font-weight: 700;
+  text-align: right;
+}
+.pss-effects-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.pss-changes > div {
+  display: contents;
+}

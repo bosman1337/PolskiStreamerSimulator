@@ -116,13 +116,14 @@ describe('App: the menu', () => {
     expect(headersOf(fetchMock)).toEqual({ Authorization: 'Bearer tok-1' });
   });
 
-  it.each<[StepKind, string]>([
-    ['sponsorOffer', 'Oferta sponsora'],
-    ['situation', 'Sytuacja'],
-    ['outcome', 'Wynik rzutu'],
-    ['betweenStreams', 'Między streamami'],
-    ['summary', 'Koniec kariery'],
-  ])('continues to the screen of the %s step', async (kind, name) => {
+  // The situation and the outcome head their screen with the week.
+  it.each<[StepKind, string, string]>([
+    ['sponsorOffer', 'Oferta sponsora', 'Oferta sponsora'],
+    ['situation', 'Sytuacja', 'Tydzień 14 z 52'],
+    ['outcome', 'Wynik rzutu', 'Tydzień 14 z 52'],
+    ['betweenStreams', 'Między streamami', 'Między streamami'],
+    ['summary', 'Koniec kariery', 'Koniec kariery'],
+  ])('continues to the screen of the %s step', async (kind, name, title) => {
     returningPlayer('tok-1');
     routeFetch({ 'GET /api/careers/current': () => api.ok(careerAt(kind)) });
     render(<App />);
@@ -130,7 +131,7 @@ describe('App: the menu', () => {
     await userEvent.setup({ delay: null }).click(await continueButton());
 
     expect(screen.getByRole('region', { name })).toBeTruthy();
-    const heading = screen.getByRole('heading', { name, level: 2 });
+    const heading = screen.getByRole('heading', { name: title, level: 2 });
     // The button that was pressed is gone: the focus moves to the step.
     expect(document.activeElement).toBe(heading);
   });

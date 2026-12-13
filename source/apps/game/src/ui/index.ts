@@ -18,6 +18,7 @@ export {
 export { TierList, type TierListProps, type TierRow } from './TierList';
 export { CERTAIN_LABEL, TIER_VIEWS, tierMark, type Direction } from './tiers';
 export { DataTable, type Column, type DataTableProps } from './DataTable';
+export { Die, type DieProps } from './Die';
 export { Dialog, DialogClose, type DialogProps } from './Dialog';
 export {
   OptionCard,
