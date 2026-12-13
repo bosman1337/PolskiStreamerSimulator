@@ -633,6 +633,64 @@ describe('POST /api/careers/current/choice', () => {
     });
   });
 
+  describe('a choice that an admin deletes meanwhile', () => {
+    const logged = async () => {
+      const { rows } = await sql.query('SELECT choice_id FROM career_log');
+      return rows;
+    };
+
+    it('is taken, and the log keeps the step without the reference, when the delete came first', async () => {
+      const situation = await insertSituation(sql);
+      await startCareer();
+      queued.push(15);
+      await sql.query('DELETE FROM choices WHERE id = $1', [
+        situation.rolledChoiceId,
+      ]);
+
+      const response = await choose({
+        revision: 0,
+        choiceId: situation.rolledChoiceId,
+      });
+
+      expect(response.status).toBe(200);
+      expect(await logged()).toEqual([{ choice_id: null }]);
+    });
+
+    it('is taken as well when the delete is still open: the call waits for it, no 500', async () => {
+      const situation = await insertSituation(sql);
+      await startCareer();
+      queued.push(15);
+      const admin = new pg.Client({ connectionString: database.url });
+      await admin.connect();
+      try {
+        await admin.query('BEGIN');
+        await admin.query('DELETE FROM choices WHERE id = $1', [
+          situation.rolledChoiceId,
+        ]);
+        const pending = choose({
+          revision: 0,
+          choiceId: situation.rolledChoiceId,
+        });
+        // The call stops at the row the admin has locked; only then does the admin commit.
+        for (let waited = 0; waited < 100; waited += 1) {
+          const { rows } = await sql.query(
+            `SELECT count(*)::int AS n FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+          );
+          if ((rows[0].n as number) > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        await admin.query('COMMIT');
+
+        const response = await pending;
+        expect(response.status).toBe(200);
+        expect(await logged()).toEqual([{ choice_id: null }]);
+      } finally {
+        await admin.end();
+      }
+    });
+  });
+
   describe('the content', () => {
     it('can lose the choice after the situation was drawn: the log then keeps no reference to it', async () => {
       const situation = await insertSituation(sql);

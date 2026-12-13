@@ -115,11 +115,13 @@ export class TakeChoiceService {
 
     await this.calls.commit(career, call, turn, async (tx) => {
       // The choice may have been deleted since the situation was drawn (an edit in the panel
-      // replaces the choices of a situation): the log then keeps no reference to it.
-      const stillThere = await tx.choice.findUnique({
-        where: { id: choice.id },
-        select: { id: true },
-      });
+      // keeps the choices it is given the id of and deletes the others): the log then keeps no
+      // reference to it. The row is locked against a delete until this transaction ends
+      // (FOR KEY SHARE), so the admin's delete cannot slip in between this read and the insert
+      // of the log, where the foreign key would refuse the insert and the player get a 500; a
+      // delete that is open already is waited for, and the row is gone once it commits.
+      const stillThere = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM choices WHERE id = ${choice.id}::uuid FOR KEY SHARE`;
       const last = await tx.careerLog.aggregate({
         where: { careerId: row.id },
         _max: { stepNumber: true },
@@ -131,7 +133,7 @@ export class TakeChoiceService {
           stepNumber: (last._max.stepNumber ?? 0) + 1,
           week: row.week,
           situationId: step.situation.id,
-          choiceId: stillThere === null ? null : choice.id,
+          choiceId: stillThere.length === 0 ? null : choice.id,
           roll: check === null ? null : check.roll,
           modifier: check === null ? 0 : check.modifier,
           threshold: check === null ? null : check.threshold,
