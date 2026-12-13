@@ -323,4 +323,24 @@ describe('takeChoice, the chat of the outcome (docs/19-chat.md)', () => {
       { author: 'Szalony_Kabanos', text: 'tekst a' },
     ]);
   });
+
+  it('never gives a viewer the name of a status the outcome granted', () => {
+    const named: Status = { ...PARTNER_NETWORK, name: 'Szalony_Kabanos' };
+    // The d20; the message and a viewer whose first candidate is the name of the status, so it
+    // is drawn again: Wąsaty_Dzik.
+    const random = scriptedRandom(11, 0, 0, 0, 26, 1, 1, 26);
+
+    const turn = takeChoice(
+      input(rolled(), {
+        random,
+        statuses: new Map([[named.id, named]]),
+        chatMessages: [chat('a')],
+      }),
+    );
+
+    random.assertDone();
+    expect(turn.step.chat).toEqual([
+      { author: 'Wąsaty_Dzik', text: 'tekst a' },
+    ]);
+  });
 });

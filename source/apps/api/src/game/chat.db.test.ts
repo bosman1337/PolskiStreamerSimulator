@@ -22,7 +22,7 @@ import type { Random } from '../rules/index.js';
 
 // The chat of the stream through the whole app on a database of its own (docs/19-chat.md): the
 // lines of a situation and of an outcome, kept with the step as text, masked on request, and the
-// 503 of a message that cannot be filled.
+// end of the chat of a step when its content has a fault.
 
 let database: IsolatedDatabase;
 let sql: pg.Client;
@@ -301,6 +301,10 @@ describe('the chat of an outcome', () => {
     await sql.query('DELETE FROM chat_messages');
 
     expect(chatOf(await show())).toEqual(chat);
+    const { rows } = await sql.query(
+      "SELECT outcome->'chat' AS chat FROM career_log",
+    );
+    expect(rows[0].chat).toEqual(chat);
   });
 });
 

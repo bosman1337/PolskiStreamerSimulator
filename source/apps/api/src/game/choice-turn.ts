@@ -89,7 +89,7 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
     throw new RangeError('an outcome never completes a career');
   }
   // The viewers differ from every name already on the step: the player, the cast of the
-  // situation and the names of the statuses the outcome granted.
+  // situation, and the names of the statuses the outcome granted and of their descriptions.
   const { lines: chat, fault } = drawChat(
     input.chatMessages,
     after.stats.odklejka,
@@ -98,7 +98,10 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
     [
       input.nickname,
       ...Object.values(step.cast),
-      ...granted.flatMap((status) => Object.values(status.cast)),
+      ...granted.flatMap((status) => [
+        statusName(status.statusId),
+        ...Object.values(status.cast),
+      ]),
     ],
     input.limits,
     input.random,

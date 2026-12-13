@@ -81,8 +81,9 @@ Never the id of a message: messages are removed for good (ADM-3), and a step tha
 must read the same after that.
 
 The field is new in the stored step and has a default (`[]`): a step stored before this task reads
-as a step without a chat, and nothing has to be migrated. Nothing else is stored; the view is made
-from this each time.
+as a step without a chat, and nothing has to be migrated. The outcome the career log keeps (`career_log.outcome`, as the player saw it) has the chat of that
+outcome too, which the moderation of the ranking can read. Nothing else is stored; the view is
+made from this each time.
 
 ## What the player gets
 
