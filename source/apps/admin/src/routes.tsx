@@ -3,6 +3,7 @@ import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
 import { ChatMessagesPage } from './pages/ChatMessagesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { SponsorsPage } from './pages/SponsorsPage';
 import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
@@ -40,6 +41,12 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Statusy',
     roles: EVERYONE,
     element: <StatusesPage />,
+  },
+  {
+    path: '/sponsorzy',
+    label: 'Sponsorzy',
+    roles: EVERYONE,
+    element: <SponsorsPage />,
   },
   {
     path: '/zakazane-slowa',
