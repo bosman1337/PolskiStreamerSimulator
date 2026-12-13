@@ -128,7 +128,7 @@ export type NextWeekRequest = StepRequest;
 
 /**
  * POST …/ranking on a `summary` step; optional, and once per career
- * (docs/17-ranking.md). The nick is normalised to NFC and checked like the
+ * (docs/18-ranking.md). The nick is normalised to NFC and checked like the
  * nickname of a career; a problem is 400 (`validation_failed`, path `nick`).
  * A career that was submitted already is 409 (`conflict`). The score is
  * computed by the API, never taken from the request.

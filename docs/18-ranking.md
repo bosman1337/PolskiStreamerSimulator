@@ -1,4 +1,4 @@
-# 17 — The ranking API (CAR-5)
+# 18 — The ranking API (CAR-5)
 
 Status: **contract for the game** (what the ranking is is decided in
 [05-career.md](05-career.md), the score in [rules/rul-6-score.md](rules/rul-6-score.md);
@@ -24,6 +24,9 @@ Checks, in this order:
 
 1. The body: a field it does not know, a `revision` that is not a whole number from 0 up,
    or a `nick` that is not a text of at most 200 characters is 400 `validation_failed`.
+   This comes first because the career calls have no guard: the token is looked up by the
+   service, after the body was read, as in CAR-3 and CAR-4. The shape of the body is public
+   (this document and the types), so a caller without a token learns nothing from the 400.
 2. The token: 401 `unauthorized`, as for every call about the career.
 3. The protocol (CAR-2): a repeat of the call that was accepted last (same `revision`,
    same `nick` after the normalisation below) is not run twice; it gets the current view.
@@ -88,7 +91,9 @@ whether the summary should say it was removed.
     from the settings of that version);
   - `versions`: every version that has a table, newest first;
   - `ownEntryId`: the id of the entry of the career whose token came with the request, when
-    that entry is in the table shown and is not removed, otherwise null.
+    that entry belongs to this table (this settings version) and is not removed, otherwise
+    null. It is set also when the entry lies past the `rankingSize` rows, so the game can
+    say "your place is 150"; the place itself is in the summary of the career.
 - The token is optional here. A missing, malformed or unknown token is **ignored** (the
   table still answers, `ownEntryId` null), because this is a public page and a stale token
   in a browser must not break it. *The builder's call.*
