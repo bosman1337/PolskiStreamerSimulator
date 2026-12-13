@@ -78,7 +78,7 @@ describe('SettingsPage: the gameplay settings', () => {
     ).toBeNull();
     expect(
       within(table).getByRole('button', {
-        name: 'Wczytaj wersję 1 do formularza',
+        name: 'Wczytaj do formularza: wersja 1',
       }),
     ).toBeTruthy();
     await expectNoA11yViolations(document.body);
@@ -336,7 +336,7 @@ describe('SettingsPage: the gameplay settings', () => {
     const user = userEvent.setup({ delay: null });
 
     await user.click(
-      screen.getByRole('button', { name: 'Wczytaj wersję 1 do formularza' }),
+      screen.getByRole('button', { name: 'Wczytaj do formularza: wersja 1' }),
     );
 
     expect(

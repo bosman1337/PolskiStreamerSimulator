@@ -5,3 +5,7 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Playwright (source/e2e)
+test-results/
+playwright-report/

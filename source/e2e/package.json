@@ -1,0 +1,19 @@
+{
+  "name": "@pss/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@pss/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^22.0.0",
+    "typescript": "catalog:"
+  }
+}

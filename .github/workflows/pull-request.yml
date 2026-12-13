@@ -5,6 +5,7 @@
 #   - "test"
 #   - "build"
 #   - "docker (api)", "docker (game)", "docker (admin)"
+#   - "browser-a11y" (axe in a real browser; proposed as required, the owner decides)
 #   - "sonarqube" (skipped for pull requests from forks and Dependabot, which get no
 #     OIDC token; a skipped required check counts as passed)
 #
@@ -29,7 +30,7 @@ concurrency:
 
 env:
   # Husky's `prepare` hook is not needed in CI.
-  HUSKY: '0'
+  HUSKY: "0"
   # Database for the API tests. The name must end with `_test`; the test setup
   # refuses any other name. Used only by the `test` job's PostgreSQL service.
   TEST_DATABASE_URL: postgresql://pss:pss@localhost:5432/pss_test
@@ -139,6 +140,60 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build all apps
         run: pnpm build
+
+  # The built game (in its three themes) and the built panel, opened in a real Chromium with
+  # axe on every screen: WCAG 2.1 A and AA, colour contrast included, which jsdom cannot
+  # measure (docs/08-tech.md, Testing). The API is answered by fixtures in the test code, so
+  # there is no database, no network and no secret. See source/e2e/README.md.
+  browser-a11y:
+    name: browser-a11y
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # The workspace (and its `packageManager` field) lives in source/.
+          package_json_file: source/package.json
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: source/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The browser download is the slow part; it is kept between runs. A new Playwright
+      # version changes the lock file, so the key changes and the download happens again.
+      - name: Cache the browser
+        id: browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('source/pnpm-lock.yaml') }}
+      # `install-deps` is needed on every run (system libraries are not cached); the browser
+      # itself is downloaded only when the cache missed.
+      - name: Install the browser
+        run: |
+          if [ "${{ steps.browser.outputs.cache-hit }}" = "true" ]; then
+            pnpm --filter @pss/e2e exec playwright install-deps chromium
+          else
+            pnpm --filter @pss/e2e exec playwright install --with-deps chromium
+          fi
+      - name: Build the game and the panel
+        run: pnpm --filter @pss/game --filter @pss/admin build
+      - name: Accessibility checks in the browser
+        run: pnpm --filter @pss/e2e test:browser
+      - name: Upload the traces of failed checks
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: source/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   docker:
     name: docker (${{ matrix.app }})
