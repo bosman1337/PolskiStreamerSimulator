@@ -43,9 +43,9 @@ http-only and `SameSite=Strict`, and the database holds only an HMAC of its toke
 The calls, the checks and the errors are in
 [docs/16-admin-content.md](../../../docs/16-admin-content.md), the types and limits in `@pss/shared`
 (`admin-content.ts`). `AdminContentModule` has the routes of the content that is not situations or
-settings, all behind `@AdminRoute()` and with `Cache-Control: no-store`. Nickname phrases, chat
-messages and masked words are in (`/api/admin/nickname-phrases`, `/chat-messages`, `/masked-words`);
-statuses and sponsors follow. What the module keeps:
+settings, all behind `@AdminRoute()` and with `Cache-Control: no-store` (a middleware, so the
+refusals of the guard have it too): `/api/admin/nickname-phrases`, `/chat-messages`,
+`/masked-words`, `/statuses` and `/sponsors`. What the module keeps:
 
 - A text is trimmed and turned into NFC by the schema (`content-text.ts`), counted in code points,
   and its placeholders are checked with the rule the game fills them with (`castNamesUsed`): a text
@@ -56,6 +56,15 @@ statuses and sponsors follow. What the module keeps:
   take the last two.
 - A masked word is turned into lower case (the CHECK of the table asks for it) and the unique index
   settles a duplicate; a phrase answers with the `maskedWords` it holds, computed with each read.
+- Statuses and sponsors are hidden, never removed: `DELETE` sets `deleted_at` (a second one is 204),
+  `POST …/restore` clears it. A name is unique among the items that are not hidden, whatever the
+  case, checked under an advisory lock on `POST`, on `PUT` of an item that is not hidden and on
+  `restore`. Their effects are checked by `effects.schemas.ts` (strict, whole numbers, none that
+  moves nothing, a status takes the weekly kinds only); the schemas are meant to be shared with the
+  situations (SIT-1).
+- `grantStatus` of a sponsor is checked on a set (`effect-references.ts`): every `statusId` the stored
+  sponsor did not name yet must be of a status that exists and is not hidden; an id it had already
+  stays good, so saving unchanged or moving an effect creates no reference.
 - Every list is sorted in the Polish alphabet (`Intl.Collator('pl')`), then by id.
 
 ## Game API: the start of a career (`src/game/`)

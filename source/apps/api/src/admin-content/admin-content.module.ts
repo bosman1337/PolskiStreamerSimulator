@@ -13,6 +13,10 @@ import { MaskedWordsController } from './masked-words.controller.js';
 import { MaskedWordsService } from './masked-words.service.js';
 import { NicknamePhrasesController } from './nickname-phrases.controller.js';
 import { NicknamePhrasesService } from './nickname-phrases.service.js';
+import { SponsorsController } from './sponsors.controller.js';
+import { SponsorsService } from './sponsors.service.js';
+import { StatusesController } from './statuses.controller.js';
+import { StatusesService } from './statuses.service.js';
 
 /**
  * The content API of the admin panel (ADM-3, docs/16-admin-content.md). Every route sits
@@ -24,8 +28,16 @@ import { NicknamePhrasesService } from './nickname-phrases.service.js';
     NicknamePhrasesController,
     ChatMessagesController,
     MaskedWordsController,
+    StatusesController,
+    SponsorsController,
   ],
-  providers: [NicknamePhrasesService, ChatMessagesService, MaskedWordsService],
+  providers: [
+    NicknamePhrasesService,
+    ChatMessagesService,
+    MaskedWordsService,
+    StatusesService,
+    SponsorsService,
+  ],
 })
 export class AdminContentModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
@@ -35,6 +47,8 @@ export class AdminContentModule implements NestModule {
         NicknamePhrasesController,
         ChatMessagesController,
         MaskedWordsController,
+        StatusesController,
+        SponsorsController,
       );
   }
 }
