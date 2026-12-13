@@ -5,6 +5,8 @@ import {
   type AdminSponsorInput,
   type AdminStatus,
 } from '@pss/shared';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import { ContentScreen, type ContentFormProps } from '../content/ContentScreen';
 import { describeEffect, SPONSOR_EFFECT_KINDS } from '../content/effects';
 import { EffectsContentForm } from '../content/EffectsContentForm';
@@ -28,7 +30,7 @@ export function statusOptions(
       id,
       name: hidden ? `${name} (ukryty)` : name,
     }));
-  const missing = named
+  const missing = [...new Set(named)]
     .filter((id) => !statuses.some((status) => status.id === id))
     .map((id) => ({ id, name: 'Nieznany status' }));
   return [...options, ...missing];
@@ -76,46 +78,64 @@ function SponsorForm({
 
 /** Sponsors a player may be offered a deal by (docs/10-admin-panel.md). */
 export function SponsorsPage() {
-  const list = useContentList<AdminStatus>(ADMIN_CONTENT_PATHS.statuses);
-  const statuses = list.state.kind === 'ready' ? list.state.data.items : [];
+  const { state, reload } = useContentList<AdminStatus>(
+    ADMIN_CONTENT_PATHS.statuses,
+  );
+  const statuses = state.kind === 'ready' ? state.data.items : [];
   const statusName = (id: string) =>
     statuses.find((status) => status.id === id)?.name ?? 'nieznany status';
 
   return (
-    <ContentScreen<AdminSponsor>
-      title="Sponsorzy"
-      intro="Sponsor składa graczowi ofertę w tygodniu sponsorskim, jeśli jego odklejka mieści się w zakresie sponsora. Umowa daje efekty od razu i co tydzień. Sponsora się nie usuwa, tylko ukrywa: ukryty nie składa już ofert."
-      path={PATH}
-      addLabel="Dodaj sponsora"
-      searchLabel="Szukaj sponsora"
-      emptyText="Lista jest pusta. Dodaj pierwszego sponsora."
-      columns={[
-        { header: 'Nazwa', render: ({ name }) => name },
-        {
-          header: 'Odklejka',
-          render: ({ odklejka }) => `${odklejka.from} do ${odklejka.to}`,
-        },
-        {
-          header: 'Efekty',
-          render: ({ effects }) =>
-            effects
-              .map((effect) => describeEffect(effect, statusName))
-              .join('; '),
-        },
-      ]}
-      describe={({ name }) => `sponsora „${name}”`}
-      searchText={({ name, description }) => `${name} ${description}`}
-      remove={{
-        question: ({ name }) =>
-          `Ukryć sponsora „${name}”? Przestanie składać oferty. Umowy, które gracze już mają, działają dalej.`,
-        refused: 'Nie można ukryć tego sponsora.',
-      }}
-      hiding={{
-        isHidden: ({ hidden }) => hidden,
-        restoreRefused:
-          'Nie można przywrócić: jest już widoczny sponsor o tej nazwie. Zmień jedną z nazw.',
-      }}
-      renderForm={(props) => <SponsorForm {...props} statuses={statuses} />}
-    />
+    <>
+      {state.kind === 'error' && (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" onClick={reload}>
+              Spróbuj ponownie
+            </Button>
+          }
+        >
+          Nie udało się wczytać statusów, więc wybór statusu do nadania jest
+          niepełny.
+        </Alert>
+      )}
+      <ContentScreen<AdminSponsor>
+        title="Sponsorzy"
+        intro="Sponsor składa graczowi ofertę w tygodniu sponsorskim, jeśli jego odklejka mieści się w zakresie sponsora. Umowa daje efekty od razu i co tydzień. Sponsora się nie usuwa, tylko ukrywa: ukryty nie składa już ofert."
+        path={PATH}
+        addLabel="Dodaj sponsora"
+        searchLabel="Szukaj sponsora"
+        emptyText="Lista jest pusta. Dodaj pierwszego sponsora."
+        columns={[
+          { header: 'Nazwa', render: ({ name }) => name },
+          {
+            header: 'Odklejka',
+            render: ({ odklejka }) => `${odklejka.from} do ${odklejka.to}`,
+          },
+          {
+            header: 'Efekty',
+            render: ({ effects }) =>
+              effects
+                .map((effect) => describeEffect(effect, statusName))
+                .join('; '),
+          },
+        ]}
+        describe={({ name }) => `sponsora „${name}”`}
+        searchText={({ name, description }) => `${name} ${description}`}
+        remove={{
+          question: ({ name }) =>
+            `Ukryć sponsora „${name}”? Przestanie składać oferty. Umowy, które gracze już mają, działają dalej.`,
+          refused: 'Nie można ukryć tego sponsora.',
+        }}
+        hiding={{
+          isHidden: ({ hidden }) => hidden,
+          restoreRefused:
+            'Nie można przywrócić: jest już widoczny sponsor o tej nazwie. Zmień jedną z nazw.',
+        }}
+        renderForm={(props) => <SponsorForm {...props} statuses={statuses} />}
+      />
+    </>
   );
 }
