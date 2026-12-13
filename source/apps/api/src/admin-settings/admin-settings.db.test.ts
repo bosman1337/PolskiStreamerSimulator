@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  ADMIN_CONTENT_PATHS,
   ADMIN_SETTINGS_PATHS,
   type AdminOtherSettings,
   type GameConfig,
@@ -38,6 +39,7 @@ const GAME_ORIGIN = 'https://game.example.test';
 const GAMEPLAY = ADMIN_SETTINGS_PATHS.gameplay;
 const VERSIONS = ADMIN_SETTINGS_PATHS.gameplayVersions;
 const OTHER = ADMIN_SETTINGS_PATHS.other;
+const PHRASES = ADMIN_CONTENT_PATHS.nicknamePhrases;
 
 /** Version 2: version 1 with the living costs of 130 zł (migration `settings_v2_living_costs`). */
 const VERSION_2: GameplaySettings = { ...DEFAULT_SETTINGS, livingCosts: 130 };
@@ -523,13 +525,45 @@ describe('the other settings', () => {
     it('makes the next phrase follow the new longest nickname', async () => {
       expect((await putOther({ nicknameMaxLength: 10 })).status).toBe(200);
 
-      const phrase = await as(owner).post('/api/admin/nickname-phrases', {
+      const phrase = await as(owner).post(PHRASES, {
         text: 'Dziewięćx',
         kind: 'ending',
       });
 
       expect(phrase.status).toBe(400);
       expect(detailsOf(phrase)).toEqual(['text']);
+    });
+
+    it('makes the next phrase keep the new shortest nickname', async () => {
+      expect((await putOther({ nicknameMinLength: 7 })).status).toBe(200);
+
+      // 2 letters, `_` and the 3 of `Kot` make 6.
+      const short = await as(owner).post(PHRASES, {
+        text: 'Ab',
+        kind: 'beginning',
+      });
+      expect(short.status).toBe(400);
+      expect(detailsOf(short)).toEqual(['text']);
+      const enough = await as(owner).post(PHRASES, {
+        text: 'Abc',
+        kind: 'beginning',
+      });
+      expect(enough.status).toBe(201);
+    });
+
+    it('measures a phrase against the other kind without the phrase itself', async () => {
+      expect((await putOther({ nicknameMinLength: 7 })).status).toBe(200);
+      const { rows } = await sql.query<{ id: string }>(
+        `SELECT id FROM nickname_phrases WHERE text = 'Kot'`,
+      );
+
+      // `Kot` becomes the beginning `Kt`: the endings left start at the 8 of `Dzik1234`.
+      const moved = await as(owner).put(`${PHRASES}/${rows[0]?.id}`, {
+        text: 'Kt',
+        kind: 'beginning',
+      });
+
+      expect(moved.status).toBe(200);
     });
   });
 

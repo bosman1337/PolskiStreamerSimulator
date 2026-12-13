@@ -126,6 +126,16 @@ describe('the bankruptcy limit (RUL-2 rule 3)', () => {
     expect(problemsOf(poorer)).toEqual(['bankruptcyLimit']);
     expect(problemsOf({ ...poorer, bankruptcyLimit: -5000 })).toEqual([]);
   });
+
+  it('needs the money of every starting point above MONEY_MIN, or no limit fits', () => {
+    const lowest = withFirstPoint({ money: MONEY_MIN + 1 });
+    const atMin = withFirstPoint({ money: MONEY_MIN });
+
+    expect(problemsOf({ ...lowest, bankruptcyLimit: MONEY_MIN + 1 })).toEqual(
+      [],
+    );
+    expect(problemsOf(atMin)).toContain('startingPoints.0.money');
+  });
 });
 
 describe('the highest possible score (RUL-6)', () => {

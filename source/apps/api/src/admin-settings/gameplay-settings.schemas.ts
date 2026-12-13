@@ -28,6 +28,8 @@ const LIMITS = ADMIN_SETTINGS_LIMITS;
 const weeks = whole(1, LIMITS.maxWeeks);
 const percent = whole(0, 100);
 const amountOfMoney = whole(0, MONEY_MAX);
+// Above MONEY_MIN, as the bankruptcy limit: a start at MONEY_MIN would leave no limit to save.
+const aboveMoneyMin = whole(MONEY_MIN + 1, MONEY_MAX);
 const level = whole(1, LIMITS.maxEquipmentLevel);
 const weight = z.number().int().min(0);
 
@@ -35,7 +37,7 @@ const startingPoint = z
   .object({
     id: settingId,
     name: settingName,
-    money: whole(MONEY_MIN, MONEY_MAX),
+    money: aboveMoneyMin,
     equipment: z
       .object({
         microphone: level,
@@ -53,7 +55,7 @@ const fields = z
   .object({
     careerLengthWeeks: weeks,
     // Above MONEY_MIN: money could never go below a limit at it (RUL-2 rule 3).
-    bankruptcyLimit: whole(MONEY_MIN + 1, MONEY_MAX),
+    bankruptcyLimit: aboveMoneyMin,
     extraSituationChancePercent: percent,
     incomePerSubscription: amountOfMoney,
     livingCosts: amountOfMoney,

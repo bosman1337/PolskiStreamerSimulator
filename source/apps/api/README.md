@@ -86,8 +86,10 @@ controller) and with `Cache-Control: no-store`, as the content API. What the mod
   highest possible score of RUL-6, computed in `highest-score.ts`, against `int4`).
 - `PUT other` takes the lock of the nickname phrase writes (7301) before it reads the stored values,
   so two saves run one after the other and the limits are checked as they end up. When a nickname
-  limit changes, `nickname-limits.ts` checks it against the phrases (409). A phrase write reads the
-  longest nickname after the same lock. Only a value that changes is written, with the login.
+  limit changes, `nickname-limits.ts` checks it against the phrases (409). A phrase write checks the
+  same from its side after the same lock (`nickname-phrases.service.ts`, 400 on `text`): at most the
+  longest nickname minus two, and with `_` and the shortest phrase of the other kind at least the
+  shortest one. Only a value that changes is written, with the login.
 
 ## Game API: the start of a career (`src/game/`)
 

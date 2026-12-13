@@ -17,14 +17,22 @@ import {
 
 /**
  * One lock for the writes of phrases: the checks below read the whole list, then write. A change
- * of the nickname limits takes it too (docs/17-admin-settings.md), so the length check of a
- * phrase runs after it.
+ * of the nickname limits takes it too (docs/17-admin-settings.md), so the length checks of a
+ * phrase run after it.
  */
 export const PHRASES_LOCK =
   'SELECT 1 FROM (SELECT pg_advisory_xact_lock(7301)) AS locked';
 
 /** The phrase longest than this cannot be a part of a nickname: beginning, `_`, ending. */
 const NICKNAME_JOINT = 2;
+
+/** The kind a phrase is joined with in a nickname. */
+const OTHER_KIND = { beginning: 'ending', ending: 'beginning' } as const;
+
+/** A text that does not fit the nickname limits: a 400 on `text`, giving the bound only. */
+function textLength(message: string): ValidationException {
+  return new ValidationException([{ path: 'text', message }]);
+}
 
 interface PhraseRow {
   id: string;
@@ -89,19 +97,38 @@ export class NicknamePhrasesService {
   }
 
   /**
-   * The text must fit in a nickname with the other part and the underscore. Read after the lock:
-   * a change of the longest nickname waits for it, so the limit read here is the one that stays.
+   * The text must fit the nickname limits (docs/16-admin-content.md, "Nickname phrases"). With
+   * the underscore and one letter of the other part, the nickname is at most the longest one.
+   * With the underscore and the shortest phrase of the other kind, it is at least the shortest
+   * one, so no nickname the generator draws is too short. Read after the lock: a change of the
+   * limits waits for it, so the limits read here are the ones that stay.
    */
-  private async checkLength(tx: Transaction, text: string): Promise<void> {
-    const { nicknameMaxLength } = await this.settings.other(tx);
-    const longest = nicknameMaxLength - NICKNAME_JOINT;
-    if ([...text].length > longest) {
-      throw new ValidationException([
-        {
-          path: 'text',
-          message: `The text can have at most ${longest} characters.`,
-        },
-      ]);
+  private async checkLength(
+    tx: Transaction,
+    input: AdminNicknamePhraseInput,
+    ownId?: string,
+  ): Promise<void> {
+    const limits = await this.settings.other(tx);
+    const length = [...input.text].length;
+    const longest = limits.nicknameMaxLength - NICKNAME_JOINT;
+    if (length > longest) {
+      throw textLength(`The text can have at most ${longest} characters.`);
+    }
+    const others = await tx.nicknamePhrase.findMany({
+      where: {
+        kind: OTHER_KIND[input.kind],
+        ...(ownId === undefined ? {} : { id: { not: ownId } }),
+      },
+      select: { text: true },
+    });
+    // Without a phrase of the other kind the generator builds nothing to compare.
+    if (others.length === 0) return;
+    const shortestOther = Math.min(
+      ...others.map((row) => [...row.text].length),
+    );
+    const shortest = limits.nicknameMinLength - 1 - shortestOther;
+    if (length < shortest) {
+      throw textLength(`The text needs at least ${shortest} characters.`);
     }
   }
 
@@ -109,7 +136,7 @@ export class NicknamePhrasesService {
     const row = await this.database.client
       .$transaction(async (tx) => {
         await tx.$queryRawUnsafe(PHRASES_LOCK);
-        await this.checkLength(tx, input.text);
+        await this.checkLength(tx, input);
         await this.requireNew(tx, input);
         return tx.nicknamePhrase.create({
           data: input,
@@ -127,7 +154,7 @@ export class NicknamePhrasesService {
     const row = await this.database.client
       .$transaction(async (tx) => {
         await tx.$queryRawUnsafe(PHRASES_LOCK);
-        await this.checkLength(tx, input.text);
+        await this.checkLength(tx, input, id);
         const stored = await tx.nicknamePhrase.findUnique({
           where: { id },
           select: { kind: true },
