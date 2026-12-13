@@ -3,6 +3,7 @@ import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
 import { ChatMessagesPage } from './pages/ChatMessagesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { SituationsPage } from './pages/SituationsPage';
 import { SponsorsPage } from './pages/SponsorsPage';
 import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
@@ -25,6 +26,12 @@ const SUPERADMIN: readonly AdminRole[] = ['superadmin'];
 /** One list drives both the menu and the routes. Content screens are added here. */
 export const PANEL_ROUTES: readonly PanelRoute[] = [
   { path: '/', label: 'Pulpit', roles: EVERYONE, element: <DashboardPage /> },
+  {
+    path: '/sytuacje',
+    label: 'Sytuacje',
+    roles: EVERYONE,
+    element: <SituationsPage />,
+  },
   {
     path: '/frazy-ksywek',
     label: 'Frazy do ksywek',

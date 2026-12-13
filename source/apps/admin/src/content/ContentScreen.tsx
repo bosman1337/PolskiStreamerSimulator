@@ -27,8 +27,17 @@ export interface Notice {
 /** What every content item has for the screen: the id, and who made the last change. */
 export interface ContentItem {
   id: string;
-  /** The login of the admin who changed it last; null before the author was kept. */
-  updatedByLogin: string | null;
+  /**
+   * The login of the admin who changed it last; null before the author was kept. Absent on
+   * content whose API does not tell yet (the screen then leaves the column out).
+   */
+  updatedByLogin?: string | null;
+}
+
+/** What a row action may tell the screen after it ran: the list is loaded again. */
+export interface RowOutcome {
+  changed: (text: string) => void;
+  problem: (text: string) => void;
 }
 
 export interface ContentColumn<Item> {
@@ -65,8 +74,20 @@ export interface ContentScreenProps<Item extends ContentItem> {
    * For content that is hidden instead of removed (statuses, sponsors): "Usuń" becomes
    * "Ukryj", hidden items are left out until the switch is on, and they can be restored.
    */
-  hiding?: { isHidden: (item: Item) => boolean; restoreRefused: string };
-  renderForm: (props: ContentFormProps<Item>) => ReactNode;
+  hiding?: {
+    isHidden: (item: Item) => boolean;
+    restoreRefused: string;
+    /** The words of the "Stan" column; the default is "Ukryty" and "Aktywny". */
+    stateLabels?: { hidden: string; shown: string };
+  };
+  /** Leave the "Zmienił" column out for content whose API does not tell who changed it. */
+  author?: boolean;
+  /** Filters above the table (their controls) and what they keep; applied before the search. */
+  filters?: { controls: ReactNode; keep: (item: Item) => boolean };
+  /** More buttons or switches in the "Akcje" column of a row. */
+  rowActions?: (item: Item, outcome: RowOutcome) => ReactNode;
+  /** The form of "add" and "edit"; without one the screen only lists and acts on rows. */
+  renderForm?: (props: ContentFormProps<Item>) => ReactNode;
 }
 
 type Editing<Item> = { kind: 'closed' } | { kind: 'form'; item: Item | null };
@@ -100,17 +121,19 @@ export function ContentScreen<Item extends ContentItem>(
       <AsyncView state={state} onRetry={reload}>
         {({ items }) => (
           <>
-            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-              <Button
-                variant="contained"
-                onClick={() => {
-                  setNotice(null);
-                  setEditing({ kind: 'form', item: null });
-                }}
-              >
-                {props.addLabel}
-              </Button>
-            </Stack>
+            {props.renderForm && (
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <Button
+                  variant="contained"
+                  onClick={() => {
+                    setNotice(null);
+                    setEditing({ kind: 'form', item: null });
+                  }}
+                >
+                  {props.addLabel}
+                </Button>
+              </Stack>
+            )}
             {notice && (
               <Alert severity={notice.severity} role="status">
                 {notice.text}
@@ -134,7 +157,7 @@ export function ContentScreen<Item extends ContentItem>(
         )}
       </AsyncView>
       {editing.kind === 'form' &&
-        props.renderForm({
+        props.renderForm?.({
           item: editing.item,
           onSaved: (saved) => {
             setNotice(saved ?? { text: 'Zapisano.', severity: 'success' });
@@ -159,6 +182,10 @@ function ContentTable<Item extends ContentItem>({
   emptyText,
   remove,
   hiding,
+  author = true,
+  filters,
+  rowActions,
+  renderForm,
   onEdit,
   onChanged,
   onProblem,
@@ -177,10 +204,11 @@ function ContentTable<Item extends ContentItem>({
   const act = useItemAction(path);
 
   const hiddenCount = hiding ? items.filter(hiding.isHidden).length : 0;
-  const listed =
+  const visible =
     hiding && !showHidden
       ? items.filter((item) => !hiding.isHidden(item))
       : items;
+  const listed = filters ? visible.filter(filters.keep) : visible;
   const needle = query.trim().toLocaleLowerCase('pl');
   const shown =
     needle === ''
@@ -189,6 +217,7 @@ function ContentTable<Item extends ContentItem>({
           searchText(item).toLocaleLowerCase('pl').includes(needle),
         );
   const verb = hiding ? 'Ukryj' : 'Usuń';
+  const states = hiding?.stateLabels ?? { hidden: 'Ukryty', shown: 'Aktywny' };
 
   const confirmRemoval = async (item: Item) => {
     setBusy(true);
@@ -223,6 +252,7 @@ function ContentTable<Item extends ContentItem>({
 
   return (
     <>
+      {filters?.controls}
       <TextField
         type="search"
         label={searchLabel}
@@ -260,9 +290,11 @@ function ContentTable<Item extends ContentItem>({
                       {header}
                     </TableCell>
                   ))}
-                  <TableCell component="th" scope="col">
-                    Zmienił
-                  </TableCell>
+                  {author && (
+                    <TableCell component="th" scope="col">
+                      Zmienił
+                    </TableCell>
+                  )}
                   {hiding && (
                     <TableCell component="th" scope="col">
                       Stan
@@ -279,20 +311,26 @@ function ContentTable<Item extends ContentItem>({
                     {columns.map(({ header, render }) => (
                       <TableCell key={header}>{render(item)}</TableCell>
                     ))}
-                    <TableCell>{item.updatedByLogin}</TableCell>
+                    {author && <TableCell>{item.updatedByLogin}</TableCell>}
                     {hiding && (
                       <TableCell>
-                        {hiding.isHidden(item) ? 'Ukryty' : 'Aktywny'}
+                        {hiding.isHidden(item) ? states.hidden : states.shown}
                       </TableCell>
                     )}
                     <TableCell>
-                      <Button
-                        size="small"
-                        aria-label={`Edytuj ${describe(item)}`}
-                        onClick={() => onEdit(item)}
-                      >
-                        Edytuj
-                      </Button>
+                      {renderForm && (
+                        <Button
+                          size="small"
+                          aria-label={`Edytuj ${describe(item)}`}
+                          onClick={() => onEdit(item)}
+                        >
+                          Edytuj
+                        </Button>
+                      )}
+                      {rowActions?.(item, {
+                        changed: onChanged,
+                        problem: onProblem,
+                      })}
                       {hiding?.isHidden(item) ? (
                         <Button
                           size="small"
@@ -323,9 +361,14 @@ function ContentTable<Item extends ContentItem>({
           </TableContainer>
         )
       )}
-      {items.length > 0 && listed.length === 0 && (
+      {items.length > 0 && visible.length === 0 && (
         <Alert severity="info">
           Wszystkie pozycje są ukryte. Włącz „Pokaż ukryte”, żeby je zobaczyć.
+        </Alert>
+      )}
+      {visible.length > 0 && listed.length === 0 && (
+        <Alert severity="info">
+          Żadna pozycja nie spełnia wybranych filtrów.
         </Alert>
       )}
       {listed.length > 0 && shown.length === 0 && (
