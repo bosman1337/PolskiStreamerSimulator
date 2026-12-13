@@ -144,8 +144,8 @@ Game, public, identified by the career token:
 | `POST /api/careers/current/continue` | Leave the outcome: the week's extra situation, or the weekly settlement and the shop, or the summary when the outcome or the settlement ended the career |
 | `POST /api/careers/current/purchase` | Buy the next level of one equipment item; the step stays, so the player may buy again |
 | `POST /api/careers/current/next-week` | Close the week and move on |
-| `POST /api/careers/current/ranking` | Submit the finished career with a nick |
-| `GET /api/ranking` | The ranking table, current or archived |
+| `POST /api/careers/current/ranking` | Submit the finished career with a nick (details in [17-ranking.md](17-ranking.md)) |
+| `GET /api/ranking` | The ranking table, current or archived (details in [17-ranking.md](17-ranking.md)) |
 
 The server accepts a call only if it matches the career's pending step, so steps
 cannot be skipped, repeated or re-rolled.
