@@ -202,3 +202,28 @@
   margin: 0;
   background: var(--surface);
 }
+
+/* Career summary: the ending text, the score and the place in the ranking. */
+.pss-ending-text {
+  margin: 0;
+  font-style: italic;
+}
+.pss-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  border-top: 2px solid var(--ink);
+  padding-top: 6px;
+}
+.pss-score b {
+  font-family: var(--display);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.pss-ranked {
+  margin: 0;
+}
+.pss-ranked:focus {
+  outline: none;
+}

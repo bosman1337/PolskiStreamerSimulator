@@ -3,7 +3,12 @@ import { StepScreen } from './StepScreen';
 import { useGame } from './useGame';
 
 /** What the player sees: waiting, the connection error with a retry, or the step. */
-export function GameScreen() {
+export function GameScreen({
+  onNewCareer,
+}: {
+  /** "Play again" on the summary of a career. */
+  onNewCareer?: () => void;
+}) {
   const { state, reload } = useGame();
 
   switch (state.kind) {
@@ -28,6 +33,11 @@ export function GameScreen() {
         </Panel>
       );
     case 'ready':
-      return <StepScreen career={state.career} />;
+      return (
+        <StepScreen
+          career={state.career}
+          {...(onNewCareer ? { onNewCareer } : {})}
+        />
+      );
   }
 }

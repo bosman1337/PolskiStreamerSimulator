@@ -26,7 +26,9 @@ function problemText(failure: ApiFailure, unprocessable?: string): string {
  * same answer, so a lost answer costs nothing. A step that is no longer the current
  * one (409, e.g. in another tab) is not an error: the current career is loaded again.
  *
- * `run` says whether the call was accepted.
+ * `run` says whether the call was accepted. `problemCode` is the code of the failure that
+ * `problem` words (`validation_failed` for a body the API refused), so a screen can put
+ * that one next to its field.
  */
 export function useStepAction(
   career: CareerView,
@@ -36,6 +38,9 @@ export function useStepAction(
   const { call, setCareer, reload } = useGame();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [problemCode, setProblemCode] = useState<ApiFailure['code'] | null>(
+    null,
+  );
   const busy = useRef(false);
   const { revision } = career;
 
@@ -45,6 +50,7 @@ export function useStepAction(
       busy.current = true;
       setPending(true);
       setProblem(null);
+      setProblemCode(null);
       const result = await call<CareerView>(path, {
         method: 'POST',
         body: { revision, ...body },
@@ -56,11 +62,14 @@ export function useStepAction(
         return true;
       }
       if (result.code === 'conflict') reload();
-      else setProblem(problemText(result, unprocessable));
+      else {
+        setProblem(problemText(result, unprocessable));
+        setProblemCode(result.code);
+      }
       return false;
     },
     [call, revision, setCareer, reload, unprocessable],
   );
 
-  return { run, pending, problem };
+  return { run, pending, problem, problemCode };
 }
