@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { MaskedWordsPage } from './pages/MaskedWordsPage';
+import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholderPage } from './pages/MessagePage';
 
 export interface PanelRoute {
@@ -19,6 +21,18 @@ const SUPERADMIN: readonly AdminRole[] = ['superadmin'];
 /** One list drives both the menu and the routes. Content screens are added here. */
 export const PANEL_ROUTES: readonly PanelRoute[] = [
   { path: '/', label: 'Pulpit', roles: EVERYONE, element: <DashboardPage /> },
+  {
+    path: '/frazy-ksywek',
+    label: 'Frazy do ksywek',
+    roles: EVERYONE,
+    element: <NicknamePhrasesPage />,
+  },
+  {
+    path: '/zakazane-slowa',
+    label: 'Zakazane słowa',
+    roles: EVERYONE,
+    element: <MaskedWordsPage />,
+  },
   { path: '/konto', label: 'Konto', roles: EVERYONE, element: <AccountPage /> },
   {
     path: '/administratorzy',
