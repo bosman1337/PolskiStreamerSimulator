@@ -167,6 +167,25 @@ describe('RankingScreen', () => {
     ]);
   });
 
+  it('keeps the keyboard focus on the choice of the table after a table loads', async () => {
+    routeFetch({
+      'GET /api/ranking': () => api.ok(table({ versions: [3, 2] })),
+      'GET /api/ranking?settingsVersion=2': () =>
+        api.ok(table({ settingsVersion: 2, current: false, versions: [3, 2] })),
+    });
+    render(setup());
+    await ranking();
+    const user = userEvent.setup({ delay: null });
+
+    await user.selectOptions(
+      screen.getByLabelText('Tabela'),
+      'Archiwum, wersja ustawień 2',
+    );
+
+    await screen.findByRole('heading', { name: 'Archiwum, wersja ustawień 2' });
+    expect(document.activeElement).toBe(screen.getByLabelText('Tabela'));
+  });
+
   it('opens the table of the version it was asked for', async () => {
     const fetchMock = routeFetch({
       'GET /api/ranking?settingsVersion=2': () =>

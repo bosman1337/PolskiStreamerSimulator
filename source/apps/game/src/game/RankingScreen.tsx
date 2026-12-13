@@ -3,7 +3,7 @@ import {
   type RankingRow,
   type RankingTable,
 } from '@pss/shared';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Button, DataTable, Panel, type Column } from '../ui';
 import { formatNumber } from './format';
 import { ScreenTitle } from './ScreenTitle';
@@ -40,6 +40,8 @@ export function RankingScreen({
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<TableState>({ kind: 'loading' });
   const versionId = useId();
+  // The choice of a table unmounts the selector while the table loads: the focus is put back.
+  const refocusChoice = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,7 +99,11 @@ export function RankingScreen({
         <RankingPanel
           table={state.table}
           versionId={versionId}
-          onVersion={load}
+          refocusChoiceRef={refocusChoice}
+          onVersion={(next) => {
+            refocusChoice.current = true;
+            load(next);
+          }}
         />
       )}
       <Button variant="quiet" onClick={onBack}>
@@ -135,10 +141,12 @@ const COLUMNS = (ownEntryId: string | null): Column<RankingRow>[] => [
 function RankingPanel({
   table,
   versionId,
+  refocusChoiceRef,
   onVersion,
 }: {
   table: RankingTable;
   versionId: string;
+  refocusChoiceRef: RefObject<boolean>;
   onVersion: (version: number | null) => void;
 }) {
   const { rows, ownEntryId, versions, current, settingsVersion } = table;
@@ -151,6 +159,12 @@ function RankingPanel({
           <label htmlFor={versionId}>Tabela</label>
           <select
             id={versionId}
+            ref={(element) => {
+              if (element && refocusChoiceRef.current) {
+                refocusChoiceRef.current = false;
+                element.focus();
+              }
+            }}
             className="pss-text-input"
             value={settingsVersion}
             onChange={(event) =>
