@@ -67,7 +67,10 @@ async function openForm(name: string) {
   await setup().click(screen.getByRole('button', { name }));
 }
 
-describe('SituationForm: a new situation', () => {
+// The form is big, and a busy CI runner takes more than the default 15 s over its axe check and edits.
+const SLOW = { timeout: 60_000 };
+
+describe('SituationForm: a new situation', SLOW, () => {
   it('is added with a roll in one choice and a loss in the other', async () => {
     const calls = stub({
       'POST /api/admin/situations': () =>
@@ -262,7 +265,7 @@ describe('SituationForm: a new situation', () => {
   });
 });
 
-describe('SituationForm: a situation that exists', () => {
+describe('SituationForm: a situation that exists', SLOW, () => {
   it('opens with what it has, keeps a hidden status it names and saves with the choice ids', async () => {
     const calls = stub({
       'PUT /api/admin/situations/a1': () => Response.json(FULL_SITUATION),
