@@ -157,6 +157,11 @@ export type EffectView =
 export interface StatusView {
   id: StatusId;
   name: string;
+  /**
+   * Filled with the status's own cast. Empty when it names someone the phrases
+   * cannot give a name to (docs/rules/rul-7-texts.md, call 10): the status is
+   * shown all the same.
+   */
   description: string;
   effects: EffectView[];
 }

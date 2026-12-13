@@ -150,8 +150,22 @@ These fill gaps in the documents.
       (call 4), so the mode never changes who is named.
 
     The drawn names are not stored. After a change of the phrases they may differ.
-    A draw that the phrases cannot give is still a `ContentError` (call 9). Decided
-    in the review of QA-1 on 2026-12-13.
+    Decided in the review of QA-1 on 2026-12-13.
+
+    The phrases may be unable to give a missing name: after 20 candidates, each the
+    player's nickname, a name of the cast or out of the lengths (call 3). The view of a
+    held status does not fail then:
+    - the status is shown with its name and its effects, and an empty description
+      (`StatusView.description` is `''`);
+    - the log has one warning that names the status, never a name or a nickname;
+    - nothing is stored, so the description comes back by itself once the phrases, the
+      lengths or the description change.
+
+    Only this view is spared. A draw for a grant, a situation or a sponsor offer is still
+    a `ContentError` (call 9): those calls move the career and keep the names they draw,
+    while the view only reads, and a read that fails would lock the player out of the
+    career, an ended one included. Only the failed draw is spared, not any other fault
+    of the description. Decided in the review of QA-5 on 2026-12-13.
 
 ## Functions
 
