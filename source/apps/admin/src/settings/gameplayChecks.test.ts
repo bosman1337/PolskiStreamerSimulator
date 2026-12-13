@@ -73,6 +73,14 @@ describe('checkGameplay', () => {
     expect(Object.keys(problemsOf(form))).toEqual(['equipment.maxLevel']);
   });
 
+  it('refuses level 6: the database keeps the levels 1 to 5', () => {
+    const form = toForm(SETTINGS);
+    form.maxLevel = '6';
+
+    expect(levelCount('6')).toBeNull();
+    expect(problemsOf(form)['equipment.maxLevel']).toMatch(/od 1 do 5/);
+  });
+
   it('refuses a bankruptcy limit above the money of a starting point', () => {
     const form = toForm(SETTINGS);
     form.numbers.bankruptcyLimit = '600';

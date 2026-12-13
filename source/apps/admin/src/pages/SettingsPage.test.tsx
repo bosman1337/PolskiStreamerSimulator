@@ -268,6 +268,45 @@ describe('SettingsPage: the gameplay settings', () => {
     expect(screen.getByText(/Pola do poprawy: 3\./)).toBeTruthy();
   });
 
+  it('words the problems of the equipment levels the API found in Polish', async () => {
+    stub({
+      [SAVE]: () =>
+        Response.json(
+          {
+            statusCode: 400,
+            error: 'validation_failed',
+            message: 'x',
+            details: [
+              { path: 'equipment.maxLevel', message: 'Too big.' },
+              { path: 'equipment.upgradePrices', message: 'Give one price.' },
+              { path: 'equipment.rollModifiers', message: 'Give one.' },
+              {
+                path: 'startingPoints.0.equipment.microphone',
+                message: 'Above the highest equipment level.',
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+    });
+    renderScreen(<SettingsPage />);
+    await opened();
+
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: 'Zapisz jako nową wersję' }));
+
+    expect(
+      await screen.findByText('Najwyższy poziom sprzętu to liczba od 1 do 5.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/Cen przejścia ma być o jedną mniej/)).toBeTruthy();
+    expect(screen.getByText(/Modyfikatorów rzutu ma być tyle/)).toBeTruthy();
+    expect(
+      screen.getByText(/Poziom sprzętu w punkcie startu jest wyższy/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Ta wartość jest nieprawidłowa.')).toBeNull();
+  });
+
   it('says what went wrong when the save failed for another reason', async () => {
     stub({ [SAVE]: () => apiError(403, 'forbidden') });
     renderScreen(<SettingsPage />);

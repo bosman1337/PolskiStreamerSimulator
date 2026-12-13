@@ -54,6 +54,17 @@ const SERVER_TEXTS = {
     bankruptcyLimit:
       'Limit bankructwa musi być wyższy niż najniższa kasa w grze i nie wyższy niż pieniądze każdego punktu startu.',
     scoreWeights: `Przy tych wagach najwyższy możliwy wynik jest większy niż ${INT4_MAX.toLocaleString('pl-PL')}, a tyle mieści baza. Zmniejsz którąś wagę, długość kariery albo mnożnik wyniku.`,
+    'equipment.maxLevel': `Najwyższy poziom sprzętu to liczba od 1 do ${ADMIN_SETTINGS_LIMITS.maxEquipmentLevel}.`,
+    'equipment.upgradePrices':
+      'Cen przejścia ma być o jedną mniej niż poziomów sprzętu: po jednej na każdy poziom ponad pierwszy.',
+    'equipment.rollModifiers':
+      'Modyfikatorów rzutu ma być tyle, ile poziomów sprzętu: po jednym na poziom.',
+    ...Object.fromEntries(
+      EQUIPMENT_ITEMS.map((item) => [
+        `startingPoints.*.equipment.${item}`,
+        'Poziom sprzętu w punkcie startu jest wyższy niż najwyższy poziom ustawiony wyżej.',
+      ]),
+    ),
     'startingPoints.*.id':
       'Identyfikator jest nieprawidłowy albo powtarza się w innym punkcie startu.',
     'startingPoints.*.name':
