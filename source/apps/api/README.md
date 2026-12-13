@@ -198,6 +198,21 @@ a different call that lost a race is 409. Errors common to all: 401 (the token),
   only reads what they need (content, settings, the career log as the draw history) and stores what
   they return. The purchase and the sponsor answer are not logged in `career_log` (it holds situations).
 
+### The ranking (`ranking.service.ts`, `ranking-submission.service.ts`, `ranking.controller.ts`)
+
+Contract and decisions: `docs/18-ranking.md`. No migration.
+
+| Call | Acts on | Body | What it does |
+|------|---------|------|--------------|
+| `POST /api/careers/current/ranking` | `summary` | `{ revision, nick }` | Puts the ended career into the table of its settings version, once |
+| `GET /api/ranking?settingsVersion=n` | public | none | The table of a version (the newest without `n`), `no-store`; the career token is optional |
+
+- The submission runs like the calls of CAR-3/4 (`CareerCalls.answer`, `moveCareer` first, then the `ranking_entries` row, revision + 1; a repeat gets the current view). The nick is NFC and checked as a career nickname (`nicknameProblem`): 400 at `nick`; a listed word is not refused, streamer mode masks it. A career already in is 409.
+- The score is worked out from the career's state with its own settings version (`calculateScore`), the same as the summary shows; nothing of it comes from the request. `ended_at` is not touched.
+- The place (`RankingService.position`) is counted when read: 1 + the entries not removed with a higher score, or the same score and an earlier `created_at`, or both the same and a smaller id. It may be past `rankingSize`; the entry is kept.
+- `CareerViewer` reads the entry only for a `summary` step. The table reads the best `rankingSize` entries of one version that are not removed; a version has a table when it is the newest or has a live entry (else 404). A bad token is ignored, `ownEntryId` is the career's entry of this version when not removed.
+- Tests: `ranking.db.test.ts` (through the whole app: submission, protocol and races, nick checks, streamer mode, places and ties, the table, archives, removed entries). A test that deletes `careers` first deletes `ranking_entries` (the key is `RESTRICT`).
+
 ## Foundations of every route
 
 - **Error format.** Every error, from a controller, a guard, the body parser or an unexpected

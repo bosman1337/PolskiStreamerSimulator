@@ -12,17 +12,26 @@ import { GameConfigController } from './game-config.controller.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { NicknameController } from './nickname.controller.js';
 import { NicknameService } from './nickname.service.js';
+import { RankingController } from './ranking.controller.js';
+import { RankingService } from './ranking.service.js';
+import { RankingSubmissionService } from './ranking-submission.service.js';
 import { RANDOM, SecureRandom } from './secure-random.js';
 import { TakeChoiceService } from './take-choice.service.js';
 
 /**
  * The public game API (docs/08-tech.md, "API"): the start screens' config, the nickname
  * generator, starting a career, showing the current one and the calls that move it on: the
- * choice, the sponsor answer, `continue`, the purchase and `next-week`.
+ * choice, the sponsor answer, `continue`, the purchase and `next-week`, and the ranking: the
+ * submission of an ended career and the table.
  */
 @Module({
   imports: [DatabaseModule],
-  controllers: [GameConfigController, NicknameController, CareersController],
+  controllers: [
+    GameConfigController,
+    NicknameController,
+    CareersController,
+    RankingController,
+  ],
   providers: [
     GameSettingsService,
     ContentService,
@@ -34,6 +43,8 @@ import { TakeChoiceService } from './take-choice.service.js';
     CareerCalls,
     TakeChoiceService,
     CareerTurnService,
+    RankingService,
+    RankingSubmissionService,
     { provide: RANDOM, useClass: SecureRandom },
   ],
   exports: [
@@ -46,6 +57,8 @@ import { TakeChoiceService } from './take-choice.service.js';
     CareerCalls,
     TakeChoiceService,
     CareerTurnService,
+    RankingService,
+    RankingSubmissionService,
     RANDOM,
   ],
 })

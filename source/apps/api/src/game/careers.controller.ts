@@ -17,6 +17,7 @@ import type {
   CreateCareerResponse,
   NextWeekRequest,
   PurchaseRequest,
+  RankingSubmissionRequest,
   SponsorAnswerRequest,
 } from '@pss/shared';
 import type { Request } from 'express';
@@ -27,6 +28,8 @@ import { choicePipe } from './choice-request.schema.js';
 import { createCareerPipe } from './create-career.schema.js';
 import { CurrentCareerService } from './current-career.service.js';
 import { START_CAREER_RATE_LIMIT } from './game-policy.js';
+import { rankingSubmissionPipe } from './ranking-requests.schema.js';
+import { RankingSubmissionService } from './ranking-submission.service.js';
 import {
   continuePipe,
   nextWeekPipe,
@@ -44,6 +47,7 @@ export class CareersController {
     private readonly current: CurrentCareerService,
     private readonly choices: TakeChoiceService,
     private readonly turns: CareerTurnService,
+    private readonly rankings: RankingSubmissionService,
   ) {}
 
   /**
@@ -147,6 +151,25 @@ export class CareersController {
     @Req() request: Request,
   ): Promise<CareerView> {
     return this.turns.purchase(
+      authorization,
+      body,
+      streamerModeRequested(request),
+    );
+  }
+
+  /**
+   * `POST /api/careers/current/ranking`: puts the ended career into the ranking with a nick, once
+   * (docs/18-ranking.md). The answer is the career, whose summary now holds the entry.
+   */
+  @Post('current/ranking')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  async submitToRanking(
+    @Headers('authorization') authorization: string | undefined,
+    @Body(rankingSubmissionPipe) body: RankingSubmissionRequest,
+    @Req() request: Request,
+  ): Promise<CareerView> {
+    return this.rankings.submit(
       authorization,
       body,
       streamerModeRequested(request),
