@@ -166,8 +166,9 @@ cannot be skipped, repeated or re-rolled.
 
 Admin, behind login: authentication (login, logout, change password; the calls and errors are in [14-admin-auth.md](14-admin-auth.md)), create, read,
 update and delete for situations, statuses, sponsors, phrases, chat messages and
-masked words, ranking moderation, and for the superadmin only: admin accounts and
-game settings.
+masked words (for all of them but the situations, the calls and the rules are in
+[16-admin-content.md](16-admin-content.md)), ranking moderation, and for the superadmin
+only: admin accounts and game settings.
 
 ## Failure and edge cases (decided)
 
