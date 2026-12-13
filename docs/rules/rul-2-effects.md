@@ -55,19 +55,22 @@ Sources:
    version in four cases:
    - a starting point whose money or subscriptions lie outside the limits;
    - a bankruptcy limit at or below `MONEY_MIN`, which money could never cross;
-   - a bankruptcy limit above the money of any starting point: every career from
-     that point would be bankrupt at its first check. This also refuses a limit
-     above `MONEY_MAX`;
+   - a bankruptcy limit above the money of at least one starting point: every
+     career from that point would be bankrupt at its first check. This also
+     refuses a limit above `MONEY_MAX`;
    - a highest possible score that does not fit the database (RUL-6).
+
+   The examples use the default starting points (`03`): 0 zł, 1 500 zł and
+   6 000 zł.
 
    | Settings (the rest as the defaults) | ADM-4 |
    |--------------------------------------|-------|
-   | Bankruptcy limit −1000, starting money 0 | Accepted |
-   | Bankruptcy limit 0, starting money 0 | Accepted: money equal to the limit is not below it |
+   | Bankruptcy limit −1000 (the default) | Accepted |
+   | Bankruptcy limit 0 | Accepted: the 0 zł of the hard start equals the limit, so it is not below it |
    | Bankruptcy limit −100 000 000 | Refused: at `MONEY_MIN` |
-   | Bankruptcy limit 100, starting money 0 | Refused: above the starting money |
-   | Bankruptcy limit 200 000 000 | Refused: above every starting money, and above `MONEY_MAX` |
-   | Starting subscriptions 20 000 000 | Refused: above `SUBSCRIPTIONS_MAX` |
+   | Bankruptcy limit 100 | Refused: above the 0 zł of the hard start, though below the money of the other two |
+   | Bankruptcy limit 200 000 000 | Refused: above the money of every starting point, and above `MONEY_MAX` |
+   | One starting point with 20 000 000 subscriptions | Refused: above `SUBSCRIPTIONS_MAX` |
 4. One-off change of subscriptions by a percentage (`03`, decided 2026-12-12):
    1. Change = subscriptions × percentage / 100, rounded down. Down means towards
       minus infinity, so −16.5 becomes −17.
