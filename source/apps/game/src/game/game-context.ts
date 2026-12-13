@@ -27,6 +27,12 @@ export type GameContextValue = {
   /** Loads the career again, e.g. after a connection error. */
   reload: () => void;
   /**
+   * Asks the server for the career again without a loading state: the screen keeps what it
+   * shows until the answer comes, and keeps it when the answer is an error. For coming back
+   * to a screen the career may have changed under (a moderator removed the ranking entry).
+   */
+  refresh: () => void;
+  /**
    * A call to the game API with the token and the streamer-friendly flag. An
    * answer 401 means the token is not known: the career is forgotten.
    */

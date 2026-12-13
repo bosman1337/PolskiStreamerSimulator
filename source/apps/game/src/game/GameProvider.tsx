@@ -43,7 +43,13 @@ function isAboutCareer(path: string): boolean {
  * that state, which the server owns (docs/08-tech.md, "Career state").
  */
 export function GameProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState(readCareerToken);
+  const [token, setTokenState] = useState(readCareerToken);
+  // The token at this moment, not at the render: an answer for another token is not this career's.
+  const tokenNow = useRef(token);
+  const setToken = useCallback((next: string | null) => {
+    tokenNow.current = next;
+    setTokenState(next);
+  }, []);
   const [streamerMode, setStreamerModeState] = useState(readStreamerMode);
   // What the mode is right now, for an answer that comes back after it was switched.
   const modeNow = useRef(streamerMode);
@@ -72,18 +78,61 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
     );
     return () => controller.abort();
-  }, [token, streamerMode, attempt]);
+  }, [token, streamerMode, attempt, setToken]);
 
   const reload = useCallback(() => {
     setState({ kind: 'loading' });
     setAttempt((count) => count + 1);
   }, []);
 
+  // The refresh in flight; a newer one, or leaving the screen, drops it.
+  const refreshing = useRef<AbortController | null>(null);
+  useEffect(() => () => refreshing.current?.abort(), []);
+
+  const refresh = useCallback(() => {
+    if (token === null) return;
+    refreshing.current?.abort();
+    const controller = new AbortController();
+    refreshing.current = controller;
+    const asked = streamerMode;
+    void fetchCurrentCareer(
+      { token, streamerMode: asked },
+      controller.signal,
+    ).then((result) => {
+      // A mode switched meanwhile asks for its own copy; the texts here are not masked as it wants.
+      if (
+        controller.signal.aborted ||
+        modeNow.current !== asked ||
+        tokenNow.current !== token
+      )
+        return;
+      if (result.ok) {
+        // A step taken meanwhile is newer than this answer, whatever the order they came in.
+        // Only a screen that shows a career, or failed to, takes it: the career may have been
+        // dropped (401) or replaced (a new one is loading) while the answer was on its way.
+        setState((now) => {
+          if (now.kind !== 'ready' && now.kind !== 'error') return now;
+          if (
+            now.kind === 'ready' &&
+            now.career.revision > result.data.revision
+          )
+            return now;
+          return { kind: 'ready', career: result.data };
+        });
+      } else if (isUnknownToken(result)) {
+        storeCareerToken(null);
+        setToken(null);
+        setState({ kind: 'none' });
+      }
+      // Another failure keeps what is on the screen: the refresh is for the player's comfort, not a reason for an error.
+    });
+  }, [token, streamerMode, setToken]);
+
   const startCareer = useCallback((newToken: string) => {
     storeCareerToken(newToken);
     setToken(newToken);
     setState({ kind: 'loading' });
-  }, []);
+  }, [setToken]);
 
   const setCareer = useCallback((career: CareerView) => {
     setState({ kind: 'ready', career });
@@ -119,7 +168,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
       return result;
     },
-    [token, streamerMode],
+    [token, streamerMode, setToken],
   );
 
   const streamerModeNow = useCallback(() => modeNow.current, []);
@@ -133,6 +182,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       startCareer,
       setCareer,
       reload,
+      refresh,
       call,
     }),
     [
@@ -143,6 +193,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       startCareer,
       setCareer,
       reload,
+      refresh,
       call,
     ],
   );

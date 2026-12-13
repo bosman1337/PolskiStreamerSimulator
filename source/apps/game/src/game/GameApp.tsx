@@ -17,7 +17,7 @@ type View = 'menu' | 'newCareer' | 'settings' | 'ranking' | 'playing';
  * the browser address stays the same (the career lives in the token, not in a URL).
  */
 export function GameApp() {
-  const { streamerMode, setStreamerMode } = useGame();
+  const { streamerMode, setStreamerMode, refresh } = useGame();
   const [view, setView] = useState<View>('menu');
   // The first screen is not "moved to", so it does not take the focus.
   // The ranking table to open: the current one, or the one of a career just submitted.
@@ -35,7 +35,11 @@ export function GameApp() {
       {view === 'menu' && (
         <MainMenu
           focusTitle={navigated}
-          onContinue={() => go('playing')}
+          onContinue={() => {
+            // The career may have changed while the menu was open (a moderator removed the entry).
+            refresh();
+            go('playing');
+          }}
           onNewCareer={() => go('newCareer')}
           onSettings={() => go('settings')}
           onRanking={() => {
