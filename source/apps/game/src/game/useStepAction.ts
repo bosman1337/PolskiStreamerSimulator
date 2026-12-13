@@ -26,6 +26,9 @@ function problemText(failure: ApiFailure, unprocessable?: string): string {
  * same answer, so a lost answer costs nothing. A step that is no longer the current
  * one (409, e.g. in another tab) is not an error: the current career is loaded again.
  *
+ * An answer that comes back after streamer-friendly mode was switched is dropped: it was
+ * made for the other mode, and the career is already being loaded again for this one.
+ *
  * `run` says whether the call was accepted. `problemCode` is the code of the failure that
  * `problem` words (`validation_failed` for a body the API refused), so a screen can put
  * that one next to its field.
@@ -35,7 +38,7 @@ export function useStepAction(
   /** What 422 means on this screen, when "cannot be done now" is too vague. */
   unprocessable?: string,
 ) {
-  const { call, setCareer, reload } = useGame();
+  const { call, setCareer, reload, streamerMode, streamerModeNow } = useGame();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [problemCode, setProblemCode] = useState<ApiFailure['code'] | null>(
@@ -48,6 +51,7 @@ export function useStepAction(
     async (path: string, body: object = {}): Promise<boolean> => {
       if (busy.current) return false;
       busy.current = true;
+      const maskedAtCall = streamerMode;
       setPending(true);
       setProblem(null);
       setProblemCode(null);
@@ -58,7 +62,7 @@ export function useStepAction(
       busy.current = false;
       setPending(false);
       if (result.ok) {
-        setCareer(result.data);
+        if (streamerModeNow() === maskedAtCall) setCareer(result.data);
         return true;
       }
       if (result.code === 'conflict') reload();
@@ -68,7 +72,15 @@ export function useStepAction(
       }
       return false;
     },
-    [call, revision, setCareer, reload, unprocessable],
+    [
+      call,
+      revision,
+      setCareer,
+      reload,
+      streamerMode,
+      streamerModeNow,
+      unprocessable,
+    ],
   );
 
   return { run, pending, problem, problemCode };

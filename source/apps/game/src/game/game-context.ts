@@ -14,6 +14,11 @@ export type CareerState =
 export type GameContextValue = {
   state: CareerState;
   streamerMode: boolean;
+  /**
+   * What the mode is at this moment, not at the render: an answer that comes back after the
+   * mode was switched was made for the other one, and its texts are not masked as asked.
+   */
+  streamerModeNow: () => boolean;
   setStreamerMode: (on: boolean) => void;
   /** Keeps the token of a career just created and loads that career. */
   startCareer: (token: string) => void;

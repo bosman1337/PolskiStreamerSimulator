@@ -24,6 +24,7 @@ export type NicknamePhraseId = string;
 export type MaskedWordId = string;
 export type CareerId = string;
 export type RankingEntryId = string;
+export type AdminAccountId = string;
 
 /**
  * Key of a starting point, e.g. `hard`, `normal` or `easy`. Starting points

@@ -1,8 +1,9 @@
-import type { ApiResult, CareerView } from '@pss/shared';
+import { GAME_API_PATHS, type ApiResult, type CareerView } from '@pss/shared';
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -28,6 +29,15 @@ function isUnknownToken(result: ApiResult<unknown>): boolean {
 }
 
 /**
+ * Only a call about the career can say the career is gone. A 404 of the ranking means the
+ * table of that settings version is not there (docs/18-ranking.md), not that the token is
+ * unknown, so it must not throw the career away.
+ */
+function isAboutCareer(path: string): boolean {
+  return path.startsWith(GAME_API_PATHS.careers);
+}
+
+/**
  * Holds what every screen needs: the career token, the streamer-friendly mode and
  * the career with its pending step, loaded from the API. The screen is drawn from
  * that state, which the server owns (docs/08-tech.md, "Career state").
@@ -35,6 +45,8 @@ function isUnknownToken(result: ApiResult<unknown>): boolean {
 export function GameProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState(readCareerToken);
   const [streamerMode, setStreamerModeState] = useState(readStreamerMode);
+  // What the mode is right now, for an answer that comes back after it was switched.
+  const modeNow = useRef(streamerMode);
   const [state, setState] = useState<CareerState>(() =>
     readCareerToken() === null ? { kind: 'none' } : { kind: 'loading' },
   );
@@ -82,6 +94,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       // Nothing changes, so nothing is loaded again.
       if (on === streamerMode) return;
       storeStreamerMode(on);
+      modeNow.current = on;
       setStreamerModeState(on);
       // The texts of the career are masked by the server, so ask for them again.
       if (token !== null) setState({ kind: 'loading' });
@@ -99,7 +112,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         path,
         options,
       );
-      if (isUnknownToken(result)) {
+      if (isAboutCareer(path) && isUnknownToken(result)) {
         storeCareerToken(null);
         setToken(null);
         setState({ kind: 'none' });
@@ -109,10 +122,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [token, streamerMode],
   );
 
+  const streamerModeNow = useCallback(() => modeNow.current, []);
+
   const value = useMemo(
     () => ({
       state,
       streamerMode,
+      streamerModeNow,
       setStreamerMode,
       startCareer,
       setCareer,
@@ -122,6 +138,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [
       state,
       streamerMode,
+      streamerModeNow,
       setStreamerMode,
       startCareer,
       setCareer,
