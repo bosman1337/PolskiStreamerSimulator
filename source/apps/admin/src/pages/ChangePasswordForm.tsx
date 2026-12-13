@@ -3,10 +3,8 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import {
-  ADMIN_PASSWORD_MAX_LENGTH,
-  ADMIN_PASSWORD_MIN_LENGTH,
-} from '@pss/shared';
+import { ADMIN_PASSWORD_MIN_LENGTH } from '@pss/shared';
+import { passwordProblem } from '../accounts/checks';
 import { useAuth } from '../auth/useAuth';
 import { describeFailure } from '../errors';
 
@@ -15,17 +13,11 @@ type Fields = { current?: string; next?: string; repeat?: string };
 const TOO_SHORT = `Hasło musi mieć co najmniej ${ADMIN_PASSWORD_MIN_LENGTH} znaków.`;
 const NOT_NEW = 'Nowe hasło musi być inne niż obecne.';
 
-/** Counted in characters, like the API does. */
-function length(value: string): number {
-  return [...value].length;
-}
-
 function check(current: string, next: string, repeat: string): Fields {
   const problems: Fields = {};
   if (current === '') problems.current = 'Wpisz obecne hasło.';
-  if (length(next) < ADMIN_PASSWORD_MIN_LENGTH) problems.next = TOO_SHORT;
-  else if (length(next) > ADMIN_PASSWORD_MAX_LENGTH)
-    problems.next = `Hasło może mieć najwyżej ${ADMIN_PASSWORD_MAX_LENGTH} znaków.`;
+  const problem = passwordProblem(next);
+  if (problem) problems.next = problem;
   else if (next === current) problems.next = NOT_NEW;
   if (repeat !== next) problems.repeat = 'Hasła nie są takie same.';
   return problems;
