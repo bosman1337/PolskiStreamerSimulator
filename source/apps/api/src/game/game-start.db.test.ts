@@ -135,6 +135,66 @@ describe('GET /api/config', () => {
     const application = await start(scriptedRandom());
     expect((await get(application, '/api/config')).status).toBe(200);
   });
+
+  describe('with a masked word in the name of a starting point', () => {
+    beforeEach(async () => {
+      await sql.query(`INSERT INTO masked_words (word) VALUES ('kabanos')`);
+      await sql.query(
+        `INSERT INTO settings_versions (settings, created_by_login)
+         SELECT jsonb_set(settings, '{startingPoints,0,name}', '"Kabanos w domu"'), 'owner'
+         FROM settings_versions WHERE id = 1`,
+      );
+    });
+
+    const namesOf = (body: unknown): string[] =>
+      (body as GameConfig).startingPoints.map((point) => point.name);
+
+    it('masks the name in streamer-friendly mode, the same as the view of a career does', async () => {
+      const application = await start(scriptedRandom());
+
+      const response = await get(application, '/api/config', {
+        'x-streamer-mode': '1',
+      });
+
+      expect(response.status).toBe(200);
+      expect(namesOf(response.body)).toEqual([
+        'K****** w domu',
+        'Odłożone z magazynu',
+        expect.any(String),
+      ]);
+    });
+
+    it('changes nothing but the names in streamer-friendly mode', async () => {
+      const application = await start(scriptedRandom());
+      const plain = (await get(application, '/api/config')).body as GameConfig;
+
+      const masked = (
+        await get(application, '/api/config', { 'x-streamer-mode': '1' })
+      ).body as GameConfig;
+
+      const withoutNames = (config: GameConfig) => ({
+        ...config,
+        startingPoints: config.startingPoints.map((point) => ({
+          ...point,
+          name: '',
+        })),
+      });
+      expect(withoutNames(masked)).toEqual(withoutNames(plain));
+    });
+
+    it('does not mask without the header, or with a value other than 1', async () => {
+      const application = await start(scriptedRandom());
+
+      const variants: Record<string, string>[] = [
+        {},
+        { 'x-streamer-mode': '0' },
+      ];
+      for (const headers of variants) {
+        const response = await get(application, '/api/config', headers);
+        expect(namesOf(response.body)[0]).toBe('Kabanos w domu');
+      }
+    });
+  });
 });
 
 describe('GET /api/nickname', () => {
