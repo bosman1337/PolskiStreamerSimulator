@@ -73,7 +73,10 @@ from 2 up, the cost not negative) and no sponsor. `revision` and `week` are at l
 
 For the career of an entry: `career_log` (the steps, by `step_number`) and `career_events`
 (by `revision`). They are two lists; the order between them is `created_at`, then `revision`.
-How ADM-9 shows them is its own contract. Nothing in the journal is personal: no token, no
+The order by `created_at` is reliable: the successful calls of one career run one after the
+other (each reads what the previous one committed before it opens its own transaction), so no
+column is needed on `career_log` to sort the two lists together. How ADM-9 shows them is its own
+contract. Nothing in the journal is personal: no token, no
 address, no browser data; the nick of the player is in the career and in the entry as before.
 
 Retention follows the career: an unfinished career that was not touched for the configured days
@@ -113,7 +116,8 @@ Polish capitals fold the way `toLowerCase()` of the API folds them.
   a name, the phrases that share a kind and a text, in lower case). The migration is one
   transaction, so nothing is applied; the deploy stops with the old version running
   ([docker/README.md](../docker/README.md#migration-failed-exit-code-3)). Fix the content in the
-  panel (rename or hide one of the two) and deploy again. To look before the deploy, this
+  panel (rename or hide one of the two), mark the failed attempt as rolled back (without it
+  every later deploy stops with P3009, step 3 of that section) and deploy again. To look before the deploy, this
   read-only query lists the same (no row means no duplicates):
 
   ```sql

@@ -15,8 +15,9 @@
 --
 -- The indexes cannot be built over duplicates, and the owner wants to know about them before the
 -- deploy: the first statements below stop the migration with the names that clash, and change
--- nothing. A duplicate is fixed in the panel (rename or hide one of them) or with the SQL the
--- message names, and the deploy is run again.
+-- nothing. A duplicate is fixed in the panel (rename or hide one of them); then Prisma has to be
+-- told the failed attempt is rolled back (it refuses every later deploy with P3009 until then,
+-- docker/README.md, "Migration failed (exit code 3)", step 3), and the deploy is run again.
 --
 -- Rolling back means deploying the previous image tag again: the schema is not rolled back. To
 -- undo this migration by hand (nothing in the old version needs it undone):
