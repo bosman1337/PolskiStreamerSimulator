@@ -225,6 +225,8 @@ model Situation {
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(3)
+  /// The login of the admin who made the last change; empty for a row from before it was kept.
+  updatedByLogin   String?   @map("updated_by_login")
 
   requiredStatus Status?     @relation(fields: [requiredStatusId], references: [id], onDelete: Restrict)
   choices        Choice[]

@@ -38,10 +38,13 @@ describe('admin situations contract', () => {
     );
   });
 
-  it('shows a situation the way the game reads it, plus its state', () => {
+  it('shows a situation the way the game reads it, plus its state and its author', () => {
     expectTypeOf<AdminSituation>().toMatchTypeOf<Situation>();
     expectTypeOf<AdminSituation['choices']>().toEqualTypeOf<Choice[]>();
     expectTypeOf<AdminSituation['hidden']>().toEqualTypeOf<boolean>();
+    expectTypeOf<AdminSituation['updatedByLogin']>().toEqualTypeOf<
+      string | null
+    >();
   });
 
   it('lists situations without their texts and choices', () => {
@@ -50,6 +53,9 @@ describe('admin situations contract', () => {
     expectTypeOf<AdminSituationSummary>().not.toHaveProperty('sourceNote');
     expectTypeOf<AdminSituationSummary['enabled']>().toEqualTypeOf<boolean>();
     expectTypeOf<AdminSituationSummary['hidden']>().toEqualTypeOf<boolean>();
+    expectTypeOf<AdminSituationSummary['updatedByLogin']>().toEqualTypeOf<
+      string | null
+    >();
     expectTypeOf<AdminContentList<AdminSituationSummary>>().toEqualTypeOf<{
       items: AdminSituationSummary[];
     }>();
@@ -59,6 +65,7 @@ describe('admin situations contract', () => {
     expectTypeOf<AdminSituationInput>().not.toHaveProperty('id');
     expectTypeOf<AdminSituationInput>().not.toHaveProperty('hidden');
     expectTypeOf<AdminSituationInput>().not.toHaveProperty('updatedAt');
+    expectTypeOf<AdminSituationInput>().not.toHaveProperty('updatedByLogin');
     expectTypeOf<AdminSituationInput['choices']>().toEqualTypeOf<
       AdminChoiceInput[]
     >();

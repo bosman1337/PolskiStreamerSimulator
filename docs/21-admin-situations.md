@@ -9,7 +9,8 @@ texts and effects holds here too.
 
 A situation is saved as one: its fields, its two or three choices and the outcomes of each choice
 go in one body and are stored in one transaction. The tables are those of the data model
-(`situations`, `choices`, `outcomes`), so SIT-1 needs no migration.
+(`situations`, `choices`, `outcomes`), so SIT-1 needed no migration; the one column added since
+is the author of the last change ("Who changed it last", below).
 
 Every call sits behind the guard of [14-admin-auth.md](14-admin-auth.md): 401 `unauthorized`
 without a session, 403 `password_change_required` while the first password is in place, 403
@@ -72,8 +73,9 @@ the content (CNT-1).
 ## The situation
 
 `AdminSituation` is the `Situation` of `content.ts`, the shape the game reads, with `hidden`,
-`createdAt` and `updatedAt`. The body, `AdminSituationInput`, is the same without `id`, `hidden`
-and the times, with choices that may carry an `id` (below).
+`createdAt`, `updatedAt` and `updatedByLogin` ("Who changed it last"). The body,
+`AdminSituationInput`, is the same without `id`, `hidden`, the times and the author, with choices
+that may carry an `id` (below).
 
 | Field | Rule |
 |-------|------|
@@ -201,6 +203,24 @@ repeats the text.
   read would fail here first. The checks of this page are stricter than the game's reading
   (`effects-schema.ts`), so a saved situation never makes the draw answer 503.
 
+## Who changed it last
+
+`updatedByLogin` is the login of the admin who made the last change to the situation, kept in
+`situations.updated_by_login` with the rules of [20-career-journal.md](20-career-journal.md)
+(§1): copied from the session that made the call (`CurrentAdmin`), still readable after that
+admin is removed, and never taken from the body (a body that carries it is a 400, as any unknown
+field). The owner approved the column on 2026-12-13.
+
+- It changes together with `updatedAt`, on every call that writes the situation: `POST`,
+  `PUT {path}/{id}` (the choices and outcomes are part of the situation, so a change of one of
+  them is a change of the situation), `PUT …/enabled` (it writes the row even with the value it
+  had), a `DELETE` that hides and a `POST …/restore` that shows. A second `DELETE`, and a restore
+  of a situation that is not hidden, write nothing and keep both, as for statuses and sponsors.
+- It is `null` for a situation last written before the column: the author of an earlier change
+  is not known, and nothing is filled in.
+- The list has it as well (`AdminSituationSummary`), so the list page and the editor can show it
+  (SIT-3, SIT-4).
+
 ## Duplicate, filters and coverage
 
 `10-admin-panel.md` asks for these; none needs a call of its own:
@@ -232,9 +252,6 @@ There is no 409: nothing here has to be unique.
 
 ## Not in this task
 
-- Who changed a situation. Ticket #31 ([20-career-journal.md](20-career-journal.md)) added
-  `updated_by_login` to the five tables of ADM-3, not to `situations`; adding it here is a
-  migration, so it needs the owner's consent.
 - A precondition against two admins editing one situation at once (the last write wins, as in
   ADM-3).
 - Bulk import (outside the first version, `11-backlog.md`).
@@ -262,10 +279,18 @@ Not part of the contract.
   does not skip a body that another one has read, and body-parser 2 then fails with a 500 (found
   while building SIT-1, PR #129). The parser runs before the guard, so a caller without a session
   can send 64 kB there before its 401; reading that much is cheap.
+- The author: one migration adds `updated_by_login TEXT NULL` to `situations` and nothing else
+  (no default, nothing filled in). The controller passes `admin.login` to each call that writes,
+  as in ADM-3, and `view` and `summaryOf` answer it. The DB tests that compare an answer with a
+  body or with the game's reading (`bodyOf`, `asRead`) leave it out, and the keys of the list
+  include it.
 - Tests: each rule of the schema (path and message); a DB test of each call; choice identity
   across a `PUT` (kept, added, removed, reordered, kind changed); the status rule (a new hidden
   status refused, a stored one kept, every id new on `POST`); hide, restore and enabled twice in
   a row; two parallel `PUT`s of one situation ending as one of the two, whole; a situation saved
   by the API read back by `ContentService.drawableSituations`; the guard (401, 403 password
   change, 403 `Origin`, both roles); the body limit (a 20 kB situation is not a 413, 20 kB on
-  another admin path still is, over 64 kB here is).
+  another admin path still is, over 64 kB here is); the author (set by each call that writes,
+  changed by a second admin, kept by a second `DELETE` and by a restore of a situation that is not
+  hidden, a body with `updatedByLogin` refused, and `null` for a row written before the column, by
+  a test of the migration on the old schema).

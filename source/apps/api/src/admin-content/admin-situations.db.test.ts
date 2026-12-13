@@ -207,7 +207,14 @@ async function addSituation(over: Body = {}): Promise<AdminSituation> {
 /** The body of a PUT that holds the situation as it is, with the changes of `over`. */
 function bodyOf(situation: AdminSituation, over: Body = {}): Body {
   return {
-    ...omit(situation, 'id', 'hidden', 'createdAt', 'updatedAt'),
+    ...omit(
+      situation,
+      'id',
+      'hidden',
+      'createdAt',
+      'updatedAt',
+      'updatedByLogin',
+    ),
     ...over,
   };
 }
@@ -450,6 +457,7 @@ describe('adding and reading a situation', () => {
         'requiredStatusId',
         'title',
         'updatedAt',
+        'updatedByLogin',
         'weeks',
       ].sort(),
     );
@@ -490,7 +498,13 @@ describe('adding and reading a situation', () => {
 
   it('is what the draw of the game reads, and a situation switched off or hidden is not', async () => {
     const created = await addSituation({ weeks: { from: 1, to: 520 } });
-    const asRead = omit(created, 'hidden', 'createdAt', 'updatedAt');
+    const asRead = omit(
+      created,
+      'hidden',
+      'createdAt',
+      'updatedAt',
+      'updatedByLogin',
+    );
     expect(await drawable()).toEqual([asRead]);
     const url = `${SITUATIONS}/${created.id}`;
     await api().put(`${url}/enabled`, { enabled: false });
@@ -917,6 +931,143 @@ describe('switching a situation on or off, hiding and restoring it', () => {
       enabled: false,
     });
     expect(situationOf(await api().post(`${url}/restore`)).hidden).toBe(false);
+  });
+});
+
+describe('who changed a situation', () => {
+  const authorOf = async (id: string): Promise<unknown> =>
+    situationOf(await api().get(`${SITUATIONS}/${id}`)).updatedByLogin;
+  const stored = async (id: string): Promise<string | null> =>
+    (
+      await sql.query('SELECT updated_by_login FROM situations WHERE id = $1', [
+        id,
+      ])
+    ).rows[0].updated_by_login;
+  const changedAt = async (id: string): Promise<number> =>
+    (
+      await sql.query('SELECT updated_at FROM situations WHERE id = $1', [id])
+    ).rows[0].updated_at.getTime();
+  const later = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('keeps the login of the admin whose session saved it, in the item, the list and the table', async () => {
+    const created = situationOf(await as(owner).post(SITUATIONS, body()));
+    expect(created.updatedByLogin).toBe(OWNER);
+
+    const edited = await as(helper).put(
+      `${SITUATIONS}/${created.id}`,
+      bodyOf(created, { title: 'Poprawiony' }),
+    );
+
+    expect(edited.status).toBe(200);
+    expect(situationOf(edited).updatedByLogin).toBe(HELPER);
+    expect(await authorOf(created.id)).toBe(HELPER);
+    expect(await stored(created.id)).toBe(HELPER);
+    expect(itemsOf(await api().get(SITUATIONS))[0]).toMatchObject({
+      updatedByLogin: HELPER,
+    });
+  });
+
+  it('is written by switching, hiding and restoring as well', async () => {
+    const created = await addSituation();
+    const url = `${SITUATIONS}/${created.id}`;
+
+    const off = await as(helper).put(`${url}/enabled`, { enabled: false });
+    expect(situationOf(off).updatedByLogin).toBe(HELPER);
+
+    // It writes the row also with the value it had, and the author and the time move together.
+    const written = await changedAt(created.id);
+    await later();
+    await as(owner).put(`${url}/enabled`, { enabled: false });
+    expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBeGreaterThan(written);
+    await as(helper).put(`${url}/enabled`, { enabled: false });
+
+    expect((await as(owner).delete(url)).status).toBe(204);
+    expect(await stored(created.id)).toBe(OWNER);
+
+    const restored = await as(helper).post(`${url}/restore`);
+    expect(situationOf(restored).updatedByLogin).toBe(HELPER);
+    expect(await stored(created.id)).toBe(HELPER);
+  });
+
+  it('is not changed by a call that changes nothing: a second hide, a restore of a shown one', async () => {
+    const created = await addSituation();
+    const url = `${SITUATIONS}/${created.id}`;
+
+    // Another admin restores a situation that is shown: nothing changes, neither author nor time.
+    const shownAt = await changedAt(created.id);
+    await later();
+    const untouched = await as(helper).post(`${url}/restore`);
+    expect(untouched.status).toBe(200);
+    expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBe(shownAt);
+
+    await as(owner).delete(url);
+    const hiddenAt = await changedAt(created.id);
+    await later();
+    await as(helper).delete(url);
+
+    expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBe(hiddenAt);
+  });
+
+  it('is not changed by a save that is refused', async () => {
+    const created = await addSituation();
+    const url = `${SITUATIONS}/${created.id}`;
+    const foreignChoice = { ...(created.choices[0] as object), id: MISSING_ID };
+
+    const refused = [
+      await as(helper).put(url, bodyOf(created, { title: '' })),
+      await as(helper).put(
+        url,
+        bodyOf(created, { choices: [foreignChoice, created.choices[1]] }),
+      ),
+      await as(helper).put(`${url}/enabled`, { enabled: 'yes' }),
+    ];
+
+    expect(refused.map((response) => response.status)).toEqual([400, 400, 400]);
+    expect(await stored(created.id)).toBe(OWNER);
+  });
+
+  it('is never taken from the body', async () => {
+    const created = await addSituation();
+    const url = `${SITUATIONS}/${created.id}`;
+
+    const posted = await api().post(
+      SITUATIONS,
+      body({ updatedByLogin: 'somebody else' }),
+    );
+    const put = await api().put(
+      url,
+      bodyOf(created, { updatedByLogin: 'somebody else' }),
+    );
+    const switched = await api().put(`${url}/enabled`, {
+      enabled: false,
+      updatedByLogin: 'somebody else',
+    });
+
+    expect([posted.status, put.status, switched.status]).toEqual([
+      400, 400, 400,
+    ]);
+    expect(await count('situations')).toBe(1);
+    expect(await stored(created.id)).toBe(OWNER);
+  });
+
+  it('is empty for a situation from before it was kept, and the draw does not carry it', async () => {
+    const { rows } = await sql.query(
+      `INSERT INTO situations (internal_title, text) VALUES ('Stara', 'Tekst.') RETURNING id`,
+    );
+    const id = rows[0].id as string;
+
+    expect(await authorOf(id)).toBeNull();
+    expect(itemsOf(await api().get(SITUATIONS))[0]).toMatchObject({
+      updatedByLogin: null,
+    });
+    const created = await addSituation();
+    for (const situation of await drawable()) {
+      expect(situation).not.toHaveProperty('updatedByLogin');
+    }
+    expect(created.updatedByLogin).toBe(OWNER);
   });
 });
 

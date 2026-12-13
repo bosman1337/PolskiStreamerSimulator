@@ -17,7 +17,10 @@ editors. No new route and no new error code; the one change of a type in `@pss/s
 ## 1. Who made the last change to content
 
 A nullable `updated_by_login TEXT` on `statuses`, `sponsors`, `nickname_phrases`,
-`chat_messages` and `masked_words`.
+`chat_messages` and `masked_words`. `situations` got the same column later, with the same rules
+(SIT-1, approved by the owner on 2026-12-13); which of its calls write it, and its two types
+`AdminSituation` and `AdminSituationSummary`, are in
+[21-admin-situations.md](21-admin-situations.md) ("Who changed it last").
 
 - It holds the **login** of the admin who made the last change, copied the way
   `settings_versions.created_by_login` is: it stays readable after the admin is removed.

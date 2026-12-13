@@ -43,6 +43,7 @@ const SUMMARY = {
   createdAt: true,
   updatedAt: true,
   deletedAt: true,
+  updatedByLogin: true,
 } as const;
 
 type SummaryRow = Prisma.SituationGetPayload<{ select: typeof SUMMARY }>;
@@ -62,6 +63,7 @@ function summaryOf(row: SummaryRow): AdminSituationSummary {
     hidden: row.deletedAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    updatedByLogin: row.updatedByLogin,
   };
 }
 
@@ -72,11 +74,13 @@ function view(row: SituationRow): AdminSituation {
     hidden: row.deletedAt !== null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    updatedByLogin: row.updatedByLogin,
   };
 }
 
-function situationColumns(input: AdminSituationInput) {
+function situationColumns(input: AdminSituationInput, author: string) {
   return {
+    updatedByLogin: author,
     internalTitle: input.title,
     text: input.text,
     enabled: input.enabled,
@@ -256,7 +260,10 @@ export class SituationsService {
     return view(row);
   }
 
-  async create(input: AdminSituationInput): Promise<AdminSituation> {
+  async create(
+    input: AdminSituationInput,
+    author: string,
+  ): Promise<AdminSituation> {
     return this.inTransaction(async (tx) => {
       const details = [
         ...choiceIdProblems(input, null),
@@ -265,7 +272,7 @@ export class SituationsService {
       if (details.length > 0) throw new ValidationException(details);
       const created = await tx.situation.create({
         data: {
-          ...situationColumns(input),
+          ...situationColumns(input, author),
           choices: {
             create: input.choices.map((choice, index) => ({
               ...choiceColumns(choice, index + 1),
@@ -283,6 +290,7 @@ export class SituationsService {
   async update(
     id: string,
     input: AdminSituationInput,
+    author: string,
   ): Promise<AdminSituation> {
     return this.inTransaction(async (tx) => {
       const stored = await tx.situation.findUnique({
@@ -298,7 +306,7 @@ export class SituationsService {
 
       await tx.situation.update({
         where: { id },
-        data: situationColumns(input),
+        data: situationColumns(input, author),
       });
       const kept = input.choices.flatMap((choice) => choice.id ?? []);
       // A choice that is left out goes, and the career log keeps its own record of the step.
@@ -339,11 +347,15 @@ export class SituationsService {
   }
 
   /** Switches the situation on or off and changes nothing else. */
-  async setEnabled(id: string, enabled: boolean): Promise<AdminSituation> {
+  async setEnabled(
+    id: string,
+    enabled: boolean,
+    author: string,
+  ): Promise<AdminSituation> {
     return this.inTransaction(async (tx) => {
       const { count } = await tx.situation.updateMany({
         where: { id },
-        data: { enabled },
+        data: { enabled, updatedByLogin: author },
       });
       if (count === 0) throw notFound();
       return this.read(tx, id);
@@ -351,11 +363,11 @@ export class SituationsService {
   }
 
   /** Hides the situation. A hidden one stays hidden: the second call is 204 as well. */
-  async hide(id: string): Promise<void> {
+  async hide(id: string, author: string): Promise<void> {
     await this.inTransaction(async (tx) => {
       const { count } = await tx.situation.updateMany({
         where: { id, deletedAt: null },
-        data: { deletedAt: new Date() },
+        data: { deletedAt: new Date(), updatedByLogin: author },
       });
       if (count > 0) return;
       const exists = await tx.situation.findUnique({
@@ -367,11 +379,11 @@ export class SituationsService {
   }
 
   /** Shows a hidden situation again; one that is not hidden is answered as it is. */
-  async restore(id: string): Promise<AdminSituation> {
+  async restore(id: string, author: string): Promise<AdminSituation> {
     return this.inTransaction(async (tx) => {
       const { count } = await tx.situation.updateMany({
         where: { id, deletedAt: { not: null } },
-        data: { deletedAt: null },
+        data: { deletedAt: null, updatedByLogin: author },
       });
       if (count === 0) {
         const exists = await tx.situation.findUnique({
