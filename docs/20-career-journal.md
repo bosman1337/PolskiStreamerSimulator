@@ -85,9 +85,10 @@ column is needed on `career_log` to sort the two lists together. How ADM-9 shows
 contract. Nothing in the journal is personal: no token, no
 address, no browser data; the nick of the player is in the career and in the entry as before.
 
-Retention follows the career: an unfinished career that was not touched for the configured days
-is deleted with its journal; a career that has a ranking entry is never deleted (`RESTRICT`), so
-the journal behind an entry stays as long as the entry.
+Retention follows the career: a career without a ranking entry that no call changed for the
+configured days is deleted with its journal, whether it ended or not (CAR-7,
+[08-tech.md](08-tech.md)); a career that has a ranking entry is never deleted (`RESTRICT`), so the
+journal behind an entry stays as long as the entry.
 
 ## 3 and 4. Unique names and phrases
 

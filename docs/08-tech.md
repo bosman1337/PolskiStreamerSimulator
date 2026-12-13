@@ -103,14 +103,20 @@ the code in `source/` rather than at the repository root:
   token. The browser keeps the token in local storage and sends it with every
   request.
 - The server stores only a hash of the token.
-- The main menu offers "continue" when the browser holds a token of an unfinished
-  career. One unfinished career per browser; starting a new one abandons the old.
-- Unfinished careers untouched for the days of the setting `abandonedCareerDays` (30 by default) are
-  deleted by a sweep inside the API (CAR-7): the first run a minute after the start, then every hour,
-  in batches of 500, under the advisory lock 7306 (a second instance only skips). It deletes a career
-  with its statuses, log and journal (the foreign keys cascade) and never one that has ended, one
-  that has a ranking entry, or one a call holds at that moment. A player whose career was deleted
-  gets the 401 of an unknown token and can start again.
+- The main menu offers "continue" while the server keeps the career of the token the browser
+  holds: an unfinished career goes on where it stopped, an ended one opens its summary, which can
+  still be submitted to the ranking. One unfinished career per browser; starting a new one
+  abandons the old.
+- A career that no call changed for the days of the setting `abandonedCareerDays` (30 by default)
+  and that has no ranking entry is abandoned, whether it ended or not (the owner's decision of
+  2026-12-13: only its player could still use it). A sweep inside the API deletes it (CAR-7): the
+  first run a minute after the start, then every hour, in batches of 500, under the advisory lock
+  7306 (a second instance only skips). It deletes a career with its statuses, log and journal (the
+  foreign keys cascade) and never one that has a ranking entry or one a call holds at that moment.
+  Only a call that changes the career counts (`updated_at`); showing it does not. A player whose
+  career was deleted gets the 401 of an unknown token; the game forgets the token and offers a new
+  career, so a summary that was not submitted in time can no longer be submitted
+  ([18-ranking.md](18-ranking.md)).
 - A career records the version of the game settings it started with and plays on
   that version until it ends.
 

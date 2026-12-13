@@ -189,7 +189,7 @@ through the API alone, and no call can be skipped, repeated or re-rolled.
 | CAR-4 | Sponsor answer; leaving the outcome with `continue`: the week's extra situation, or the settlement and the shop, or the summary; equipment purchase; next week; the three ways a career ends | M | CAR-2, RUL-3 |
 | CAR-5 | Ranking: one optional entry per career, the top 100, the earlier entry first on equal scores, a table per settings version with the old ones kept as archives, `GET /api/ranking` | M | CAR-4, RUL-6 |
 | CAR-6 | Chat and streamer-friendly mode: chat messages chosen by odklejka and moment with generated viewer names; masking applied to every returned text when the request asks for it | M | CAR-2, RUL-7 |
-| CAR-7 | Housekeeping: unfinished careers untouched for 30 days are deleted by a scheduled job | S | CAR-1 |
+| CAR-7 | Housekeeping: careers without a ranking entry that no call changed for `abandonedCareerDays` (30), ended or not, are deleted by a scheduled job | S | CAR-1 |
 | CAR-8 | API tests of the whole flow against a test database: a full career, step order, a request sent twice, two tabs on one career | M | CAR-1–6 |
 | ADM-9 | Ranking moderation: entries with their components and career log, removal recorded with the admin's login and time; API and panel screen | M | CAR-5, ADM-5 |
 
