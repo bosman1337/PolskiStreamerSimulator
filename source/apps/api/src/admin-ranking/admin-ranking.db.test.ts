@@ -1234,6 +1234,47 @@ describe('a removal that meets other calls', () => {
     expect(pageOf(await list('?state=removed')).total).toBe(0);
   });
 
+  it('gives the places of the table the rows are of when the leader is removed in the gap, never two entries on place 1', async () => {
+    const first = await entry('First_One', { score: 900 });
+    const second = await entry('Second_One', { score: 800 });
+    const third = await entry('Third_One', { score: 700 });
+    pauseBeforeRows(() =>
+      sql.query(
+        `UPDATE ranking_entries SET removed_at = now(), removed_by_login = 'racer' WHERE id = $1`,
+        [first.id],
+      ),
+    );
+
+    const during = await list('?state=shown&sort=place');
+
+    expect(pageOf(during).items.map((item) => [item.id, item.place])).toEqual([
+      [first.id, 1],
+      [second.id, 2],
+      [third.id, 3],
+    ]);
+    // The next read is the table after the removal, places counted again.
+    vi.restoreAllMocks();
+    expect(
+      pageOf(await list('?state=shown&sort=place')).items.map((item) => [
+        item.id,
+        item.place,
+      ]),
+    ).toEqual([
+      [second.id, 1],
+      [third.id, 2],
+    ]);
+    // The public table is what it was: the places it gives are the ones of the table now.
+    expect(
+      ((await publicTable()).body as RankingTable).rows.map((row) => [
+        row.entryId,
+        row.position,
+      ]),
+    ).toEqual([
+      [second.id, 1],
+      [third.id, 2],
+    ]);
+  });
+
   it('keeps the other entries of the page as they were when one of them is removed in the gap', async () => {
     const first = await entry('First_One', { score: 900 });
     const second = await entry('Second_One', { score: 800 });
