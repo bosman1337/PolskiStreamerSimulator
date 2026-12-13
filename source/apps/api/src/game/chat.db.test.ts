@@ -84,14 +84,26 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+// The pool is drawn in the order of `created_at`, then the id. Two inserts that land in the same
+// millisecond would be ordered by a random id, so each message gets a time of its own: the order of
+// the calls is the order of the pool.
+let inserted = 0;
+
 async function insertChat(
   text: string,
   options: { from?: number; to?: number; moment?: string } = {},
 ): Promise<void> {
+  inserted += 1;
   await sql.query(
-    `INSERT INTO chat_messages (text, odklejka_min, odklejka_max, moment)
-     VALUES ($1, $2, $3, $4::chat_moment)`,
-    [text, options.from ?? 0, options.to ?? 100, options.moment ?? 'any'],
+    `INSERT INTO chat_messages (text, odklejka_min, odklejka_max, moment, created_at)
+     VALUES ($1, $2, $3, $4::chat_moment, now() - ($5 * interval '1 second'))`,
+    [
+      text,
+      options.from ?? 0,
+      options.to ?? 100,
+      options.moment ?? 'any',
+      1_000_000 - inserted,
+    ],
   );
 }
 
