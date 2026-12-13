@@ -259,6 +259,52 @@ describe('GameProvider', () => {
       expect(game.state).toMatchObject({ career: { week: 20 } });
     });
 
+    it('does not bring back a career that was dropped while the answer was on its way', async () => {
+      const { answer } = await loaded();
+      let respond: (response: Response) => void = () => {};
+      answer.next = () =>
+        new Promise<Response>((resolve) => (respond = resolve));
+      act(() => game.refresh());
+
+      // Another call learns the career is gone.
+      answer.next = () =>
+        json({ statusCode: 401, error: 'unauthorized', message: 'x' }, 401);
+      await act(async () => {
+        await game.call('/api/careers/current/choice', {
+          method: 'POST',
+          body: {},
+        });
+      });
+      expect(game.state.kind).toBe('none');
+      await act(async () => respond(Response.json(careerAt('situation'))));
+
+      expect(game.state.kind).toBe('none');
+      expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBeNull();
+    });
+
+    it('does not put the career of the old token over a new one just started, nor forget it', async () => {
+      const { answer } = await loaded();
+      let respond: (response: Response) => void = () => {};
+      answer.next = () =>
+        new Promise<Response>((resolve) => (respond = resolve));
+      act(() => game.refresh());
+
+      answer.next = () => json({ ...careerAt('sponsorOffer'), week: 3 });
+      act(() => game.startCareer('fresh-token'));
+      await act(async () =>
+        respond(
+          Response.json(
+            { statusCode: 404, error: 'not_found', message: 'x' },
+            { status: 404 },
+          ),
+        ),
+      );
+
+      await waitFor(() => expect(game.state.kind).toBe('ready'));
+      expect(game.state).toMatchObject({ career: { week: 3 } });
+      expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('fresh-token');
+    });
+
     it('asks nothing when there is no career', () => {
       const fetchMock = stubFetch(() => json({}));
       mount();
