@@ -422,6 +422,28 @@ describe('the gameplay settings', () => {
     expect(await versionRows()).toHaveLength(3);
   });
 
+  it('lets an admin repair a version saved before the limit, with a sixth level: it is read, and a valid version is saved on it', async () => {
+    // The version the QA review saved when the limit was 10. It cannot be undone (careers may
+    // point at a version), so the way out is a new valid version, which the panel saves.
+    const { rows } = await sql.query<{ id: number }>(
+      `INSERT INTO settings_versions (settings, created_by_login)
+       SELECT jsonb_set(settings, '{equipment,maxLevel}', '6'), 'owner'
+       FROM settings_versions WHERE id = 2 RETURNING id`,
+    );
+    const broken = rows[0]!.id;
+    const current = versionOf(await as(owner).get(GAMEPLAY));
+    expect(current).toMatchObject({ version: broken });
+    expect(current.settings.equipment.maxLevel).toBe(6);
+
+    const repaired = await save(VERSION_2, broken);
+
+    expect(repaired.status).toBe(201);
+    expect(versionOf(repaired).version).toBeGreaterThan(broken);
+    const now = versionOf(await as(owner).get(GAMEPLAY));
+    expect(now.version).toBe(versionOf(repaired).version);
+    expect(now.settings.equipment.maxLevel).toBe(5);
+  });
+
   it('stores a name trimmed and in NFC', async () => {
     const [first, ...others] = VERSION_2.startingPoints;
     const renamed = { ...first, name: ' Laptop u rodziców ' };
