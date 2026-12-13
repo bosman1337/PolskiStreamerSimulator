@@ -645,6 +645,32 @@ describe('one entry and its career', () => {
     expect(body.timeline).toEqual([]);
   });
 
+  it('still shows an ended career whose held status cannot be named any more, with that description empty', async () => {
+    const made = await entry('Kabanos_Pro');
+    const { rows } = await sql.query(
+      `INSERT INTO statuses (name, description) VALUES ('Sieć', '{{nazwa}} Cię wspiera.') RETURNING id`,
+    );
+    await sql.query(
+      'INSERT INTO career_statuses (career_id, status_id, acquired_week) VALUES ($1, $2, 1)',
+      [made.careerId, rows[0].id],
+    );
+    await sql.query('DELETE FROM nickname_phrases');
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    const response = await detail(made.id);
+
+    expect(response.status).toBe(200);
+    expect((response.body as AdminRankingEntryDetail).career.statuses).toEqual([
+      expect.objectContaining({
+        id: rows[0].id,
+        name: 'Sieć',
+        description: '',
+      }),
+    ]);
+    await sql.query('DELETE FROM career_statuses');
+    await sql.query('DELETE FROM statuses');
+  });
+
   it('never masks the career, the streamer header included', async () => {
     await sql.query(
       `INSERT INTO masked_words (word, updated_by_login) VALUES ('wąsaty', 'owner')`,

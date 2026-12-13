@@ -81,6 +81,7 @@ afterEach(async () => {
 async function careerWithStatus(
   description: string,
   situationText = 'Dzwoni telefon.',
+  nickname = 'Wąsaty_Dzik77',
 ): Promise<string> {
   const { rows } = await sql.query(
     `INSERT INTO statuses (name, description) VALUES ('Sieć', $1) RETURNING id`,
@@ -93,11 +94,7 @@ async function careerWithStatus(
     },
   });
   const started = await call(app!, 'POST', '/api/careers', {
-    body: {
-      nickname: 'Wąsaty_Dzik77',
-      gender: 'female',
-      startingPointId: 'normal',
-    },
+    body: { nickname, gender: 'female', startingPointId: 'normal' },
   });
   expect(started.status).toBe(201);
   token = (started.body as CreateCareerResponse).token;
@@ -205,9 +202,94 @@ describe('a status edited after a career got it', () => {
     expect(masked).not.toContain('kabanos');
   });
 
-  it('is a 503 and a log line when the content cannot give the name (an admin fixes it)', async () => {
+  it('shows the career (200) with the status, an empty description and one warning when the content cannot give the name, and the description comes back when it can', async () => {
     const statusId = await careerWithStatus('Jesteś w sieci.');
     await edit(statusId, '{{nazwa}} Cię wspiera.');
+    const before = await sql.query(
+      'SELECT cast_names, acquired_week FROM career_statuses',
+    );
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const response = await show();
+
+      expect(response.status).toBe(200);
+      expect((response.body as CareerView).statuses).toEqual([
+        { id: statusId, name: 'Sieć', description: '', effects: [] },
+      ]);
+      // One line for the status, with the generator's reason and no name of anyone.
+      expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
+        `status ${statusId}: description cannot be filled (the phrase list needs a beginning and an ending)`,
+      ]);
+      // A view writes nothing.
+      expect(
+        (
+          await sql.query(
+            'SELECT cast_names, acquired_week FROM career_statuses',
+          )
+        ).rows,
+      ).toEqual(before.rows);
+
+      // The same on the next view, one more warning each time.
+      expect(await descriptionOf()).toBe('');
+      expect(warn).toHaveBeenCalledTimes(2);
+
+      await insertPhrases(sql, ['Szalony', 'Wąsaty'], ['Bóbr', 'Dzik']);
+      expect(await descriptionOf()).toMatch(/^\S+ Cię wspiera\.$/u);
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('shows the career with an empty description when the limits of a nickname leave no name but the one of the player (the settings allow it)', async () => {
+    // One beginning and one ending, and a nickname of exactly 3 characters: the only name that
+    // fits is the player's own, which the cast may not repeat, and a number would make it longer.
+    await insertPhrases(sql, ['A'], ['B']);
+    await sql.query(
+      `UPDATE other_settings SET value = '3'::jsonb WHERE key IN ('nicknameMinLength', 'nicknameMaxLength')`,
+    );
+    try {
+      const statusId = await careerWithStatus(
+        'Jesteś w sieci.',
+        'Dzwoni telefon.',
+        'A_B',
+      );
+      expect(await descriptionOf()).toBe('Jesteś w sieci.');
+
+      await edit(statusId, '{{nazwa}} Cię wspiera.');
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        const response = await show();
+
+        expect(response.status).toBe(200);
+        const view = response.body as CareerView;
+        expect(view.statuses).toEqual([
+          { id: statusId, name: 'Sieć', description: '', effects: [] },
+        ]);
+        expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
+          `status ${statusId}: description cannot be filled (no nickname fits after 20 candidates: the phrase list is too small)`,
+        ]);
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('A_B');
+      } finally {
+        warn.mockRestore();
+      }
+    } finally {
+      await sql.query(
+        `UPDATE other_settings SET value = '3'::jsonb WHERE key = 'nicknameMinLength'`,
+      );
+      await sql.query(
+        `UPDATE other_settings SET value = '20'::jsonb WHERE key = 'nicknameMaxLength'`,
+      );
+    }
+  });
+
+  it('is still a 503 when another text of the status cannot be filled, not the draw of a name', async () => {
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nieznany}} Cię wspiera.');
     const warn = vi
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
@@ -218,10 +300,40 @@ describe('a status edited after a career got it', () => {
       expect((response.body as ApiErrorBody).error).toBe('service_unavailable');
       expect(
         warn.mock.calls.map((entry) => String(entry[0])).join('\n'),
-      ).toContain(`a career cannot be shown: status ${statusId}:`);
+      ).toContain(`a career cannot be shown: `);
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('is still a 503 when a step grants the status and the content cannot give the name', async () => {
+    // No phrases: the status is granted by a step, and its description needs a name to fill.
+    const { rows } = await sql.query(
+      `INSERT INTO statuses (name, description) VALUES ('Sieć', '{{nazwa}} Cię wspiera.') RETURNING id`,
+    );
+    granting = await insertSituation(sql, {
+      text: 'Dzwoni telefon.',
+      tierEffects: {
+        success: [{ kind: 'grantStatus', statusId: rows[0].id }],
+      },
+    });
+    const started = await call(app!, 'POST', '/api/careers', {
+      body: {
+        nickname: 'Wąsaty_Dzik77',
+        gender: 'female',
+        startingPointId: 'normal',
+      },
+    });
+    token = (started.body as CreateCareerResponse).token;
+    queued.push(15);
+
+    const chosen = await call(app!, 'POST', '/api/careers/current/choice', {
+      body: { revision: 0, choiceId: granting.rolledChoiceId },
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    expect(chosen.status).toBe(503);
+    expect((chosen.body as ApiErrorBody).error).toBe('service_unavailable');
   });
 
   it('leaves a description without a new name alone, with no phrases read at all', async () => {
