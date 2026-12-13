@@ -994,8 +994,14 @@ describe('who changed a situation', () => {
     const created = await addSituation();
     const url = `${SITUATIONS}/${created.id}`;
 
-    await as(owner).post(`${url}/restore`);
+    // Another admin restores a situation that is shown: nothing changes, neither author nor time.
+    const shownAt = await changedAt(created.id);
+    await later();
+    const untouched = await as(helper).post(`${url}/restore`);
+    expect(untouched.status).toBe(200);
     expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBe(shownAt);
+
     await as(owner).delete(url);
     const hiddenAt = await changedAt(created.id);
     await later();

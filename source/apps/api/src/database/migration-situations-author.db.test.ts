@@ -52,7 +52,7 @@ async function databaseBefore(): Promise<pg.Client> {
 }
 
 describe('the migration of the author of a situation', () => {
-  it('keeps every situation, choice and log row of a database with the old schema, and leaves the author empty', async () => {
+  it('keeps every situation and choice of a database with the old schema, and leaves the author empty', async () => {
     const client = await databaseBefore();
     try {
       await client.query(`
