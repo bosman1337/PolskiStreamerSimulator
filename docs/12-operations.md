@@ -170,7 +170,8 @@ the disk to 99% and `deploy-dev` failed with `no space left on device`.
 - `scripts/prune-images.sh` (installed in `/srv/pss/scripts/`) removes old `ghcr.io/bosman1337/pss-*`
   images. It always keeps: images of existing containers, the `PSS_TAG` of both stacks (at
   the start of a deploy this is the version that runs now, i.e. the rollback target) and
-  the 3 newest tags of each image. It never touches volumes, backups or the build cache.
+  the 3 newest tags of each image. It never touches volumes, backups, the build cache or
+  dangling `<none>` images (they cannot be told from other applications on the disk).
   `--dry-run` lists what it would remove.
 - It runs daily at 04:15 (cron of `pss-deploy`, log `/srv/pss/backups/prune.log`) and at
   the start of every deploy when less than 5 GB is free (`deploy-stack.sh`).

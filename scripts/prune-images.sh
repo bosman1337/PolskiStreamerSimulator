@@ -9,7 +9,8 @@
 #   - the tag in PSS_TAG of /srv/pss/dev/.env and /srv/pss/prod/.env. At the start of a
 #     deploy this is the version that runs now, so the rollback target is never removed,
 #   - the N newest tags of each image (default 3).
-# Volumes, networks, build cache, the database and the backups are never touched.
+# Volumes, networks, build cache, the database, the backups and the dangling images (<none>)
+# are never touched: a dangling image has no name, so it cannot be told from another app.
 #
 # --min-free-gb G: do nothing when the root disk has at least G GB free (used before a
 # deploy so a healthy disk is left alone). --dry-run: only list what would be removed.
@@ -40,7 +41,7 @@ done
 [[ "$keep_newest" =~ ^[0-9]+$ ]] || { fail "--keep-newest must be a number"; exit 2; }
 [[ "$min_free_gb" =~ ^[0-9]+$ ]] || { fail "--min-free-gb must be a number"; exit 2; }
 
-free_gb="$(df -BG --output=avail / | tail -n 1 | tr -dc '0-9')"
+free_gb="$(( $(df -k --output=avail / | tail -n 1 | tr -dc 0-9) / 1048576 ))"
 if [ "$min_free_gb" -gt 0 ] && [ "$free_gb" -ge "$min_free_gb" ]; then
   log "${free_gb} GB free, at least ${min_free_gb} GB: nothing to do"
   exit 0
@@ -49,13 +50,13 @@ fi
 keep="$(mktemp)"
 trap 'rm -f "$keep"' EXIT
 
-# Images of existing containers (by image id, so a moved tag is still covered).
+# Images of existing containers, running or stopped (by full image id, so a moved tag is still covered).
 docker ps -aq | xargs -r docker inspect --format '{{.Image}}' >> "$keep" || true
 # The version each stack runs now (and so would roll back to).
 for stack in dev prod; do
   env_file="${stacks_dir}/${stack}/.env"
   [ -r "$env_file" ] || continue
-  tag="$(sed -n 's/^PSS_TAG=//p' "$env_file" | tail -n 1)"
+  tag="$(sed -n 's/^PSS_TAG=//p' "$env_file" | tail -n 1 | tr -d '\r"'"'"' ')"
   [ -z "$tag" ] || echo "tag:${tag}" >> "$keep"
 done
 # The newest N tags of each image.
@@ -66,8 +67,7 @@ docker images --format '{{.Repository}} {{.Tag}} {{.CreatedAt}}' \
 removed=0
 kept=0
 while read -r repo tag id; do
-  if grep -qxF "tag:${tag}" "$keep" || grep -qxF "$id" "$keep" \
-     || grep -qxF "sha256:${id}" "$keep"; then
+  if grep -qxF "tag:${tag}" "$keep" || grep -qxF "$id" "$keep"; then
     kept=$((kept + 1))
     continue
   fi
@@ -79,7 +79,6 @@ while read -r repo tag id; do
   else
     log "could not remove ${repo}:${tag} (in use?)"
   fi
-done < <(docker images --format '{{.Repository}} {{.Tag}} {{.ID}}' | awk -v p="$prefix" 'index($1, p) == 1')
+done < <(docker images --no-trunc --format '{{.Repository}} {{.Tag}} {{.ID}}' | awk -v p="$prefix" 'index($1, p) == 1')
 
-[ "$dry_run" -eq 1 ] || docker image prune -f > /dev/null 2>&1 || true
 log "removed ${removed}, kept ${kept}; $(df -h --output=avail / | tail -n 1 | tr -d ' ') free"
