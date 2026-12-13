@@ -7,7 +7,9 @@
  * revision; the game fetches the current career and shows that step. In the
  * content API of the admin panel, a value that already exists, such as a
  * nickname phrase, a masked word or a status name, and a change that would leave the
- * game without something it needs, such as the last nickname beginning),
+ * game without something it needs, such as the last nickname beginning. In the
+ * settings API, a save based on a version that is no longer the current one,
+ * and nickname limits that the nickname phrases do not fit),
  * `unprocessable` (422: the step allows the call but the rules do not),
  * `too_many_requests` (429) and so on. `request_error` and `server_error`
  * cover statuses without a code of their own.

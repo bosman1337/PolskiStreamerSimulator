@@ -168,7 +168,8 @@ Admin, behind login: authentication (login, logout, change password; the calls a
 update and delete for situations, statuses, sponsors, phrases, chat messages and
 masked words (for all of them but the situations, the calls and the rules are in
 [16-admin-content.md](16-admin-content.md)), ranking moderation, and for the superadmin
-only: admin accounts and game settings.
+only: admin accounts and game settings (the calls and the rules of the settings are in
+[17-admin-settings.md](17-admin-settings.md)).
 
 ## Failure and edge cases (decided)
 
