@@ -179,8 +179,9 @@ No place is stored, so nothing is counted again: every place is worked out when 
 
 ### The player's summary
 
-18 left it to ADM-9 whether the summary of a removed entry says so. It does. `RankingSubmitted`
-gains `removed: boolean`:
+18 left it to ADM-9 whether the summary of a removed entry says so. It does: the owner decided on
+2026-12-13 that the player is told, rather than left to find the entry missing from the table.
+`RankingSubmitted` gains `removed: boolean`:
 
 - true when a moderator removed the entry. `position` is then the place the entry would have
   among the entries that are not removed, and the game does not show it. Instead the game says

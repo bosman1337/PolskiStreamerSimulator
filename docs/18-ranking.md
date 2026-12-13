@@ -78,8 +78,9 @@ is stored (the moderator of ADM-9 sees all of them) and its summary says `positi
 
 An entry an admin removed (ADM-9, [23-admin-ranking.md](23-admin-ranking.md)) is left out of
 the places of the others. The summary of its player still shows the entry and says that it was
-removed: `RankingSubmitted.removed` is true, and `position` is then the place it would have among
-the entries that are not removed, which the game does not show.
+removed (the owner's decision of 2026-12-13): `RankingSubmitted.removed` is true, and `position`
+is then the place it would have among the entries that are not removed, which the game does not
+show.
 
 ## Reading the table
 
