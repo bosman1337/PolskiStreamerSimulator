@@ -311,6 +311,7 @@ describe('the panel', () => {
       'Pulpit',
       'Frazy do ksywek',
       'Wiadomości czatu',
+      'Statusy',
       'Zakazane słowa',
       'Konto',
     ]);
@@ -335,6 +336,7 @@ describe('the panel', () => {
       'Pulpit',
       'Frazy do ksywek',
       'Wiadomości czatu',
+      'Statusy',
       'Zakazane słowa',
       'Konto',
       'Administratorzy',

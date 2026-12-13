@@ -11,3 +11,19 @@ export function waitText(seconds: number | undefined): string {
       : 'minut';
   return `za ${minutes} ${noun}`;
 }
+
+/** Polish plural: 1 poziom, 2–4 poziomy, 5 and more poziomów (12–14 are "many"). */
+export function plural(
+  count: number,
+  one: string,
+  few: string,
+  many: string,
+): string {
+  const n = Math.abs(count);
+  if (n === 1) return one;
+  const lastTwo = n % 100;
+  const last = n % 10;
+  return last >= 2 && last <= 4 && !(lastTwo >= 12 && lastTwo <= 14)
+    ? few
+    : many;
+}
