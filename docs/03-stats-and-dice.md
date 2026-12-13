@@ -13,8 +13,8 @@ design and then approved by the owner.
 | Camera level | Equipment; counts in appearance and going-out situations: IRL, galas, reactions | 1–5 | Decided |
 | Computer level | Equipment; counts in gaming and technical situations: tournaments, failures, lag | 1–5 | Decided |
 | Monitor level | Equipment; counts in chat-handling situations: donations, moderation, quick reactions | 1–5 | Decided |
-| Money (zł) | Currency; below the bankruptcy limit the career ends | — | Decided |
-| Subscriptions | Audience size | 0+ | Decided |
+| Money (zł) | Currency; below the bankruptcy limit the career ends | −100 000 000 to 100 000 000, far beyond play (RUL-2) | Decided |
+| Subscriptions | Audience size | 0–10 000 000, the top far beyond play (RUL-2) | Decided |
 | Odklejka | How unhinged the streamer is: 0 = calm and composed, 100 = controversial | 0–100 | Decided |
 
 The four equipment levels are separate (decided). Each choice in a situation belongs

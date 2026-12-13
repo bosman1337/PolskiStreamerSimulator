@@ -3,7 +3,8 @@
 Part of [13-rules.md](../13-rules.md). This is task RUL-2 of `11-backlog.md`. It
 covers:
 - every entry of the effects catalog, instant and weekly;
-- the limits: equipment 1–5, odklejka 0–100, subscriptions 0 or more;
+- the limits: equipment 1–5, odklejka 0–100, subscriptions 0–10 000 000, money
+  −100 000 000 to 100 000 000;
 - percentage changes with a minimum;
 - granting a status;
 - ending the career.
@@ -27,11 +28,32 @@ Sources:
    | Stat | Limit |
    |------|-------|
    | Equipment | From level 1 to the maximum level (5 by default) |
-   | Odklejka | 0–100 |
-   | Subscriptions | 0 or more |
+   | Odklejka | 0–100 (`ODKLEJKA_MIN`, `ODKLEJKA_MAX`) |
+   | Subscriptions | 0 to 10 000 000 (`SUBSCRIPTIONS_MAX`) |
+   | Money | −100 000 000 to 100 000 000 (`MONEY_MIN`, `MONEY_MAX`) |
 
-   A change that would cross a limit stops at the limit. Money has no limit: the
-   bankruptcy check ends the career instead.
+   A change that would cross a limit stops at the limit.
+
+   The limits of subscriptions and money lie far beyond what play reaches: in
+   the balance simulation (`15-balance-simulation.md`) a career ends with about
+   23 000 points. They exist to keep every stored number within the database's
+   `int4`, whatever the content:
+   - growth effects add up, and a status lasts the whole career;
+   - without the limits, a career could grow past what can be stored and fail on
+     every later call.
+
+   Below 0, the bankruptcy check (rule 8) ends the career long before the lower
+   limit of money is reached.
+
+   The owner decided the upper limits of subscriptions and money on 2026-12-13
+   (#23). The lower limit of money is the Architect's call, for the same reason.
+   The constants are in `@pss/shared`, next to `ODKLEJKA_MIN` and `ODKLEJKA_MAX`.
+
+   The settings stay within these limits too. ADM-4 refuses a gameplay settings
+   version in three cases:
+   - a starting point whose money or subscriptions lie outside the limits;
+   - a bankruptcy limit at or below `MONEY_MIN`, which money could never cross;
+   - a highest possible score that does not fit the database (RUL-6).
 4. One-off change of subscriptions by a percentage (`03`, decided 2026-12-12):
    1. Change = subscriptions × percentage / 100, rounded down. Down means towards
       minus infinity, so −16.5 becomes −17.
@@ -220,9 +242,9 @@ throws an `Error`.
 
 | Effect | What changes | Limit |
 |--------|--------------|-------|
-| `money` | money + amount | None |
-| `subscriptions` | subscriptions + amount | 0 or more |
-| `subscriptionsPercent` | subscriptions + `subscriptionsPercentChange(subscriptions, percent, minimum)` | 0 or more |
+| `money` | money + amount | `MONEY_MIN`–`MONEY_MAX` |
+| `subscriptions` | subscriptions + amount | 0–`SUBSCRIPTIONS_MAX` |
+| `subscriptionsPercent` | subscriptions + `subscriptionsPercentChange(subscriptions, percent, minimum)` | 0–`SUBSCRIPTIONS_MAX` |
 | `odklejka` | odklejka + amount | `ODKLEJKA_MIN`–`ODKLEJKA_MAX` |
 | `equipment` | `equipment[item]` + levels | 1–`equipment.maxLevel` |
 | `grantStatus`, status not held | The status id is added at the end of `statusIds`. Each of its effects is added at the end of `activeEffects`, with `weeksLeft: null` and the source `{ kind: 'status', statusId, name }` | — |
@@ -248,6 +270,8 @@ throws an `Error`.
 | Case | Result |
 |------|--------|
 | A loss of more subscriptions than the player has | Subscriptions stop at 0 |
+| A gain past 10 000 000 subscriptions, by an amount or a percentage | Subscriptions stop at 10 000 000 |
+| A money change past 100 000 000 zł or below −100 000 000 zł | Money stops at the limit; below 0, bankruptcy is checked as usual |
 | A percentage loss at 0 subscriptions | No change, and 0, not −0 |
 | An equipment change past the maximum level, or below level 1 | The level stops at the limit |
 | A money loss that ends exactly at the bankruptcy limit | The career goes on: the money is not below the limit |
@@ -343,6 +367,10 @@ Each case is one effect on `duelState`, with the stat set as shown.
 | Computer 1 | Computer −1 | 1 |
 | Camera 1 | Camera +2 | 3 |
 | Money 100 | Money −300 | −200; the career goes on |
+| Subscriptions 9 999 990 | Subscriptions +50 | 10 000 000 |
+| Subscriptions 9 000 000 | Subscriptions +20% | 10 000 000, not 10 800 000 |
+| Money 99 999 900 | Money +300 | 100 000 000 |
+| Money −99 999 900 | Money −300 | −100 000 000; the career ends with `bankruptcy` |
 
 ### Bankruptcy and the endings
 
