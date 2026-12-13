@@ -1,10 +1,5 @@
 import { Logger, type INestApplication } from '@nestjs/common';
-import type {
-  ApiErrorBody,
-  CareerView,
-  ChatLine,
-  CreateCareerResponse,
-} from '@pss/shared';
+import type { CareerView, ChatLine, CreateCareerResponse } from '@pss/shared';
 import pg from 'pg';
 import {
   afterAll,
@@ -132,8 +127,6 @@ async function show(headers: Record<string, string> = {}): Promise<CareerView> {
 const chatOf = (view: CareerView): ChatLine[] =>
   (view.step as { chat: ChatLine[] }).chat;
 
-const errorOf = (response: Sent) => (response.body as ApiErrorBody).error;
-
 async function count(table: string): Promise<number> {
   const { rows } = await sql.query(`SELECT count(*)::int AS n FROM ${table}`);
   return rows[0].n as number;
@@ -259,18 +252,27 @@ describe('the chat of an outcome', () => {
     },
   );
 
-  it('reacts to a critical result with the critical messages', async () => {
-    await insertChat('po sukcesie', { moment: 'success' });
-    await insertChat('po krytyku', { moment: 'critical' });
-    const situation = await insertSituation(sql);
-    await startCareer();
+  it.each([
+    ['a critical success', 20, 'po sukcesie'],
+    ['a critical failure', 1, 'po porażce'],
+  ])(
+    'reacts to %s with the critical messages and those of its kind',
+    async (_name, roll, own) => {
+      await insertChat('zawsze');
+      await insertChat('po sukcesie', { moment: 'success' });
+      await insertChat('po porażce', { moment: 'failure' });
+      await insertChat('po krytyku', { moment: 'critical' });
+      const situation = await insertSituation(sql);
+      await startCareer();
 
-    const response = await chooseRolled(0, situation.rolledChoiceId, 20);
+      const response = await chooseRolled(0, situation.rolledChoiceId, roll);
 
-    expect(
-      chatOf(response.body as CareerView).map((line) => line.text),
-    ).toEqual(['po krytyku']);
-  });
+      const texts = chatOf(response.body as CareerView).map(
+        (line) => line.text,
+      );
+      expect(texts.sort()).toEqual(['po krytyku', 'zawsze', own].sort());
+    },
+  );
 
   it('reacts to a choice without a roll with the messages of any time only', async () => {
     await insertChat('zawsze');
@@ -389,7 +391,7 @@ describe('streamer-friendly mode', () => {
   });
 });
 
-describe('a message that cannot be filled', () => {
+describe('a fault of the chat content', () => {
   async function logged<T>(action: () => Promise<T>): Promise<[T, string]> {
     const warn = vi
       .spyOn(Logger.prototype, 'warn')
@@ -405,20 +407,20 @@ describe('a message that cannot be filled', () => {
     }
   }
 
-  it('is a 503 and a log line, and no career, when it is drawn for the first situation', async () => {
+  it('ends the chat of the first situation and starts the career all the same', async () => {
     await insertChat('Patrz na {{nazwa}}');
     await insertSituation(sql);
 
     const [response, log] = await logged(startCareer);
 
-    expect(response.status).toBe(503);
-    expect(errorOf(response)).toBe('service_unavailable');
-    expect(log).toContain('a career cannot be started: chat message ');
+    expect(response.status).toBe(201);
+    expect(log).toContain('the chat of a first step ends: chat message ');
     expect(log).not.toContain('Wąsaty_Dzik77');
-    expect(await count('careers')).toBe(0);
+    expect(chatOf(await show())).toEqual([]);
+    expect(await count('careers')).toBe(1);
   });
 
-  it('is a 503 with nothing stored when it is drawn for an outcome, and the call can be repeated', async () => {
+  it('ends the chat of an outcome and stores the outcome all the same', async () => {
     // Only a success draws it: the situation has no chat.
     await insertChat('Patrz na {{nazwa}}', { moment: 'success' });
     const situation = await insertSituation(sql);
@@ -429,15 +431,41 @@ describe('a message that cannot be filled', () => {
       chooseRolled(0, situation.rolledChoiceId),
     );
 
-    expect(response.status).toBe(503);
-    expect(errorOf(response)).toBe('service_unavailable');
-    expect(log).toContain('a choice cannot be taken: chat message ');
-    expect(await revision()).toBe(0);
-    expect(await count('career_log')).toBe(0);
-    expect((await show()).step.kind).toBe('situation');
+    expect(response.status).toBe(200);
+    expect((response.body as CareerView).step.kind).toBe('outcome');
+    expect(chatOf(response.body as CareerView)).toEqual([]);
+    expect(log).toContain('the chat of an outcome ends: chat message ');
+    expect(log).not.toContain('Wąsaty_Dzik77');
+    expect(await revision()).toBe(1);
+    expect(await count('career_log')).toBe(1);
+  });
 
-    await sql.query('DELETE FROM chat_messages');
-    const again = await chooseRolled(0, situation.rolledChoiceId);
-    expect(again.status).toBe(200);
+  it('keeps the lines drawn before the fault', async () => {
+    await insertChat('dobra');
+    await insertChat('zła {{nazwa}}');
+    await insertSituation(sql);
+    // The situation, then the chat: the first message and its viewer, the second message.
+    queued.push(0, 0, 0, 0, 26, 0);
+
+    const [response, log] = await logged(startCareer);
+
+    expect(response.status).toBe(201);
+    expect(log).toContain('chat message ');
+    expect(chatOf(await show())).toEqual([
+      { author: 'Leniwy_Bóbr', text: 'dobra' },
+    ]);
+  });
+
+  it('ends the chat when no viewer name fits the limits, and the step is made', async () => {
+    await sql.query('DELETE FROM nickname_phrases');
+    await insertPhrases(sql, ['Superdługipoczątek'], ['Superdługiekoniec']);
+    await insertChat('jeden');
+    await insertSituation(sql);
+
+    const [response, log] = await logged(startCareer);
+
+    expect(response.status).toBe(201);
+    expect(log).toContain('chat viewer names: ');
+    expect(chatOf(await show())).toEqual([]);
   });
 });

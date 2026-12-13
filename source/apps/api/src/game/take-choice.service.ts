@@ -108,6 +108,8 @@ export class TakeChoiceService {
           chatMessages,
           limits,
           random: this.random,
+          onChatFault: (fault) =>
+            this.logger.warn(`the chat of an outcome ends: ${fault}`),
         }),
     );
 

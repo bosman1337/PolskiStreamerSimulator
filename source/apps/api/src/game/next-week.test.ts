@@ -24,6 +24,7 @@ function input(overrides: Partial<WeekInput> = {}): WeekInput {
     nickname: 'Wąsaty_Dzik77',
     history: [],
     random: scriptedRandom(),
+    onChatFault: () => undefined,
     ...overrides,
   };
 }

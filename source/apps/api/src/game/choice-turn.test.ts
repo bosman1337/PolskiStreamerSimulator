@@ -73,6 +73,7 @@ function input(
     chatMessages: [],
     limits: LIMITS,
     random: scriptedRandom(),
+    onChatFault: () => undefined,
     ...overrides,
   };
 }
@@ -283,14 +284,43 @@ describe('takeChoice, the chat of the outcome (docs/19-chat.md)', () => {
     expect(turn.step.chat.map((line) => line.text)).toEqual(['tekst any']);
   });
 
-  it('is a ContentError for a drawn message the cast cannot fill, and gives no turn', () => {
-    expect(() =>
-      takeChoice(
-        input(rolled(), {
-          random: scriptedRandom(11, 0, 0, 0, 26),
-          chatMessages: [chat('bad', 'any', 0, 100, '{{nazwa}} gra')],
-        }),
-      ),
-    ).toThrow(/^chat message bad: /);
+  it('reports the fault of a drawn message and stores the outcome without chat', () => {
+    const faults: string[] = [];
+
+    const turn = takeChoice(
+      input(rolled(), {
+        random: scriptedRandom(11, 0),
+        chatMessages: [chat('bad', 'any', 0, 100, '{{nazwa}} gra')],
+        onChatFault: (fault) => faults.push(fault),
+      }),
+    );
+
+    expect(turn.step).toMatchObject({ check: { tier: 'success' }, chat: [] });
+    expect(faults).toEqual([
+      'chat message bad: it may hold only the nickname of the player',
+    ]);
+  });
+
+  it('never gives a viewer the name of a status the outcome granted', () => {
+    const status: Status = {
+      ...PARTNER_NETWORK,
+      description: '{{nazwa2}} Cię wspiera.',
+    };
+    // The d20; the name of the status (Zgryźliwy_Bóbr, no number); then the message, and a
+    // viewer whose first candidate is that same name, so it is drawn again: Szalony_Kabanos.
+    const random = scriptedRandom(11, 2, 2, 100, 0, 2, 2, 26, 0, 0, 26);
+
+    const turn = takeChoice(
+      input(rolled(), {
+        random,
+        statuses: new Map([[status.id, status]]),
+        chatMessages: [chat('a')],
+      }),
+    );
+
+    random.assertDone();
+    expect(turn.step.chat).toEqual([
+      { author: 'Szalony_Kabanos', text: 'tekst a' },
+    ]);
   });
 });

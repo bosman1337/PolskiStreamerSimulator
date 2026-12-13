@@ -47,6 +47,8 @@ export interface ChoiceTurnInput {
   chatMessages: readonly ChatMessage[];
   limits: NicknameLimits;
   random: Random;
+  /** Told the fault of the chat content that ended the chat of the step (it is logged). */
+  onChatFault: (fault: string) => void;
 }
 
 export interface ChoiceTurn {
@@ -86,15 +88,22 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
   if (after.endReason === 'completed') {
     throw new RangeError('an outcome never completes a career');
   }
-  const chat = drawChat(
+  // The viewers differ from every name already on the step: the player, the cast of the
+  // situation and the names of the statuses the outcome granted.
+  const { lines: chat, fault } = drawChat(
     input.chatMessages,
     after.stats.odklejka,
     { kind: 'outcome', tier: check === null ? null : check.tier },
     input.phrases,
-    input.nickname,
+    [
+      input.nickname,
+      ...Object.values(step.cast),
+      ...granted.flatMap((status) => Object.values(status.cast)),
+    ],
     input.limits,
     input.random,
   );
+  if (fault !== null) input.onChatFault(fault);
   return {
     state: after,
     granted,

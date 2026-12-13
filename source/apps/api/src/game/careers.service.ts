@@ -104,6 +104,8 @@ export class CareersService {
         nickname,
         history: [],
         random: this.random,
+        onChatFault: (fault) =>
+          this.logger.warn(`the chat of a first step ends: ${fault}`),
       });
     } catch (error) {
       // Only a fault of the content is the admin's to fix without a release: 503, and the log

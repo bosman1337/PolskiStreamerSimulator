@@ -213,6 +213,8 @@ export class CareerTurnService {
       nickname: career.row.nickname,
       history,
       random: this.random,
+      onChatFault: (fault) =>
+        this.logger.warn(`the chat of a step ends: ${fault}`),
     };
   }
 }

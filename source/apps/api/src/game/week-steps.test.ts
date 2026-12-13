@@ -35,6 +35,7 @@ function input(overrides: Partial<WeekInput> = {}): WeekInput {
     nickname: 'Wąsaty_Dzik77',
     history: [],
     random: scriptedRandom(),
+    onChatFault: () => undefined,
     ...overrides,
   };
 }
@@ -415,7 +416,29 @@ describe('the chat of a situation (docs/19-chat.md)', () => {
     expect(offer.step).not.toHaveProperty('chat');
   });
 
-  it('names the message of the content that cannot be filled', () => {
+  it('never gives a viewer the name of a side character of the situation', () => {
+    const talking = situation('talking', { text: '{{nazwa}} dzwoni.' });
+    const content = {
+      situations: [talking],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [message('a')],
+    };
+    // {{nazwa}} is Szalony_Kabanos; the viewer's first candidate is the same name, so it is
+    // drawn again: Wąsaty_Dzik.
+    const random = scriptedRandom(0, 0, 0, 26, 0, 0, 0, 26, 1, 1, 26);
+
+    const opened = openSituation(input({ content, random }), false);
+
+    random.assertDone();
+    expect(opened.step).toMatchObject({
+      cast: { nazwa: 'Szalony_Kabanos' },
+      chat: [{ author: 'Wąsaty_Dzik', text: 'tekst a' }],
+    });
+  });
+
+  it('reports the fault of a message of the content, and goes on with no chat and the step made', () => {
+    const faults: string[] = [];
     const content = {
       situations: [DUEL],
       sponsors: [],
@@ -423,11 +446,40 @@ describe('the chat of a situation (docs/19-chat.md)', () => {
       chatMessages: [{ ...message('bad'), text: '{{nazwa}}' }],
     };
 
-    expect(() =>
-      openSituation(
-        input({ content, random: scriptedRandom(0, 0, 0, 0, 26) }),
-        false,
-      ),
-    ).toThrow(/^chat message bad: /);
+    const opened = openSituation(
+      input({
+        content,
+        random: scriptedRandom(0, 0),
+        onChatFault: (fault) => faults.push(fault),
+      }),
+      false,
+    );
+
+    expect(opened.step).toMatchObject({
+      kind: 'situation',
+      situation: { id: 'duel' },
+      chat: [],
+    });
+    expect(faults).toEqual([
+      'chat message bad: it may hold only the nickname of the player',
+    ]);
+  });
+
+  it('says nothing when the chat went through', () => {
+    const faults: string[] = [];
+    openSituation(
+      input({
+        content: {
+          situations: [DUEL],
+          sponsors: [],
+          phrases: PHRASES,
+          chatMessages: [message('a')],
+        },
+        random: scriptedRandom(0, 0, 0, 0, 26),
+        onChatFault: (fault) => faults.push(fault),
+      }),
+      false,
+    );
+    expect(faults).toEqual([]);
   });
 });

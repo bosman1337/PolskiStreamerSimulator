@@ -33,9 +33,11 @@ export function chatMoments(occasion: ChatOccasion): ChatMoment[] {
       return ['any', 'success'];
     case 'failure':
       return ['any', 'failure'];
+    // A critical success is a success and a critical failure is a failure.
     case 'criticalSuccess':
+      return ['any', 'success', 'critical'];
     case 'criticalFailure':
-      return ['any', 'critical'];
+      return ['any', 'failure', 'critical'];
   }
 }
 
@@ -54,59 +56,69 @@ export function chatCandidates(
   );
 }
 
+/** The lines of a step, and the first fault of the content that ended them early. */
+export interface DrawnChat {
+  lines: ChatLineRecord[];
+  /** What to fix, naming the content and never a nickname; null when the draw went through. */
+  fault: string | null;
+}
+
 /**
  * Draws the lines of one step: `min(CHAT_LINES_PER_STEP, candidates)` messages, none twice, each
- * with a viewer name that is not the player's nickname and not a name of this step. `messages`
- * must be in the order of the pool (creation time, then id) so a drawn number always means the
- * same message.
+ * with a viewer name that is none of `taken` (the names already on the step: the player's
+ * nickname, the cast, the viewers of the lines before). `messages` must be in the order of the pool
+ * (creation time, then id) so a drawn number always means the same message.
  *
- * Draws, per line in turn: the message `int(0, left - 1)` among the candidates not taken yet,
- * then the name (`generateNickname`, 3 or 4 draws per candidate name). None when nothing fits.
+ * Draws, per line in turn: the message `int(0, left - 1)` among the candidates not taken yet, its
+ * check, then the name (`generateNickname`, 3 or 4 draws per candidate name). None when nothing
+ * fits.
  *
- * A message may hold the player's nickname and nothing else (a gender form too); another
- * placeholder, or one that does not exist, is a `ContentError` naming the message. A message that
- * is not drawn is not looked at.
+ * The chat is decoration, so a fault of the content never throws: the first one ends the chat. A
+ * message may hold the player's nickname and nothing else (a gender form too); another
+ * placeholder, or one that does not exist, gives the fault `chat message <id>: ...` before its name
+ * is drawn. A generator that finds no name gives `chat viewer names: ...`. The lines drawn
+ * before stay, nothing more is drawn, and a message that is not drawn is not looked at.
  */
 export function drawChat(
   messages: readonly ChatMessage[],
   odklejka: number,
   occasion: ChatOccasion,
   phrases: readonly NicknamePhrase[],
-  nickname: string,
+  taken: readonly string[],
   limits: NicknameLimits,
   random: Random,
-): ChatLineRecord[] {
+): DrawnChat {
   const left = chatCandidates(messages, odklejka, occasion);
   const lines: ChatLineRecord[] = [];
   const count = Math.min(CHAT_LINES_PER_STEP, left.length);
   for (let index = 0; index < count; index++) {
     const [message] = left.splice(random.int(0, left.length - 1), 1);
-    const author = withMessage(message!, () => {
-      if (castNamesUsed([message!.text]).length > 0) {
-        throw new ContentError('it may hold only the nickname of the player');
-      }
-      return generateNickname(
+    const fault = faultOf(message!);
+    if (fault !== null) return { lines, fault };
+    try {
+      const author = generateNickname(
         phrases,
-        [nickname, ...lines.map((line) => line.author)],
+        [...taken, ...lines.map((line) => line.author)],
         limits,
         random,
       );
-    });
-    lines.push({ author, text: message!.text });
+      lines.push({ author, text: message!.text });
+    } catch (error) {
+      if (!(error instanceof ContentError)) throw error;
+      return { lines, fault: `chat viewer names: ${error.message}` };
+    }
   }
-  return lines;
+  return { lines, fault: null };
 }
 
-/** Names the message in a fault of the content, so the log says what to fix. */
-function withMessage<T>(message: ChatMessage, action: () => T): T {
+/** What is wrong with a drawn message, naming it; null when the nickname is all it holds. */
+function faultOf(message: ChatMessage): string | null {
   try {
-    return action();
+    return castNamesUsed([message.text]).length > 0
+      ? `chat message ${message.id}: it may hold only the nickname of the player`
+      : null;
   } catch (error) {
-    if (error instanceof ContentError) {
-      throw new ContentError(`chat message ${message.id}: ${error.message}`, {
-        cause: error,
-      });
-    }
-    throw error;
+    if (!(error instanceof ContentError)) throw error;
+    return `chat message ${message.id}: ${error.message}`;
   }
 }
