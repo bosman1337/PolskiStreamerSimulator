@@ -309,6 +309,7 @@ describe('the panel', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'Pulpit',
+      'Sytuacje',
       'Frazy do ksywek',
       'Wiadomości czatu',
       'Statusy',
@@ -335,6 +336,7 @@ describe('the panel', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'Pulpit',
+      'Sytuacje',
       'Frazy do ksywek',
       'Wiadomości czatu',
       'Statusy',

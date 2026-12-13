@@ -5,13 +5,11 @@ import {
   type AdminSponsorInput,
   type AdminStatus,
 } from '@pss/shared';
-import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import { ContentScreen, type ContentFormProps } from '../content/ContentScreen';
 import { describeEffect, SPONSOR_EFFECT_KINDS } from '../content/effects';
 import { EffectsContentForm } from '../content/EffectsContentForm';
 import type { StatusOption } from '../content/EffectsEditor';
-import { useContentList } from '../content/useContentCalls';
+import { StatusesWarning, useStatuses } from '../content/StatusesLoad';
 
 const PATH = ADMIN_CONTENT_PATHS.sponsors;
 
@@ -78,28 +76,17 @@ function SponsorForm({
 
 /** Sponsors a player may be offered a deal by (docs/10-admin-panel.md). */
 export function SponsorsPage() {
-  const { state, reload } = useContentList<AdminStatus>(
-    ADMIN_CONTENT_PATHS.statuses,
-  );
-  const statuses = state.kind === 'ready' ? state.data.items : [];
+  const { statuses, failed, reload } = useStatuses();
   const statusName = (id: string) =>
     statuses.find((status) => status.id === id)?.name ?? 'nieznany status';
 
   return (
     <>
-      {state.kind === 'error' && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 2 }}
-          action={
-            <Button color="inherit" size="small" onClick={reload}>
-              Spróbuj ponownie
-            </Button>
-          }
-        >
-          Nie udało się wczytać statusów, więc wybór statusu do nadania jest
-          niepełny.
-        </Alert>
+      {failed && (
+        <StatusesWarning
+          consequence="wybór statusu do nadania jest niepełny."
+          onRetry={reload}
+        />
       )}
       <ContentScreen<AdminSponsor>
         title="Sponsorzy"
