@@ -1,9 +1,11 @@
 import type {
+  BetweenStreamsStep,
   CareerStats,
   CareerView,
   OutcomeStep,
   PendingStep,
   SituationStep,
+  SponsorOfferStep,
   StepKind,
 } from '@pss/shared';
 
@@ -132,7 +134,77 @@ export function careerAt(kind: StepKind, week = 14): CareerView {
   };
 }
 
+/** The sponsor offer of the mockup: +300 zł a week for 4 weeks and +5 odklejka at once. */
+export function sponsorOfferStep(): SponsorOfferStep {
+  return {
+    kind: 'sponsorOffer',
+    sponsor: {
+      id: 'byk',
+      name: 'Energetyk Byk',
+      description:
+        'Energetyk Byk chce, żebyś pił ich napój na każdym streamie.',
+    },
+    effects: [
+      { kind: 'weeklyPayment', amount: 300, weeks: 4 },
+      { kind: 'odklejka', amount: 5 },
+    ],
+    durationWeeks: 4,
+  };
+}
+
+/** The break of the mockup: the settlement of week 14 and a shop with one item too dear. */
+export function betweenStreamsStep(): BetweenStreamsStep {
+  return {
+    kind: 'betweenStreams',
+    settlement: {
+      week: 14,
+      subscriptions: {
+        before: 364,
+        basePercent: 2,
+        baseGrowth: 7.28,
+        effectsPercent: 0,
+        growth: 7,
+        after: 371,
+      },
+      incomePerSubscription: 2,
+      subscriptionIncome: 742,
+      payments: [
+        {
+          source: { kind: 'sponsor', sponsorId: 'byk', name: 'Energetyk Byk' },
+          amount: 300,
+        },
+      ],
+      livingCosts: 200,
+      money: { before: 1850, after: 2692 },
+      expiredEffects: [],
+    },
+    shop: [
+      {
+        item: 'microphone',
+        level: 2,
+        rollModifier: 1,
+        upgrade: { level: 3, rollModifier: 2, price: 1500, affordable: true },
+      },
+      {
+        item: 'camera',
+        level: 1,
+        rollModifier: 0,
+        upgrade: { level: 2, rollModifier: 1, price: 500, affordable: true },
+      },
+      {
+        item: 'computer',
+        level: 4,
+        rollModifier: 3,
+        upgrade: { level: 5, rollModifier: 4, price: 10000, affordable: false },
+      },
+      { item: 'monitor', level: 5, rollModifier: 4, upgrade: null },
+    ],
+  };
+}
+
 function stepOf(kind: StepKind): PendingStep {
+  if (kind === 'sponsorOffer') return sponsorOfferStep();
+  if (kind === 'betweenStreams') return betweenStreamsStep();
   if (kind === 'situation') return situationStep();
   if (kind === 'outcome') return outcomeStep();
   return { kind } as PendingStep;

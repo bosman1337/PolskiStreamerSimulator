@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatMoney,
   formatNumber,
+  formatPercent,
   plural,
   signed,
   signedMoney,
@@ -36,5 +37,12 @@ describe('format', () => {
     expect(word(22)).toBe('tygodnie');
     expect(word(0)).toBe('tygodni');
     expect(weeksText(2)).toBe('2 tygodnie');
+  });
+});
+
+describe('formatPercent', () => {
+  it('writes the decimal comma', () => {
+    expect(formatPercent(2)).toBe('2');
+    expect(formatPercent(2.5)).toBe('2,5');
   });
 });

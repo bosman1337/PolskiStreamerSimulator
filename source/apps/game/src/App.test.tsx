@@ -118,10 +118,10 @@ describe('App: the menu', () => {
 
   // The situation and the outcome head their screen with the week.
   it.each<[StepKind, string, string]>([
-    ['sponsorOffer', 'Oferta sponsora', 'Oferta sponsora'],
+    ['sponsorOffer', 'Oferta sponsora', 'Tydzień 14 z 52'],
     ['situation', 'Sytuacja', 'Tydzień 14 z 52'],
     ['outcome', 'Wynik rzutu', 'Tydzień 14 z 52'],
-    ['betweenStreams', 'Między streamami', 'Między streamami'],
+    ['betweenStreams', 'Między streamami', 'Koniec tygodnia 14'],
     ['summary', 'Koniec kariery', 'Koniec kariery'],
   ])('continues to the screen of the %s step', async (kind, name, title) => {
     returningPlayer('tok-1');
@@ -273,7 +273,7 @@ describe('App: a new career', () => {
       await screen.findByRole('region', { name: 'Między streamami' }),
     ).toBeTruthy();
     expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Między streamami' }),
+      screen.getByRole('heading', { name: 'Koniec tygodnia 1' }),
     );
     expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('new-token');
     expect(callsOf(fetchMock)).toEqual([

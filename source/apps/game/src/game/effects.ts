@@ -1,5 +1,6 @@
 import type {
   ActiveEffect,
+  EffectSource,
   EffectView,
   EquipmentItem,
   SituationType,
@@ -38,7 +39,8 @@ function durationText(weeks: number | null): string {
   return weeks === null ? 'do końca kariery' : weeksText(weeks);
 }
 
-function weeklyText(effect: WeeklyEffect): string {
+/** A weekly effect in words: "+300 zł co tydzień", "wzrost subów +50%". */
+export function weeklyText(effect: WeeklyEffect): string {
   return effect.kind === 'growth'
     ? `wzrost subów ${signed(effect.percent)}%`
     : `${signedMoney(effect.amount)} co tydzień`;
@@ -125,3 +127,23 @@ export function effectsDirection(effects: readonly EffectView[]): Direction {
   if (score === 0) return 'neutral';
   return score > 0 ? 'up' : 'down';
 }
+
+/** Where a weekly payment or a running effect comes from. */
+export function describeSource(source: EffectSource): string {
+  switch (source.kind) {
+    case 'sponsor':
+      return `Sponsor: ${source.name}`;
+    case 'status':
+      return `Status: ${source.name}`;
+    case 'outcome':
+      return `Skutek z tygodnia ${source.week}`;
+  }
+}
+
+/** The items of the equipment as the shop describes them: what they are used for. */
+export const ITEM_USES: Record<EquipmentItem, string> = {
+  microphone: 'Gadanie',
+  camera: 'Wygląd i IRL',
+  computer: 'Granie i technika',
+  monitor: 'Obsługa czatu',
+};
