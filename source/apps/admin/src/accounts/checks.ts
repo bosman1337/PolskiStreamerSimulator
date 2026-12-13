@@ -28,6 +28,14 @@ export function loginProblem(login: string): string | null {
   return null;
 }
 
+/** Why a password is too long for the API (128 UTF-16 units), or null. */
+export function passwordTooLong(password: string): string | null {
+  if (password.length > ADMIN_PASSWORD_MAX_LENGTH) {
+    return `Hasło może mieć najwyżej ${ADMIN_PASSWORD_MAX_LENGTH} znaków.`;
+  }
+  return null;
+}
+
 /**
  * Counted as the API does (docs/14-admin-auth.md, "Rules"): the minimum in code points (an
  * emoji is one), the maximum in UTF-16 code units (`value.length`, an emoji is two).
@@ -36,8 +44,5 @@ export function passwordProblem(password: string): string | null {
   if ([...password].length < ADMIN_PASSWORD_MIN_LENGTH) {
     return `Hasło musi mieć co najmniej ${ADMIN_PASSWORD_MIN_LENGTH} znaków.`;
   }
-  if (password.length > ADMIN_PASSWORD_MAX_LENGTH) {
-    return `Hasło może mieć najwyżej ${ADMIN_PASSWORD_MAX_LENGTH} znaków.`;
-  }
-  return null;
+  return passwordTooLong(password);
 }

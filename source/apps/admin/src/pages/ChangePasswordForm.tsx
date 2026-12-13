@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import { ADMIN_PASSWORD_MIN_LENGTH } from '@pss/shared';
-import { passwordProblem } from '../accounts/checks';
+import { passwordProblem, passwordTooLong } from '../accounts/checks';
 import { useAuth } from '../auth/useAuth';
 import { describeFailure } from '../errors';
 
@@ -16,6 +16,10 @@ const NOT_NEW = 'Nowe hasło musi być inne niż obecne.';
 function check(current: string, next: string, repeat: string): Fields {
   const problems: Fields = {};
   if (current === '') problems.current = 'Wpisz obecne hasło.';
+  else {
+    const tooLong = passwordTooLong(current);
+    if (tooLong) problems.current = tooLong;
+  }
   const problem = passwordProblem(next);
   if (problem) problems.next = problem;
   else if (next === current) problems.next = NOT_NEW;

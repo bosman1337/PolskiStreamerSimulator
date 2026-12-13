@@ -7,6 +7,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import type { RefObject } from 'react';
 import type { AdminRankingEntry } from '@pss/shared';
 import { Link } from 'react-router';
 import { END_REASON_LABELS, formatDateTime } from './labels';
@@ -17,6 +18,8 @@ interface RankingTableProps {
   busy: boolean;
   onRemove: (entry: AdminRankingEntry) => void;
   onRestore: (entry: AdminRankingEntry) => void;
+  /** The id of the row that just changed, so its "Przywróć" button takes the focus. */
+  refocusId: RefObject<string | null>;
 }
 
 function placeOf(entry: AdminRankingEntry): string {
@@ -30,6 +33,7 @@ export function RankingTable({
   busy,
   onRemove,
   onRestore,
+  refocusId,
 }: RankingTableProps) {
   return (
     <TableContainer component={Paper}>
@@ -97,6 +101,12 @@ export function RankingTable({
                     size="small"
                     disabled={busy}
                     aria-label={`Przywróć wpis ${entry.nick}`}
+                    ref={(element) => {
+                      if (element && refocusId.current === entry.id) {
+                        refocusId.current = null;
+                        element.focus();
+                      }
+                    }}
                     onClick={() => onRestore(entry)}
                   >
                     Przywróć
