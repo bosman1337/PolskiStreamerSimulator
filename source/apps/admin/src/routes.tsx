@@ -8,6 +8,7 @@ import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholderPage } from './pages/MessagePage';
+import { SettingsPage } from './pages/SettingsPage';
 
 export interface PanelRoute {
   path: string;
@@ -65,6 +66,6 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     path: '/ustawienia',
     label: 'Ustawienia gry',
     roles: SUPERADMIN,
-    element: <PlaceholderPage title="Ustawienia gry" />,
+    element: <SettingsPage />,
   },
 ];
