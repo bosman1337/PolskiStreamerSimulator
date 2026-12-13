@@ -611,6 +611,10 @@
 [data-theme='win98'] .pss-dialog > :not(.pss-dialog-title) {
   margin-inline: 5px;
 }
+/* A full-width button would be 10px wider than the room left by the margins. */
+[data-theme='win98'] .pss-dialog > .pss-btn--block {
+  width: auto;
+}
 [data-theme='win98'] .pss-dialog-title {
   margin: 0;
   background: linear-gradient(90deg, var(--deco), #0b62b8);
