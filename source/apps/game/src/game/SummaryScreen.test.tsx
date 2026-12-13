@@ -22,10 +22,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(onNewCareer?: () => void) {
+function setup(
+  onNewCareer?: () => void,
+  onRanking?: (settingsVersion: number) => void,
+) {
   return (
     <GameProvider>
-      <GameScreen {...(onNewCareer ? { onNewCareer } : {})} />
+      <GameScreen
+        {...(onNewCareer ? { onNewCareer } : {})}
+        {...(onRanking ? { onRanking } : {})}
+      />
     </GameProvider>
   );
 }
@@ -180,6 +186,42 @@ describe('SummaryScreen', () => {
     expect(document.activeElement).not.toBe(
       within(region).getByText(/Twoje miejsce:/),
     );
+  });
+
+  it('offers the ranking table once the career is in it, and not before', async () => {
+    routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('summary')),
+    });
+    const { unmount } = render(setup(undefined, vi.fn()));
+    let region = await summary();
+    expect(
+      within(region).queryByRole('button', { name: 'Zobacz ranking' }),
+    ).toBeNull();
+    unmount();
+
+    const onRanking = vi.fn();
+    routeFetch({
+      'GET /api/careers/current': () =>
+        api.ok(
+          careerWith({
+            ranking: {
+              submitted: true,
+              entryId: 'e1',
+              nick: 'Szalony_Kabanos',
+              position: 3,
+            },
+          }),
+        ),
+    });
+    render(setup(undefined, onRanking));
+    region = await summary();
+
+    await userEvent
+      .setup({ delay: null })
+      .click(within(region).getByRole('button', { name: 'Zobacz ranking' }));
+
+    // The table of the settings the career played on, not necessarily the current one.
+    expect(onRanking).toHaveBeenCalledWith(1);
   });
 
   it('asks for a nick before sending anything', async () => {

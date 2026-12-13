@@ -9,7 +9,7 @@ import {
   STREAMER_MODE_KEY,
 } from './game/storage';
 import { expectAccessibleInEveryTheme } from './test/a11y';
-import { careerAt } from './test/career';
+import { careerAt, summaryStep } from './test/career';
 import { api, gameConfig } from './test/config';
 import { callsOf, headersOf, routeFetch, stubFetch } from './test/fetch';
 
@@ -199,6 +199,71 @@ describe('App: the menu', () => {
     returningPlayer();
     stubFetch(unreachable);
     await expectAccessibleInEveryTheme(<App />);
+  });
+});
+
+describe('App: ranking', () => {
+  it('opens from the menu, moves the focus there and goes back', async () => {
+    returningPlayer();
+    routeFetch({
+      'GET /api/ranking': () =>
+        api.ok({
+          settingsVersion: 2,
+          current: true,
+          rows: [],
+          ownEntryId: null,
+          versions: [2],
+        }),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(screen.getByRole('button', { name: 'Ranking' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Ranking', level: 2 }),
+    );
+    expect(await screen.findByText(/Nikt jeszcze nie zapisał/)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
+  });
+});
+
+describe('App: ranking after a submission', () => {
+  it('opens the table of the settings version the career played on', async () => {
+    returningPlayer('tok-1');
+    const career = careerAt('summary');
+    career.settingsVersion = 2;
+    career.step = {
+      ...summaryStep(),
+      ranking: {
+        submitted: true,
+        entryId: 'e1',
+        nick: 'Szalony_Kabanos',
+        position: 3,
+      },
+    };
+    const fetchMock = routeFetch({
+      'GET /api/careers/current': () => api.ok(career),
+      'GET /api/ranking?settingsVersion=2': () =>
+        api.ok({
+          settingsVersion: 2,
+          current: false,
+          rows: [],
+          ownEntryId: null,
+          versions: [3, 2],
+        }),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await continueButton());
+
+    await user.click(screen.getByRole('button', { name: 'Zobacz ranking' }));
+
+    expect(await screen.findByText(/Nikt jeszcze nie zapisał/)).toBeTruthy();
+    expect(callsOf(fetchMock)).toContain('GET /api/ranking?settingsVersion=2');
   });
 });
 

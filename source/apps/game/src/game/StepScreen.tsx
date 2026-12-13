@@ -9,10 +9,12 @@ import { SummaryScreen } from './SummaryScreen';
 export function StepScreen({
   career,
   onNewCareer,
+  onRanking,
 }: {
   career: CareerView;
   /** "Play again" on the summary. */
   onNewCareer?: () => void;
+  onRanking?: (settingsVersion: number) => void;
 }) {
   const { step } = career;
   if (step.kind === 'sponsorOffer') {
@@ -32,6 +34,7 @@ export function StepScreen({
       career={career}
       step={step}
       {...(onNewCareer ? { onNewCareer } : {})}
+      {...(onRanking ? { onRanking } : {})}
     />
   );
 }

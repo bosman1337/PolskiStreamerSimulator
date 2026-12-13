@@ -227,3 +227,10 @@
 .pss-ranked:focus {
   outline: none;
 }
+
+.pss-table-note {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}

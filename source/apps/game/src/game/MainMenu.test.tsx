@@ -20,6 +20,7 @@ function setup() {
     onContinue: vi.fn(),
     onNewCareer: vi.fn(),
     onSettings: vi.fn(),
+    onRanking: vi.fn(),
   };
   const ui = (
     <GameProvider>
@@ -73,6 +74,18 @@ describe('MainMenu', () => {
     );
 
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the ranking', async () => {
+    stubFetch(() => Promise.reject(new TypeError('x')));
+    const { ui, onRanking } = setup();
+    render(ui);
+
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: 'Ranking' }));
+
+    expect(onRanking).toHaveBeenCalledTimes(1);
   });
 
   it('opens a new career and the settings', async () => {

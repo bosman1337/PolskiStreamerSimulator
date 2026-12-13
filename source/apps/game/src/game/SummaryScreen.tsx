@@ -37,11 +37,14 @@ export function SummaryScreen({
   career,
   step,
   onNewCareer,
+  onRanking,
 }: {
   career: CareerView;
   step: SummaryStep;
   /** "Play again": the way to a new career. */
   onNewCareer?: () => void;
+  /** The ranking table of the career's settings version, offered once it is in it. */
+  onRanking?: (settingsVersion: number) => void;
 }) {
   const { ranking } = step;
   const { run, pending, problem, problemCode } = useStepAction(career);
@@ -101,7 +104,14 @@ export function SummaryScreen({
       </Panel>
       <Panel className="pss-stack">
         {ranking.submitted ? (
-          <SubmittedRanking ranking={ranking} resultRef={result} />
+          <>
+            <SubmittedRanking ranking={ranking} resultRef={result} />
+            {onRanking && (
+              <Button onClick={() => onRanking(career.settingsVersion)}>
+                Zobacz ranking
+              </Button>
+            )}
+          </>
         ) : (
           <form className="pss-stack" onSubmit={(event) => void submit(event)}>
             <TextField
