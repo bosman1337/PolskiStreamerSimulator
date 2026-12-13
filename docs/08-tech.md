@@ -105,7 +105,12 @@ the code in `source/` rather than at the repository root:
 - The server stores only a hash of the token.
 - The main menu offers "continue" when the browser holds a token of an unfinished
   career. One unfinished career per browser; starting a new one abandons the old.
-- Unfinished careers untouched for 30 days are deleted.
+- Unfinished careers untouched for the days of the setting `abandonedCareerDays` (30 by default) are
+  deleted by a sweep inside the API (CAR-7): the first run a minute after the start, then every hour,
+  in batches of 500, under the advisory lock 7306 (a second instance only skips). It deletes a career
+  with its statuses, log and journal (the foreign keys cascade) and never one that has ended, one
+  that has a ranking entry, or one a call holds at that moment. A player whose career was deleted
+  gets the 401 of an unknown token and can start again.
 - A career records the version of the game settings it started with and plays on
   that version until it ends.
 
