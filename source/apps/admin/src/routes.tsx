@@ -10,6 +10,7 @@ import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholdersPage } from './pages/PlaceholdersPage';
+import { RankingPage } from './pages/RankingPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export interface PanelRoute {
@@ -68,6 +69,12 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Zmienne w tekstach',
     roles: EVERYONE,
     element: <PlaceholdersPage />,
+  },
+  {
+    path: '/ranking',
+    label: 'Ranking',
+    roles: EVERYONE,
+    element: <RankingPage />,
   },
   { path: '/konto', label: 'Konto', roles: EVERYONE, element: <AccountPage /> },
   {

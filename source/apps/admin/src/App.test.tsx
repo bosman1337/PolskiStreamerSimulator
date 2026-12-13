@@ -321,6 +321,7 @@ describe('the panel', () => {
       'Sponsorzy',
       'Zakazane słowa',
       'Zmienne w tekstach',
+      'Ranking',
       'Konto',
     ]);
     expect(screen.getByText('ala (administrator)')).toBeTruthy();
@@ -349,6 +350,7 @@ describe('the panel', () => {
       'Sponsorzy',
       'Zakazane słowa',
       'Zmienne w tekstach',
+      'Ranking',
       'Konto',
       'Administratorzy',
       'Ustawienia gry',
