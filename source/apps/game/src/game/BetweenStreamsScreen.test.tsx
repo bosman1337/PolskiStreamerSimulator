@@ -163,18 +163,20 @@ describe('BetweenStreamsScreen', () => {
     });
     render(setup());
     await pause();
+    // The screen takes the focus to its title in an effect, which may run after the
+    // region is found. Clicking before that would let it steal the focus from the
+    // button, and the shop would find the focus on the title, not on the page.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Koniec tygodnia 14');
+    });
 
     await userEvent
       .setup({ delay: null })
       .click(screen.getByRole('button', { name: /Kup kamera/ }));
 
-    // A busy CI machine needs longer than the default second to settle the focus.
-    await waitFor(
-      () => {
-        expect(document.activeElement?.textContent).toBe('Sklep ze sprzętem');
-      },
-      { timeout: 4000 },
-    );
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Sklep ze sprzętem');
+    });
   });
 
   it('says in words that the purchase was not possible (422)', async () => {
