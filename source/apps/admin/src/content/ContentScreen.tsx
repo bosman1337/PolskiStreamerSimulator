@@ -1,7 +1,9 @@
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -19,7 +21,7 @@ import { useContentList, useItemAction } from './useContentCalls';
 /** A sentence after a change; a warning when the change went through but needs a look. */
 export interface Notice {
   text: string;
-  severity: 'success' | 'warning';
+  severity: 'success' | 'warning' | 'error';
 }
 
 export interface ContentColumn<Item> {
@@ -52,6 +54,11 @@ export interface ContentScreenProps<Item extends { id: string }> {
   searchText: (item: Item) => string;
   /** The question before removing, and what to say when the API refuses (409). */
   remove: { question: (item: Item) => string; refused: string };
+  /**
+   * For content that is hidden instead of removed (statuses, sponsors): "Usuń" becomes
+   * "Ukryj", hidden items are left out until the switch is on, and they can be restored.
+   */
+  hiding?: { isHidden: (item: Item) => boolean; restoreRefused: string };
   renderForm: (props: ContentFormProps<Item>) => ReactNode;
 }
 
@@ -109,11 +116,12 @@ export function ContentScreen<Item extends { id: string }>(
                 setNotice(null);
                 setEditing({ kind: 'form', item });
               }}
-              onRemoved={(text) => {
+              onChanged={(text) => {
                 setNotice({ text, severity: 'success' });
                 setChanges((count) => count + 1);
                 reload();
               }}
+              onProblem={(text) => setNotice({ text, severity: 'error' })}
             />
           </>
         )}
@@ -143,26 +151,36 @@ function ContentTable<Item extends { id: string }>({
   searchLabel,
   emptyText,
   remove,
+  hiding,
   onEdit,
-  onRemoved,
+  onChanged,
+  onProblem,
 }: ContentScreenProps<Item> & {
   items: Item[];
   onEdit: (item: Item) => void;
-  onRemoved: (notice: string) => void;
+  onChanged: (notice: string) => void;
+  onProblem: (notice: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [removing, setRemoving] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
   const act = useItemAction(path);
 
+  const hiddenCount = hiding ? items.filter(hiding.isHidden).length : 0;
+  const listed =
+    hiding && !showHidden
+      ? items.filter((item) => !hiding.isHidden(item))
+      : items;
   const needle = query.trim().toLocaleLowerCase('pl');
   const shown =
     needle === ''
-      ? items
-      : items.filter((item) =>
+      ? listed
+      : listed.filter((item) =>
           searchText(item).toLocaleLowerCase('pl').includes(needle),
         );
+  const verb = hiding ? 'Ukryj' : 'Usuń';
 
   const confirmRemoval = async (item: Item) => {
     setBusy(true);
@@ -172,10 +190,23 @@ function ContentTable<Item extends { id: string }>({
     setBusy(false);
     if (result.ok) {
       setRemoving(null);
-      onRemoved('Usunięto.');
+      onChanged(hiding ? 'Ukryto.' : 'Usunięto.');
     } else {
       setProblem(
         result.code === 'conflict' ? remove.refused : describeFailure(result),
+      );
+    }
+  };
+
+  const restore = async (item: Item) => {
+    const result = await act(item.id, 'restore');
+    if (result === null) return;
+    if (result.ok) onChanged('Przywrócono.');
+    else {
+      onProblem(
+        result.code === 'conflict'
+          ? (hiding?.restoreRefused ?? describeFailure(result))
+          : describeFailure(result),
       );
     }
   };
@@ -190,67 +221,105 @@ function ContentTable<Item extends { id: string }>({
         size="small"
         sx={{ maxWidth: 360 }}
       />
+      {hiding && hiddenCount > 0 && (
+        <FormControlLabel
+          control={
+            <Switch
+              checked={showHidden}
+              onChange={(event) => setShowHidden(event.target.checked)}
+            />
+          }
+          label={`Pokaż ukryte (${hiddenCount})`}
+        />
+      )}
       <Typography variant="body2" role="status">
         {needle === ''
-          ? `Razem: ${items.length}`
-          : `Pasuje ${shown.length} z ${items.length}`}
+          ? `Razem: ${listed.length}`
+          : `Pasuje ${shown.length} z ${listed.length}`}
       </Typography>
       {items.length === 0 ? (
         <Alert severity="info">{emptyText}</Alert>
       ) : (
-        <TableContainer component={Paper}>
-          <Table size="small" aria-label={title}>
-            <TableHead>
-              <TableRow>
-                {columns.map(({ header }) => (
-                  <TableCell key={header} component="th" scope="col">
-                    {header}
-                  </TableCell>
-                ))}
-                <TableCell component="th" scope="col">
-                  Akcje
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {shown.map((item) => (
-                <TableRow key={item.id}>
-                  {columns.map(({ header, render }) => (
-                    <TableCell key={header}>{render(item)}</TableCell>
+        listed.length > 0 && (
+          <TableContainer component={Paper}>
+            <Table size="small" aria-label={title}>
+              <TableHead>
+                <TableRow>
+                  {columns.map(({ header }) => (
+                    <TableCell key={header} component="th" scope="col">
+                      {header}
+                    </TableCell>
                   ))}
-                  <TableCell>
-                    <Button
-                      size="small"
-                      aria-label={`Edytuj ${describe(item)}`}
-                      onClick={() => onEdit(item)}
-                    >
-                      Edytuj
-                    </Button>
-                    <Button
-                      size="small"
-                      color="error"
-                      aria-label={`Usuń ${describe(item)}`}
-                      onClick={() => {
-                        setProblem(null);
-                        setRemoving(item);
-                      }}
-                    >
-                      Usuń
-                    </Button>
+                  {hiding && (
+                    <TableCell component="th" scope="col">
+                      Stan
+                    </TableCell>
+                  )}
+                  <TableCell component="th" scope="col">
+                    Akcje
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {shown.map((item) => (
+                  <TableRow key={item.id}>
+                    {columns.map(({ header, render }) => (
+                      <TableCell key={header}>{render(item)}</TableCell>
+                    ))}
+                    {hiding && (
+                      <TableCell>
+                        {hiding.isHidden(item) ? 'Ukryty' : 'Aktywny'}
+                      </TableCell>
+                    )}
+                    <TableCell>
+                      <Button
+                        size="small"
+                        aria-label={`Edytuj ${describe(item)}`}
+                        onClick={() => onEdit(item)}
+                      >
+                        Edytuj
+                      </Button>
+                      {hiding?.isHidden(item) ? (
+                        <Button
+                          size="small"
+                          aria-label={`Przywróć ${describe(item)}`}
+                          onClick={() => void restore(item)}
+                        >
+                          Przywróć
+                        </Button>
+                      ) : (
+                        <Button
+                          size="small"
+                          color="error"
+                          aria-label={`${verb} ${describe(item)}`}
+                          onClick={() => {
+                            setProblem(null);
+                            setRemoving(item);
+                          }}
+                        >
+                          {verb}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )
       )}
-      {items.length > 0 && shown.length === 0 && (
+      {items.length > 0 && listed.length === 0 && (
+        <Alert severity="info">
+          Wszystkie pozycje są ukryte. Włącz „Pokaż ukryte”, żeby je zobaczyć.
+        </Alert>
+      )}
+      {listed.length > 0 && shown.length === 0 && (
         <Alert severity="info">Nic nie pasuje do wyszukiwania.</Alert>
       )}
       {removing && (
         <ConfirmDialog
-          title="Usunąć?"
-          confirmLabel="Usuń"
+          title={hiding ? 'Ukryć?' : 'Usunąć?'}
+          confirmLabel={verb}
           busy={busy}
           problem={problem}
           onConfirm={() => void confirmRemoval(removing)}

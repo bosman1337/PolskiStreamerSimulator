@@ -10,7 +10,10 @@ export interface SaveProblem {
 }
 
 export interface SaveProblemTexts {
-  /** What is wrong with a field, by its name (the first part of the path). */
+  /**
+   * What is wrong with a field, by its path, or by the path with "*" for any row of a
+   * list (`effects.*.statusId`), or by its name (the first part of the path).
+   */
   fields: Record<string, string>;
   /** What 409 means for this kind of content ("Taka fraza już jest."). */
   conflict: string;
@@ -34,7 +37,13 @@ export function saveProblem(
     const fields: Record<string, string> = {};
     for (const { path } of failure.details ?? []) {
       const name = path.split('.')[0] ?? '';
-      fields[path] = texts.fields[path] ?? texts.fields[name] ?? UNKNOWN_FIELD;
+      // `effects.*.statusId` stands for the field of any row of the list.
+      const anyRow = path.replace(/\.\d+(?=\.|$)/g, '.*');
+      fields[path] =
+        texts.fields[path] ??
+        texts.fields[anyRow] ??
+        texts.fields[name] ??
+        UNKNOWN_FIELD;
     }
     return {
       fields,

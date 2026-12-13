@@ -3,6 +3,7 @@ import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
 import { ChatMessagesPage } from './pages/ChatMessagesPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholderPage } from './pages/MessagePage';
@@ -33,6 +34,12 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Wiadomości czatu',
     roles: EVERYONE,
     element: <ChatMessagesPage />,
+  },
+  {
+    path: '/statusy',
+    label: 'Statusy',
+    roles: EVERYONE,
+    element: <StatusesPage />,
   },
   {
     path: '/zakazane-slowa',
