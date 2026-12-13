@@ -39,8 +39,8 @@ export function CareerStatus({ career }: { career: CareerView }) {
         />
         {lasting.length > 0 && (
           <ul className="pss-lasting" aria-label="Co trwa">
-            {lasting.map((text) => (
-              <li key={text}>{text}</li>
+            {lasting.map((text, index) => (
+              <li key={`${index}-${text}`}>{text}</li>
             ))}
           </ul>
         )}

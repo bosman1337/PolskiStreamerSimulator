@@ -73,8 +73,10 @@ export function OutcomeScreen({
         </dl>
         {lasting.length > 0 && (
           <ul className="pss-effects-list" aria-label="Skutki na dłużej">
-            {lasting.map((effect) => (
-              <li key={describeEffect(effect)}>{describeEffect(effect)}</li>
+            {lasting.map((effect, index) => (
+              <li key={`${index}-${describeEffect(effect)}`}>
+                {describeEffect(effect)}
+              </li>
             ))}
           </ul>
         )}

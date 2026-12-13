@@ -97,6 +97,8 @@ export function describeActiveEffect({
  * and the end of the career are bad.
  */
 export function effectsDirection(effects: readonly EffectView[]): Direction {
+  // The end of the career is bad whatever else the choice gives.
+  if (effects.some(({ kind }) => kind === 'endCareer')) return 'down';
   let score = 0;
   for (const effect of effects) {
     switch (effect.kind) {
@@ -116,8 +118,6 @@ export function effectsDirection(effects: readonly EffectView[]): Direction {
         score -= Math.sign(effect.amount);
         break;
       case 'endCareer':
-        score -= 2;
-        break;
       case 'grantStatus':
         break;
     }

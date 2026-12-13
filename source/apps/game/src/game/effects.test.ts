@@ -95,6 +95,13 @@ describe('effectsDirection', () => {
     expect(effectsDirection([{ kind: 'odklejka', amount: -5 }])).toBe('up');
     expect(effectsDirection([{ kind: 'endCareer' }])).toBe('down');
     expect(
+      effectsDirection([
+        { kind: 'money', amount: 500 },
+        { kind: 'subscriptions', amount: 50 },
+        { kind: 'endCareer' },
+      ]),
+    ).toBe('down');
+    expect(
       effectsDirection([{ kind: 'equipment', item: 'camera', levels: 1 }]),
     ).toBe('up');
     expect(effectsDirection([{ kind: 'money', amount: 10 }])).toBe('up');

@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerAt, situationStep } from '../test/career';
@@ -46,7 +52,10 @@ describe('SituationScreen', () => {
     expect(within(region).getByText(/wyzywa cię na pojedynek/)).toBeTruthy();
     expect(within(region).getByText(/bierz to/)).toBeTruthy();
     // The title takes the focus, so the keyboard starts at the screen.
-    expect(document.activeElement?.textContent).toBe('Tydzień 14 z 52');
+    // The focus moves in an effect after the screen is drawn.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Tydzień 14 z 52');
+    });
   });
 
   it('shows every choice: a rolled one, a locked one, and one without a roll', async () => {

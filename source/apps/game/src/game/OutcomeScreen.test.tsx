@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerAt, outcomeStep } from '../test/career';
@@ -58,7 +64,10 @@ describe('OutcomeScreen', () => {
     expect(within(region).getByText('320 → 364')).toBeTruthy();
     expect(within(region).getAllByText('bez zmian')).toHaveLength(2);
     expect(within(region).getByText('GG', { exact: false })).toBeTruthy();
-    expect(document.activeElement?.textContent).toBe('Tydzień 14 z 52');
+    // The focus moves in an effect after the screen is drawn.
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Tydzień 14 z 52');
+    });
   });
 
   it.each([
