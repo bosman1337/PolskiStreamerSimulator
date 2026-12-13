@@ -137,6 +137,21 @@ These fill gaps in the documents.
     used. The API keeps the cast in `career_statuses.cast_names`. Decided in the
     review of CAR-2 on 2026-12-12.
 
+    The description is read as it is now, so it may name someone the kept cast
+    lacks: an admin may add `{{nazwa2}}` to it after the status was granted (ADM-3).
+    That is valid content, not a fault of call 9. When the description is shown, the
+    missing names are drawn:
+    - by `drawCast`, with the kept cast as its start, so the kept names never change;
+    - with a random source seeded from the career and the status (the API uses a hash
+      of the two ids), and with the phrases in a fixed order (by id). Every view then
+      draws the same names, as long as the phrases stay the same;
+    - without the mode: masking comes after the draw, as for every side character
+      (call 4), so the mode never changes who is named.
+
+    The drawn names are not stored. After a change of the phrases they may differ.
+    A draw that the phrases cannot give is still a `ContentError` (call 9). Decided
+    in the review of QA-1 on 2026-12-13.
+
 ## Functions
 
 ```ts
@@ -254,6 +269,7 @@ does.
 | A situation | Its text, every choice label and every outcome text | None |
 | A sponsor offer | The sponsor's description | None |
 | A status, when a step grants it (call 10) | The status's description | The cast of the step that grants it |
+| A held status, when its description is shown and names someone the kept cast lacks (call 10) | The status's description as it is now | The kept cast, with the random source seeded from the career and the status |
 
 ### `fillText`
 
