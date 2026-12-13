@@ -27,8 +27,8 @@ const MAX = ADMIN_CONTENT_LIMITS.chatTextMaxLength;
 
 const MOMENT_LABELS: Record<ChatMoment, string> = {
   any: 'Dowolny moment',
-  success: 'Po sukcesie',
-  failure: 'Po porażce',
+  success: 'Po sukcesie (także krytycznym)',
+  failure: 'Po porażce (także krytycznej)',
   critical: 'Po wyniku krytycznym',
 };
 

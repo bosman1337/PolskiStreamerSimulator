@@ -41,7 +41,9 @@ describe('ChatMessagesPage', () => {
 
     expect(within(table).getByText('GG {{gracz}}')).toBeTruthy();
     expect(within(table).getByText('20 do 60')).toBeTruthy();
-    expect(within(table).getByText('Po sukcesie')).toBeTruthy();
+    expect(
+      within(table).getByText('Po sukcesie (także krytycznym)'),
+    ).toBeTruthy();
     expect(within(table).getByText('Dowolny moment')).toBeTruthy();
     await expectNoA11yViolations(document.body);
   });
@@ -156,7 +158,11 @@ describe('ChatMessagesPage', () => {
     await user.clear(within(dialog).getByLabelText(/^Odklejka, do/));
     await enter(user, within(dialog).getByLabelText(/^Odklejka, do/), '40');
     await user.click(within(dialog).getByRole('combobox', { name: 'Moment' }));
-    await user.click(await screen.findByRole('option', { name: 'Po porażce' }));
+    await user.click(
+      await screen.findByRole('option', {
+        name: 'Po porażce (także krytycznej)',
+      }),
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
 
     expect(await screen.findByText('Zapisano.')).toBeTruthy();
