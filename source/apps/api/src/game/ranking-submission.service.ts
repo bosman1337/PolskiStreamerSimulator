@@ -1,12 +1,13 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { CareerView, RankingSubmissionRequest } from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
-import { ApiException, ValidationException } from '../errors/api-error.js';
+import { ValidationException } from '../errors/api-error.js';
 import { calculateScore, weeksSurvived } from '../rules/index.js';
 import type { LoadedCareer } from './career-access.js';
 import { CareerCalls, stateOfLoaded } from './career-calls.js';
 import { GameSettingsService } from './game-settings.service.js';
 import { nicknameProblem } from './nickname-rules.js';
+import { CareerMovedOn } from './step-protocol.js';
 import type { StepCall } from './step-record.js';
 
 /**
@@ -74,11 +75,10 @@ export class RankingSubmissionService {
       select: { id: true },
     });
     if (existing !== null) {
-      throw new ApiException(
-        HttpStatus.CONFLICT,
-        'conflict',
-        'This career is in the ranking already.',
-      );
+      // Another call put the career in between this one reading it and now. `runCareerCall` reads
+      // the career again: when that call was this very call (a double click), the answer is the
+      // current state; otherwise this message is the 409.
+      throw new CareerMovedOn('This career is in the ranking already.');
     }
     const { settings } = await this.settings.version(row.settingsVersionId);
     const point = settings.startingPoints.find(
