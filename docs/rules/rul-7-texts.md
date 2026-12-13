@@ -232,7 +232,7 @@ export function maskNickname(
 |-----|-----------|--------------|
 | The player's nickname field (`GET /api/nickname`, CAR-1) | None | The masked-word list when the mode is on (call 4) |
 | Side characters (`drawCast`) | The player's nickname and the names drawn before | None |
-| Viewer names in chat (CAR-6) | The player's nickname | None |
+| Viewer names in chat (CAR-6) | The player's nickname, and what [19-chat.md](../19-chat.md) adds | None |
 
 ### `castNamesUsed`
 
@@ -444,7 +444,7 @@ Zgryźliwy_Bóbr na pojedynek o kabanos.`
 
 ## Not in RUL-7
 
-- Chat (CAR-6), which uses `generateNickname` and `fillText`:
+- Chat (CAR-6, decided in [../19-chat.md](../19-chat.md)), which uses `generateNickname` and `fillText`:
   - choosing messages by odklejka and moment;
   - how many messages each step shows;
   - their viewer names.
