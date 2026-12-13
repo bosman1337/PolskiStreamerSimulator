@@ -313,54 +313,67 @@ describe('SettingsPage: the gameplay settings', () => {
   });
 });
 
-describe('SettingsPage: every field', () => {
-  it('takes what is typed into each field and sends it', async () => {
+// A form of seventy fields drawn again on every change: a slow CI machine needs more than the default 15 s.
+describe('SettingsPage: every field', { timeout: 60_000 }, () => {
+  /**
+   * Changes fields with one change event each and saves; answers with the body sent.
+   * The form has about seventy fields and is drawn again on every change, so a test
+   * that changes them all would be too slow for a busy CI machine: they are shared
+   * out over a few tests.
+   */
+  async function saveWith(change: (type: Typer, inFirst: Typer) => void) {
     const calls = stub({
       [SAVE]: () => Response.json(versionOf(3), { status: 201 }),
     });
     renderScreen(<SettingsPage />);
     await opened();
-    // Twenty-odd fields: one change event each, as typing key by key in a form this
-    // big takes longer than a busy CI machine allows.
-    const type = (label: RegExp, value: string, inside?: HTMLElement) => {
-      const input = (inside ? within(inside) : screen).getByLabelText(label);
-      fireEvent.change(input, { target: { value } });
+    const fieldsOf = (root: ParentNode) =>
+      [...root.querySelectorAll('input')].map(
+        (input) =>
+          [
+            (input.labels?.[0]?.textContent ?? '').replace(/[\s*]+$/, ''),
+            input,
+          ] as const,
+      );
+    const typer = (root: ParentNode): Typer => {
+      const fields = fieldsOf(root);
+      return (label, value) => {
+        const found = fields.find(([text]) => text.startsWith(label));
+        if (!found) throw new Error(`No field "${label}"`);
+        fireEvent.change(found[1], { target: { value } });
+      };
     };
-
-    type(/^Szansa na dodatkową sytuację/, '30');
-    type(/^Odklejka na starcie/, '40');
-    type(/^Przychód z jednej subskrypcji/, '3');
-    type(/^Koszty życia/, '250');
-    type(/^Bazowy wzrost subów, %/, '4');
-    type(/^Bazowy wzrost subów, co najmniej/, '5');
-    type(/^Szansa na ofertę sponsora/, '60');
-    type(/^Sponsor co ile tygodni/, '5');
-    type(/^Czas umowy ze sponsorem/, '6');
-    type(/^Ponowna oferta statusu/, '9');
-    type(/^Cena poziomu 2/, '600');
-    type(/^Modyfikator rzutu na poziomie 3/, '-2');
-    type(/^Punkty za subskrypcję/, '11');
-    type(/^Punkty za złotówkę/, '2');
-    type(/^Punkty za poziom sprzętu/, '400');
-    type(/^Punkty za przeżyty tydzień/, '90');
-    const first = screen.getByRole('group', { name: 'Punkt startu 1' });
-    type(/^Identyfikator/, 'garaz', first);
-    type(/^Nazwa/, 'Garaż', first);
-    type(/^Pieniądze na starcie/, '4000', first);
-    type(/^Subskrypcje na starcie/, '700', first);
-    type(/^Mnożnik wyniku/, '120', first);
-    type(/^Mikrofon, poziom/, '3', first);
-    type(/^Kamera, poziom/, '3', first);
-    type(/^Komputer, poziom/, '4', first);
-    type(/^Monitor, poziom/, '5', first);
-    const user = userEvent.setup({ delay: null });
-
-    await user.click(
-      screen.getByRole('button', { name: 'Zapisz jako nową wersję' }),
+    const first = [...document.querySelectorAll('fieldset')].find(
+      (group) =>
+        group.querySelector('legend')?.textContent === 'Punkt startu 1',
     );
-    await screen.findByText(/Zapisano jako wersję 3/);
+    if (!first) throw new Error('No first starting point');
+    change(typer(document), typer(first));
 
-    expect(posts(calls)[0]?.body).toEqual({
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: 'Zapisz jako nową wersję' }));
+    await screen.findByText(/Zapisano jako wersję 3/);
+    return posts(calls)[0]?.body;
+  }
+
+  type Typer = (label: string, value: string) => void;
+
+  it('takes the numbers of the game', async () => {
+    const body = await saveWith((type) => {
+      type('Szansa na dodatkową sytuację', '30');
+      type('Odklejka na starcie', '40');
+      type('Przychód z jednej subskrypcji', '3');
+      type('Koszty życia', '250');
+      type('Bazowy wzrost subów, %', '4');
+      type('Bazowy wzrost subów, co najmniej', '5');
+      type('Szansa na ofertę sponsora', '60');
+      type('Sponsor co ile tygodni', '5');
+      type('Czas umowy ze sponsorem', '6');
+      type('Ponowna oferta statusu', '9');
+    });
+
+    expect(body).toEqual({
       basedOnVersion: 2,
       settings: {
         ...SETTINGS,
@@ -374,11 +387,56 @@ describe('SettingsPage: every field', () => {
         sponsorIntervalWeeks: 5,
         sponsorDurationWeeks: 6,
         statusOfferRetryWeeks: 9,
+      },
+    });
+  });
+
+  it('takes the equipment and the score weights', async () => {
+    const body = await saveWith((type) => {
+      type('Cena poziomu 2', '600');
+      type('Modyfikator rzutu na poziomie 3', '-2');
+      type('Punkty za subskrypcję', '11');
+      type('Punkty za złotówkę', '2');
+      type('Punkty za poziom sprzętu', '400');
+      type('Punkty za przeżyty tydzień', '90');
+    });
+
+    expect(body).toEqual({
+      basedOnVersion: 2,
+      settings: {
+        ...SETTINGS,
         equipment: {
           maxLevel: 5,
           upgradePrices: [600, 1500, 4000, 10000],
           rollModifiers: [0, 1, -2, 3, 4],
         },
+        scoreWeights: {
+          subscription: 11,
+          money: 2,
+          equipmentLevel: 400,
+          week: 90,
+        },
+      },
+    });
+  });
+
+  it('takes the fields of a starting point', async () => {
+    const body = await saveWith((_, type) => {
+      type('Identyfikator', 'garaz');
+      type('Nazwa', 'Garaż');
+      type('Pieniądze na starcie', '4000');
+      type('Subskrypcje na starcie', '700');
+      type('Mnożnik wyniku', '120');
+      type('Mikrofon, poziom', '3');
+      type('Kamera, poziom', '3');
+      type('Komputer, poziom', '4');
+      type('Monitor, poziom', '5');
+    });
+
+    expect(body).toEqual({
+      basedOnVersion: 2,
+      settings: {
+        ...SETTINGS,
         startingPoints: [
           {
             id: 'garaz',
@@ -390,12 +448,6 @@ describe('SettingsPage: every field', () => {
           },
           SETTINGS.startingPoints[1],
         ],
-        scoreWeights: {
-          subscription: 11,
-          money: 2,
-          equipmentLevel: 400,
-          week: 90,
-        },
       },
     });
   });
