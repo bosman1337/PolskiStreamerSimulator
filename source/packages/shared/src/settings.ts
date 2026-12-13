@@ -128,6 +128,9 @@ export interface OtherSettings {
   nicknameMinLength: number;
   /** Longest nickname, for a career and for the ranking (20). */
   nicknameMaxLength: number;
-  /** Unfinished careers untouched for this many days are deleted (30). */
+  /**
+   * A career without a ranking entry that no call changed for this many days is deleted,
+   * whether it ended or not (30; docs/08-tech.md).
+   */
   abandonedCareerDays: number;
 }

@@ -102,7 +102,8 @@ maximum equipment level and the roll modifier of each level, starting points
 
 Other settings (not versioned): support link address, threshold presets offered in
 the situation editor, ranking table size, nickname length limits, days after which
-an abandoned career is deleted.
+an abandoned career is deleted (one without a ranking entry that its player has not
+changed for that many days, ended or not; `08-tech.md`).
 
 Rules of the game that are not settings: one d20, critical failure on a natural 1,
 critical success on a natural 20, four result tiers, four equipment items, the

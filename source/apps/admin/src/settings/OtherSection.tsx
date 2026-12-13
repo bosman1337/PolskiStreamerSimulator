@@ -191,7 +191,7 @@ function OtherSettingsForm({ initial, onSaved }: OtherFormProps) {
           />
           <NumberField
             label="Porzucona kariera usuwana po, dniach"
-            help="Niedokończone kariery, których nikt nie ruszał tyle dni."
+            help="Kariery bez wpisu w rankingu, także zakończone, w których gracz nic nie zrobił przez tyle dni."
             value={form.abandonedCareerDays}
             onChange={(value) =>
               edit(['abandonedCareerDays'], (old) => ({

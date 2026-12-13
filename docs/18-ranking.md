@@ -42,6 +42,13 @@ Checks, in this order:
    summary, so the player sees what they typed.
 5. A career that was submitted already: 409 `conflict` (a career can be submitted once, `05`).
 
+A career that is not in the ranking is kept only for a time: a career without an entry that no
+call changed for `abandonedCareerDays` (30 by default) is deleted, whether it ended or not
+([08-tech.md](08-tech.md), the owner's decision of 2026-12-13). Until then the player can come
+back to the summary (the main menu's "continue") and submit it. A submission after that time
+gets the 401 of step 2, as any token of no career does; the game then forgets the token and
+offers a new career.
+
 What it stores, in one transaction, the career's revision update first (`moveCareer`, as in
 CAR-3 and CAR-4), then the entry:
 
