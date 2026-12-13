@@ -146,6 +146,55 @@ describe('the body parser', () => {
   });
 });
 
+describe('the body parser on the admin API', () => {
+  // The parser answers before the routes and their modules do, so the header is set before it.
+  const NO_STORE = 'no-store';
+
+  it('keeps the 400 for malformed JSON out of the caches', async () => {
+    const response = await send(await start(), {
+      method: 'POST',
+      url: '/api/admin/sponsors',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"name": ',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.headers['cache-control']).toBe(NO_STORE);
+  });
+
+  it('keeps the 413 for a body that is too big out of the caches', async () => {
+    const response = await send(await start(), {
+      method: 'POST',
+      url: '/api/admin/sponsors',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ name: 'x'.repeat(20 * 1024) }),
+    });
+
+    expect(response.status).toBe(413);
+    expect(response.headers['cache-control']).toBe(NO_STORE);
+  });
+
+  it('does it for the paths of the admin API only, and for a path that merely starts with the same letters not at all', async () => {
+    const game = await send(await start(), {
+      method: 'POST',
+      url: '/api/probe/echo',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"nickname": ',
+    });
+    const lookalike = await send(await start(), {
+      method: 'POST',
+      url: '/api/administrators',
+      headers: { 'content-type': 'application/json' },
+      payload: '{"nickname": ',
+    });
+
+    expect(game.status).toBe(400);
+    expect(game.headers['cache-control']).toBeUndefined();
+    expect(lookalike.status).toBe(400);
+    expect(lookalike.headers['cache-control']).toBeUndefined();
+  });
+});
+
 describe('toApiError', () => {
   it('has a generic code for a status without one of its own', () => {
     expect(toApiError({ status: 418 })).toMatchObject({
