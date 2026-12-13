@@ -118,12 +118,47 @@ describe('SuperadminBootstrap', () => {
     findFirst.mockResolvedValue(null);
     findUnique.mockResolvedValue({ role: 'admin' });
 
-    const start = bootstrapFor({ production: true, superadmin }).ensure();
+    const start = bootstrapFor({
+      production: true,
+      superadmin,
+    }).onApplicationBootstrap();
 
     await expect(start).rejects.toBeInstanceOf(SuperadminSetupError);
     await expect(start).rejects.toThrow('SUPERADMIN_LOGIN');
     await expect(start).rejects.not.toThrow(superadmin.login);
     expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a login in production when the login of the environment is an admin account: one warning, nothing written, the answer remembered', async () => {
+    findFirst.mockResolvedValue(null);
+    findUnique.mockResolvedValue({ role: 'admin' });
+    const bootstrap = bootstrapFor({ production: true, superadmin });
+
+    await expect(bootstrap.ensure()).resolves.toBeUndefined();
+    await expect(bootstrap.ensure()).resolves.toBeUndefined();
+
+    expect(Logger.prototype.warn).toHaveBeenCalledOnce();
+    expect(Logger.prototype.warn).toHaveBeenCalledWith(
+      expect.stringContaining('SUPERADMIN_LOGIN'),
+    );
+    expect(createMany).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(findFirst).toHaveBeenCalledOnce();
+  });
+
+  it('does not fail a login in production when the start could not reach the database and the login is held by an admin', async () => {
+    findFirst.mockRejectedValueOnce(new Error('connection refused'));
+    findFirst.mockResolvedValue({ id: 'an-id' });
+    findUnique.mockResolvedValue({ role: 'admin' });
+    const bootstrap = bootstrapFor({
+      production: true,
+      superadmin: { ...superadmin, reset: true },
+    });
+
+    await expect(bootstrap.onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(bootstrap.ensure()).resolves.toBeUndefined();
+
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('only warns outside production, and makes no superadmin and no reset', async () => {
