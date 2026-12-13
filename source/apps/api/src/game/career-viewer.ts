@@ -6,6 +6,7 @@ import type { LoadedCareer } from './career-access.js';
 import { careerStateOf } from './career-state.js';
 import { ContentService } from './content.service.js';
 import { GameSettingsService } from './game-settings.service.js';
+import { RankingService } from './ranking.service.js';
 import { renderCareer } from './step-view.js';
 
 /**
@@ -20,6 +21,7 @@ export class CareerViewer {
   constructor(
     private readonly settings: GameSettingsService,
     private readonly content: ContentService,
+    private readonly ranking: RankingService,
   ) {}
 
   /** With `streamerMode` every text of the view is masked. */
@@ -28,10 +30,14 @@ export class CareerViewer {
     streamerMode: boolean,
   ): Promise<CareerView> {
     const { row, held, envelope } = loaded;
-    const [settings, statuses, maskedWords] = await Promise.all([
+    const [settings, statuses, maskedWords, ranking] = await Promise.all([
       this.settings.version(row.settingsVersionId),
       this.content.allStatuses(),
       streamerMode ? this.content.maskedWords() : Promise.resolve(null),
+      // Only the summary shows the ranking entry of the career.
+      envelope.step.kind === 'summary'
+        ? this.ranking.entryOf(row.id)
+        : Promise.resolve(null),
     ]);
     try {
       return renderCareer({
@@ -52,8 +58,7 @@ export class CareerViewer {
         statusCasts: new Map(
           held.map((status) => [status.statusId, status.cast]),
         ),
-        // Ranking entries come with CAR-5.
-        ranking: null,
+        ranking,
         maskedWords,
       });
     } catch (error) {
