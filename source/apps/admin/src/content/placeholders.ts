@@ -5,6 +5,8 @@
 export type PlaceholderRule = 'none' | 'player' | 'full';
 
 const TOKEN = /\{\{([^{}]*)\}\}/g;
+/** The forms of the player's gender, either may be empty: the same shape as the API reads. */
+const GENDER_FORMS = /^gracz:([^|{}]*)\|([^|{}]*)$/;
 
 /** Names of side characters, in the order the texts number them. */
 const SIDE_CHARACTERS = ['Wąsaty_Dzik77', 'KrolowaLodu', 'xXDarkPierogXx'];
@@ -18,7 +20,7 @@ function allowed(token: string, rule: PlaceholderRule): boolean {
     token === 'nazwa' ||
     token === 'nazwa2' ||
     token === 'nazwa3' ||
-    /^gracz:[^|]+\|[^|]+$/.test(token)
+    GENDER_FORMS.test(token)
   );
 }
 
@@ -31,7 +33,8 @@ export function placeholderProblem(
   rule: PlaceholderRule,
 ): string | null {
   for (const [, token = ''] of text.matchAll(TOKEN)) {
-    if (!allowed(token.trim(), rule)) {
+    // The API reads a token as it is, so "{{ gracz }}" is refused there too.
+    if (!allowed(token, rule)) {
       return rule === 'none'
         ? 'W tym polu nie ma zmiennych w nawiasach {{…}}.'
         : `Nieznana zmienna {{${token}}}.${hint(rule)}`;
@@ -56,15 +59,14 @@ function hint(rule: PlaceholderRule): string {
  * shows both ("gotowy/gotowa").
  */
 export function previewText(text: string): string {
-  return text.replace(TOKEN, (_all, raw: string) => {
-    const token = raw.trim();
+  return text.replace(TOKEN, (_all, token: string) => {
     if (token === 'gracz') return EXAMPLE_PLAYER;
     const side = /^nazwa(\d?)$/.exec(token);
     if (side) {
       const index = side[1] === '' ? 0 : Number(side[1]) - 1;
       return SIDE_CHARACTERS[index] ?? SIDE_CHARACTERS[0] ?? token;
     }
-    const forms = /^gracz:([^|]+)\|([^|]+)$/.exec(token);
+    const forms = GENDER_FORMS.exec(token);
     if (forms) return `${forms[1]}/${forms[2]}`;
     return `{{${token}}}`;
   });

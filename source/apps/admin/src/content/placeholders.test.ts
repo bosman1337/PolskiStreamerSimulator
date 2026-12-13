@@ -27,6 +27,24 @@ describe('placeholderProblem', () => {
     );
   });
 
+  it('reads a token as it is, like the API: spaces make it unknown', () => {
+    expect(placeholderProblem('{{ gracz }}', 'player')).toContain(
+      'Nieznana zmienna',
+    );
+    expect(placeholderProblem('{{ nazwa }}', 'full')).toContain(
+      'Nieznana zmienna',
+    );
+  });
+
+  it('lets either form of the gender be empty, as the API does', () => {
+    expect(placeholderProblem('{{gracz:|a}}', 'full')).toBeNull();
+    expect(placeholderProblem('{{gracz:a|}}', 'full')).toBeNull();
+    expect(placeholderProblem('{{gracz:|}}', 'full')).toBeNull();
+    expect(placeholderProblem('{{gracz:a|b|c}}', 'full')).toContain(
+      'Nieznana zmienna',
+    );
+  });
+
   it('allows none in a name', () => {
     expect(placeholderProblem('{{gracz}}', 'none')).toBe(
       'W tym polu nie ma zmiennych w nawiasach {{…}}.',
@@ -51,6 +69,11 @@ describe('previewText', () => {
     expect(previewText('{{nazwa}}, {{nazwa2}}, {{nazwa3}}')).toBe(
       'Wąsaty_Dzik77, KrolowaLodu, xXDarkPierogXx',
     );
+  });
+
+  it('shows an empty form as nothing', () => {
+    expect(previewText('{{gracz:|a}}')).toBe('/a');
+    expect(previewText('{{gracz:a|}}')).toBe('a/');
   });
 
   it('leaves an unknown placeholder as it is', () => {

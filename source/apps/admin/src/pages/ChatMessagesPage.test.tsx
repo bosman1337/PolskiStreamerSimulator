@@ -88,6 +88,51 @@ describe('ChatMessagesPage', () => {
     await expectNoA11yViolations(document.body);
   });
 
+  it('describes the range field with the sentence that says what is wrong', async () => {
+    stub();
+    renderScreen(<ChatMessagesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Dodaj wiadomość' }));
+    const dialog = await screen.findByRole('dialog');
+    await enter(user, within(dialog).getByLabelText(/^Wiadomość/), 'GG');
+    await user.clear(within(dialog).getByLabelText(/^Odklejka, do/));
+    await enter(user, within(dialog).getByLabelText(/^Odklejka, do/), '101');
+    await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
+
+    const field = await within(dialog).findByLabelText(/^Odklejka, do/);
+    await waitFor(() => {
+      expect(field.getAttribute('aria-describedby')).toBeTruthy();
+    });
+    expect(within(dialog).getByText('Liczby muszą być od 0 do 100.').id).toBe(
+      field.getAttribute('aria-describedby'),
+    );
+  });
+
+  it('shows what the API refused in the moment', async () => {
+    stub({
+      'POST /api/admin/chat-messages': () =>
+        Response.json(
+          {
+            statusCode: 400,
+            error: 'validation_failed',
+            message: 'x',
+            details: [{ path: 'moment', message: 'x' }],
+          },
+          { status: 400 },
+        ),
+    });
+    renderScreen(<ChatMessagesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(screen.getByRole('button', { name: 'Dodaj wiadomość' }));
+    const dialog = await screen.findByRole('dialog');
+    await enter(user, within(dialog).getByLabelText(/^Wiadomość/), 'GG');
+    await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
+
+    expect(await within(dialog).findByText('Wybierz moment.')).toBeTruthy();
+  });
+
   it('adds a message with its range and moment', async () => {
     const calls = stub({
       'POST /api/admin/chat-messages': () =>

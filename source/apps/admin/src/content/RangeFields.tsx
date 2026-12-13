@@ -2,6 +2,7 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import type { NumberRange } from '@pss/shared';
+import { useId } from 'react';
 
 /** What is typed in the two fields of a range: kept as text, so a half-typed number is fine. */
 export interface RangeText {
@@ -52,6 +53,8 @@ export function RangeFields({
   problem,
   help,
 }: RangeFieldsProps) {
+  const noteId = useId();
+  const input = { inputMode: 'numeric' as const, 'aria-describedby': noteId };
   return (
     <Stack component="fieldset" spacing={1} sx={{ border: 0, p: 0, m: 0 }}>
       <legend>{label}</legend>
@@ -61,7 +64,7 @@ export function RangeFields({
           value={value.from}
           onChange={(event) => onChange({ ...value, from: event.target.value })}
           error={problem !== null}
-          slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+          slotProps={{ htmlInput: input }}
           required
         />
         <TextField
@@ -69,11 +72,12 @@ export function RangeFields({
           value={value.to}
           onChange={(event) => onChange({ ...value, to: event.target.value })}
           error={problem !== null}
-          slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+          slotProps={{ htmlInput: input }}
           required
         />
       </Stack>
       <Typography
+        id={noteId}
         variant="caption"
         color={problem ? 'error' : 'text.secondary'}
       >

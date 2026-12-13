@@ -20,7 +20,7 @@ import {
 } from '../content/RangeFields';
 import { saveProblem } from '../content/saveProblem';
 import { useSaveItem } from '../content/useContentCalls';
-import { textLength } from '../content/validation';
+import { oneLineProblem, textLength } from '../content/validation';
 
 const PATH = ADMIN_CONTENT_PATHS.chatMessages;
 const MAX = ADMIN_CONTENT_LIMITS.chatTextMaxLength;
@@ -36,7 +36,7 @@ function textProblem(text: string): string | null {
   const length = textLength(text);
   if (length === 0) return 'Wpisz wiadomość.';
   if (length > MAX) return `Za długa: najwyżej ${MAX} znaków.`;
-  return placeholderProblem(text, 'player');
+  return oneLineProblem(text) ?? placeholderProblem(text, 'player');
 }
 
 function ChatMessageForm({
@@ -110,8 +110,6 @@ function ChatMessageForm({
             ? `Tak zobaczy ją gracz: ${preview}`
             : 'Zmienna {{gracz}} wstawia ksywkę gracza.')
         }
-        multiline
-        minRows={2}
         required
       />
       <RangeFields
@@ -129,7 +127,11 @@ function ChatMessageForm({
         label="Moment"
         value={moment}
         onChange={(event) => setMoment(event.target.value as ChatMoment)}
-        helperText="Kiedy wiadomość może się pojawić: zawsze, albo po wyniku rzutu."
+        error={server?.fields['moment'] !== undefined}
+        helperText={
+          server?.fields['moment'] ??
+          'Kiedy wiadomość może się pojawić: zawsze, albo po wyniku rzutu.'
+        }
       >
         {CHAT_MOMENTS.map((value) => (
           <MenuItem key={value} value={value}>
