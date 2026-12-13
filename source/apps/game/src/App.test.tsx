@@ -242,6 +242,43 @@ describe('App: ranking', () => {
   });
 });
 
+describe('App: a table of the ranking that is gone', () => {
+  it('says so and keeps the career, so the menu still leads back to its summary', async () => {
+    returningPlayer('tok-1');
+    routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('summary', 52)),
+      'GET /api/ranking': () =>
+        api.ok({
+          settingsVersion: 3,
+          current: true,
+          rows: [],
+          ownEntryId: null,
+          versions: [3, 2],
+        }),
+      'GET /api/ranking?settingsVersion=2': () => api.error(404, 'not_found'),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(await screen.findByRole('button', { name: 'Ranking' }));
+    await user.selectOptions(
+      await screen.findByLabelText('Tabela'),
+      'Archiwum, wersja ustawień 2',
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Tej tabeli nie ma w rankingu',
+    );
+    await user.click(screen.getByRole('button', { name: 'Wróć do menu' }));
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Wróć do podsumowania kariery',
+      }),
+    ).toBeTruthy();
+    expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('tok-1');
+  });
+});
+
 describe('App: ranking after a submission', () => {
   it('opens the table of the settings version the career played on', async () => {
     returningPlayer('tok-1');
