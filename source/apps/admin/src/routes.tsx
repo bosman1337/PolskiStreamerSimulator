@@ -10,6 +10,7 @@ import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholderPage } from './pages/MessagePage';
 import { PlaceholdersPage } from './pages/PlaceholdersPage';
+import { RankingEntryPage } from './pages/RankingEntryPage';
 import { RankingPage } from './pages/RankingPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -19,6 +20,8 @@ export interface PanelRoute {
   label: string;
   /** Who may open it; the menu shows only these, and the screen checks it again. */
   roles: readonly AdminRole[];
+  /** A screen reached from another one, not from the menu (it has a parameter). */
+  hidden?: boolean;
   element: ReactNode;
 }
 
@@ -75,6 +78,13 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Ranking',
     roles: EVERYONE,
     element: <RankingPage />,
+  },
+  {
+    path: '/ranking/:id',
+    label: 'Wpis rankingu',
+    roles: EVERYONE,
+    hidden: true,
+    element: <RankingEntryPage />,
   },
   { path: '/konto', label: 'Konto', roles: EVERYONE, element: <AccountPage /> },
   {

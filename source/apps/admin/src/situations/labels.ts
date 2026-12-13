@@ -6,7 +6,7 @@ import {
 } from '@pss/shared';
 import { ITEM_LABELS } from '../content/effects';
 
-const TYPE_NAMES: Record<SituationType, string> = {
+export const TYPE_NAMES: Record<SituationType, string> = {
   talking: 'Rozmowa',
   appearance: 'Występ',
   gaming: 'Granie',

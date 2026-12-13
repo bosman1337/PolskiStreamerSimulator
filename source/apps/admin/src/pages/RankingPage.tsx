@@ -2,21 +2,17 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import {
-  ADMIN_RANKING_PATH,
-  type AdminRankingEntry,
-  type AdminRankingPage,
-} from '@pss/shared';
+import type { AdminRankingPage } from '@pss/shared';
 import { useCallback, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
-import { ConfirmDialog } from '../content/ConfirmDialog';
-import { describeFailure } from '../errors';
 import {
   RankingControls,
   type RankingFilters,
 } from '../ranking/RankingControls';
 import { rankingQuery } from '../ranking/query';
 import { RankingTable } from '../ranking/RankingTable';
+import { RemoveEntryDialog } from '../ranking/RemoveEntryDialog';
+import { useModeration } from '../ranking/useModeration';
 import { AsyncView } from '../ui/AsyncView';
 import { useAsync } from '../ui/useAsync';
 
@@ -37,63 +33,23 @@ export function RankingPage() {
     [call, filters, page],
   );
   const { state, reload } = useAsync(load);
-  const [removing, setRemoving] = useState<AdminRankingEntry | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [dialogProblem, setDialogProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const moderation = useModeration({
+    onChanged: (message) => {
+      setNotice(message);
+      reload();
+    },
+    // A 404 on a removal or a restore: the entry, or its whole table, is gone.
+    onGone: () => {
+      setNotice('Tego wpisu już nie ma. Lista została odświeżona.');
+      reload();
+    },
+  });
 
   const change = (next: RankingFilters) => {
     setFilters(next);
     setPage(1);
     setNotice(null);
-    setProblem(null);
-  };
-
-  // A 404 on a removal or a restore: the entry, or its whole table, is gone.
-  const gone = () => {
-    setRemoving(null);
-    setNotice('Tego wpisu już nie ma. Lista została odświeżona.');
-    reload();
-  };
-
-  const remove = async (entry: AdminRankingEntry) => {
-    setBusy(true);
-    setDialogProblem(null);
-    const result = await call<undefined>(`${ADMIN_RANKING_PATH}/${entry.id}`, {
-      method: 'DELETE',
-    });
-    setBusy(false);
-    if (result.ok) {
-      setRemoving(null);
-      setNotice(
-        `Wpis „${entry.nick}” został usunięty z rankingu. Można go przywrócić.`,
-      );
-      reload();
-    } else if (result.code === 'not_found') {
-      gone();
-    } else {
-      setDialogProblem(describeFailure(result));
-    }
-  };
-
-  const restore = async (entry: AdminRankingEntry) => {
-    setBusy(true);
-    setNotice(null);
-    setProblem(null);
-    const result = await call<AdminRankingEntry>(
-      `${ADMIN_RANKING_PATH}/${entry.id}/restore`,
-      { method: 'POST' },
-    );
-    setBusy(false);
-    if (result.ok) {
-      setNotice(`Wpis „${entry.nick}” wrócił do rankingu.`);
-      reload();
-    } else if (result.code === 'not_found') {
-      gone();
-    } else {
-      setProblem(describeFailure(result));
-    }
   };
 
   return (
@@ -106,7 +62,9 @@ export function RankingPage() {
           {notice}
         </Alert>
       )}
-      {problem && <Alert severity="error">{problem}</Alert>}
+      {moderation.problem && (
+        <Alert severity="error">{moderation.problem}</Alert>
+      )}
       {state.kind === 'error' &&
       state.failure.code === 'not_found' &&
       filters.settingsVersion !== undefined ? (
@@ -146,13 +104,15 @@ export function RankingPage() {
               ) : (
                 <RankingTable
                   items={data.items}
-                  busy={busy}
+                  busy={moderation.busy}
                   onRemove={(entry) => {
                     setNotice(null);
-                    setDialogProblem(null);
-                    setRemoving(entry);
+                    moderation.askRemove(entry);
                   }}
-                  onRestore={(entry) => void restore(entry)}
+                  onRestore={(entry) => {
+                    setNotice(null);
+                    void moderation.restore(entry);
+                  }}
                 />
               )}
               <Stack direction="row" spacing={1}>
@@ -173,20 +133,7 @@ export function RankingPage() {
           )}
         </AsyncView>
       )}
-      {removing && (
-        <ConfirmDialog
-          title={`Usunąć wpis „${removing.nick}” z rankingu?`}
-          confirmLabel="Usuń wpis"
-          busy={busy}
-          problem={dialogProblem}
-          onConfirm={() => void remove(removing)}
-          onCancel={() => setRemoving(null)}
-        >
-          Wpis zniknie z tabeli rankingu, a wpisy za nim awansują o jedno
-          miejsce. Kariera i jej dziennik zostają, a wpis można później
-          przywrócić. Gracz zobaczy w podsumowaniu, że wpis usunięto.
-        </ConfirmDialog>
-      )}
+      <RemoveEntryDialog moderation={moderation} />
     </Stack>
   );
 }
