@@ -161,6 +161,31 @@ machine. It is read, decrypted and streamed to the server in one pipe.
 6. A drill is done when a dump from the bucket loaded without errors and `/api/health` of
    the target answered 200.
 
+## Disk space
+
+dev and prod share one disk (38 GB). Every deploy pulls three or four images (about 90 MB to
+300 MB each); before this section existed nothing removed the old ones, 184 images filled
+the disk to 99% and `deploy-dev` failed with `no space left on device`.
+
+- `scripts/prune-images.sh` (installed in `/srv/pss/scripts/`) removes old `ghcr.io/bosman1337/pss-*`
+  images. It always keeps: images of existing containers, the `PSS_TAG` of both stacks (at
+  the start of a deploy this is the version that runs now, i.e. the rollback target) and
+  the 3 newest tags of each image. It never touches volumes, backups, the build cache or
+  dangling `<none>` images (they cannot be told from other applications on the disk).
+  `--dry-run` lists what it would remove.
+- It runs daily at 04:15 (cron of `pss-deploy`, log `/srv/pss/backups/prune.log`) and at
+  the start of every deploy when less than 5 GB is free (`deploy-stack.sh`).
+- `scripts/disk-check.sh` runs hourly at :07 (log `/srv/pss/backups/disk.log`) and pings the
+  healthchecks.io check `pss-disk` (period 1 hour, grace 1 hour). At 80% or more it pings
+  `/fail`, and healthchecks.io sends the alert mail; a missing ping is also an alert. The ping
+  address is in `/srv/pss/offsite/disk.env` (600, secret, same format as `prod.env`).
+- Install or update the scripts by hand (they are not uploaded by the deploy):
+  `sudo install -o root -g pss-deploy -m 750 scripts/prune-images.sh /srv/pss/scripts/`
+  (same for `disk-check.sh`).
+- When the disk is full anyway: `sudo -u pss-deploy -H /srv/pss/scripts/prune-images.sh`, then
+  `df -h /`, then rerun the failed workflow (a `deploy-dev` of an older commit is skipped
+  when `develop` has moved on; push or wait for the newest one).
+
 ## Superadmin password and secrets
 
 Secrets live only in `.env` files on the server (mode 600), never in Git, tickets or logs.

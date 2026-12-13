@@ -150,6 +150,12 @@ log "API image running now: ${previous_image}"
 # otherwise its image would only be fetched later by `run`, also with --no-pull.
 migrate_pull=()
 if [ "$pull" -eq 1 ]; then
+  # A disk with less than 5 GB free would fail the pull ("no space left on device"):
+  # remove old images first (the server-installed script keeps what runs and what a
+  # rollback needs). Its failure never stops the deploy.
+  if [ -x /srv/pss/scripts/prune-images.sh ]; then
+    /srv/pss/scripts/prune-images.sh --min-free-gb 5 < /dev/null || log "image cleanup failed, going on"
+  fi
   log "1/4 pulling images"
   compose --profile migrate pull || { fail "pull failed"; exit 1; }
 else
