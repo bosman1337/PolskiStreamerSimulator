@@ -212,7 +212,7 @@ describe('the equipment', () => {
   });
 
   it('keeps every number inside its bounds', () => {
-    expect(problemsOf(withEquipment({ maxLevel: 11 }))).toContain(
+    expect(problemsOf(withEquipment({ maxLevel: 6 }))).toContain(
       'equipment.maxLevel',
     );
     expect(
@@ -221,6 +221,48 @@ describe('the equipment', () => {
     expect(
       problemsOf(withEquipment({ upgradePrices: [500, 1500, 4000, -1] })),
     ).toEqual(['equipment.upgradePrices.3']);
+  });
+});
+
+describe('the highest equipment level', () => {
+  it('is 5: a sixth level is refused for the highest level, the prices, the modifiers and a start', () => {
+    const six = withEquipment({
+      maxLevel: 6,
+      upgradePrices: [500, 1500, 4000, 10000, 20000],
+      rollModifiers: [0, 1, 2, 3, 4, 5],
+    });
+
+    expect(problemsOf(six)).toEqual([
+      'equipment.maxLevel',
+      'equipment.rollModifiers',
+    ]);
+    // The level is out of its bounds, and above the highest level as well: one path, twice.
+    expect(
+      new Set(
+        problemsOf(
+          withPoints((index) =>
+            index === 2
+              ? {
+                  equipment: {
+                    microphone: 6,
+                    camera: 1,
+                    computer: 1,
+                    monitor: 1,
+                  },
+                }
+              : {},
+          ),
+        ),
+      ),
+    ).toEqual(new Set(['startingPoints.2.equipment.microphone']));
+  });
+
+  it('lets the highest level 5 pass, with a start at level 5 on every item', () => {
+    const five = withPoints(() => ({
+      equipment: { microphone: 5, camera: 5, computer: 5, monitor: 5 },
+    }));
+
+    expect(problemsOf(five)).toEqual([]);
   });
 });
 

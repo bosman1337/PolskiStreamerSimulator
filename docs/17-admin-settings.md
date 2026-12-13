@@ -112,7 +112,7 @@ points. It is one line, holds no control character and no invisible format chara
 | `baseGrowthMinimum` | 0–`SUBSCRIPTIONS_MAX` |
 | `startingOdklejka` | `ODKLEJKA_MIN`–`ODKLEJKA_MAX` |
 | `sponsorIntervalWeeks`, `sponsorDurationWeeks`, `statusOfferRetryWeeks` | 1–520 (`maxWeeks`) |
-| `equipment.maxLevel` | 1–10 (`maxEquipmentLevel`) |
+| `equipment.maxLevel` | 1–5 (`maxEquipmentLevel`): the levels of `04-events.md`, the same as the database holds |
 | `equipment.upgradePrices` | Exactly `maxLevel − 1` entries, each 0–`MONEY_MAX` |
 | `equipment.rollModifiers` | Exactly `maxLevel` entries, each −20 to 20 (`maxRollModifier`) |
 | `startingPoints` | 1–10 entries (`maxStartingPoints`) |

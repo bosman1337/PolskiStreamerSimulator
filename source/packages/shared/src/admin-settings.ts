@@ -38,8 +38,12 @@ export const ADMIN_SETTINGS_PATHS = {
 export const ADMIN_SETTINGS_LIMITS = {
   /** The career length, and every other count of weeks. */
   maxWeeks: 520,
-  /** The highest equipment level, `equipment.maxLevel`. */
-  maxEquipmentLevel: 10,
+  /**
+   * The highest equipment level, `equipment.maxLevel`. Five, as docs/04-events.md says and as the
+   * database holds it (the columns of the careers and of the ranking entries check levels 1 to 5):
+   * a higher one would be saved here and fail when a career starts.
+   */
+  maxEquipmentLevel: 5,
   /** A roll modifier, in either direction. */
   maxRollModifier: 20,
   /** Starting points of one version. */

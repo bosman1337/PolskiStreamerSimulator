@@ -42,7 +42,8 @@ describe('admin settings contract', () => {
   it('lets the defaults of docs/03 and docs/10 pass every bound', () => {
     const limits = ADMIN_SETTINGS_LIMITS;
     expect(limits.maxWeeks).toBeGreaterThanOrEqual(52);
-    expect(limits.maxEquipmentLevel).toBeGreaterThanOrEqual(5);
+    // Exactly 5: the levels of docs/04-events.md, which the database checks (CHECK 1 to 5).
+    expect(limits.maxEquipmentLevel).toBe(5);
     expect(limits.maxRollModifier).toBeGreaterThanOrEqual(4);
     expect(limits.maxStartingPoints).toBeGreaterThanOrEqual(3);
     expect(limits.maxScoreMultiplierPercent).toBeGreaterThanOrEqual(200);
