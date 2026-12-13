@@ -1,4 +1,8 @@
-import type { GameplaySettings, GameplaySettingsVersion } from '@pss/shared';
+import type {
+  AdminOtherSettings,
+  GameplaySettings,
+  GameplaySettingsVersion,
+} from '@pss/shared';
 
 /** The defaults the game ships with (docs/03-stats-and-dice.md, docs/05-career.md). */
 export const SETTINGS: GameplaySettings = {
@@ -52,3 +56,20 @@ export function versionOf(
     createdBy,
   };
 }
+
+/** The other settings as the game ships with them (docs/10-admin-panel.md). */
+export const OTHER: AdminOtherSettings = {
+  settings: {
+    supportLink: null,
+    thresholdPresets: [
+      { id: 'easy', name: 'Łatwy', threshold: 8 },
+      { id: 'medium', name: 'Średni', threshold: 12 },
+    ],
+    rankingSize: 100,
+    nicknameMinLength: 3,
+    nicknameMaxLength: 20,
+    abandonedCareerDays: 30,
+  },
+  updatedAt: '2026-12-12T10:00:00Z',
+  updatedBy: 'system',
+};

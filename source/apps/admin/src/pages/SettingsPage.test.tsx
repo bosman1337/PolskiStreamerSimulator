@@ -4,12 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
 import { expectNoA11yViolations } from '../test/axe';
 import { enter, renderScreen } from '../test/render-screen';
-import { SETTINGS, versionOf } from '../test/settings';
+import { OTHER, SETTINGS, versionOf } from '../test/settings';
 import { SettingsPage } from './SettingsPage';
 
 const CURRENT = 'GET /api/admin/settings/gameplay';
 const VERSIONS = 'GET /api/admin/settings/gameplay/versions';
 const SAVE = 'POST /api/admin/settings/gameplay';
+const OTHER_GET = 'GET /api/admin/settings/other';
 
 const OLD = { ...SETTINGS, careerLengthWeeks: 40 };
 
@@ -32,6 +33,7 @@ function stub(extra: Parameters<typeof stubApi>[0] = {}) {
       Response.json({
         items: [versionOf(2), versionOf(1, OLD, 'root')],
       }),
+    [OTHER_GET]: () => Response.json(OTHER),
     ...extra,
   });
 }
