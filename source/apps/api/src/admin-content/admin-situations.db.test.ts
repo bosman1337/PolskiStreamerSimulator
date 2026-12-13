@@ -350,6 +350,32 @@ describe('who may call the situations API', () => {
     const unauthorized = await call('GET', SITUATIONS);
     expect(unauthorized.headers['cache-control']).toBe('no-store');
   });
+
+  it('keeps the refusals of the body parser out of the caches too', async () => {
+    const malformed = await send(app, {
+      method: 'POST',
+      url: SITUATIONS,
+      headers: { cookie: owner, 'content-type': 'application/json' },
+      payload: '{"internalTitle": ',
+      remoteAddress: nextAddress(),
+    });
+    expect(malformed.status).toBe(400);
+    expect(malformed.headers['cache-control']).toBe('no-store');
+
+    const tooBig = await api().post(
+      SITUATIONS,
+      body({ text: 'a'.repeat(70_000) }),
+    );
+    expect(tooBig.status).toBe(413);
+    expect(tooBig.headers['cache-control']).toBe('no-store');
+
+    const elsewhere = await call('POST', SPONSORS, {
+      cookie: owner,
+      body: { description: 'a'.repeat(20_000) },
+    });
+    expect(elsewhere.status).toBe(413);
+    expect(elsewhere.headers['cache-control']).toBe('no-store');
+  });
 });
 
 describe('adding and reading a situation', () => {

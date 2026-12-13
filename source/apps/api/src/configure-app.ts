@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ADMIN_SITUATIONS_PATH, ADMIN_SITUATION_LIMITS } from '@pss/shared';
 import type { Express, Request } from 'express';
+import { noStore } from './admin-content/content-http.js';
 import type { AccessLogEntry } from './logging/json-logger.js';
 import { requestContext } from './logging/request-context.js';
 import type { TrustProxy } from './trust-proxy.js';
@@ -43,6 +44,11 @@ export function configureApp<T extends INestApplication>(
 
   // First, so every answer has a request id, even one that is refused by the body parser.
   app.use(requestContext(options.accessLog));
+
+  // Every answer of the admin API is private to the admin: no cache keeps it. It is set here, before
+  // the body parsers, so that their refusals (400, 413) have it too; the modules of the content and
+  // of the settings set it for their routes as well.
+  app.use('/api/admin', noStore);
 
   const origins = options.allowedOrigins ?? [];
   if (origins.length > 0) {
