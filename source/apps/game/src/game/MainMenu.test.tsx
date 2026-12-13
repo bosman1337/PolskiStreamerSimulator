@@ -76,6 +76,24 @@ describe('MainMenu', () => {
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
 
+  it('goes back to the summary of a career that has ended, which the server still keeps', async () => {
+    window.localStorage.setItem(CAREER_TOKEN_KEY, 'tok-1');
+    routeFetch({
+      'GET /api/careers/current': () => api.ok(careerAt('summary', 52)),
+    });
+    const { ui, onContinue } = setup();
+    render(ui);
+
+    await userEvent.setup({ delay: null }).click(
+      await screen.findByRole('button', {
+        name: 'Wróć do podsumowania kariery',
+      }),
+    );
+
+    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Kontynuuj/ })).toBeNull();
+  });
+
   it('opens the ranking', async () => {
     stubFetch(() => Promise.reject(new TypeError('x')));
     const { ui, onRanking } = setup();
