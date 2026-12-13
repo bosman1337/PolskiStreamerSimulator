@@ -38,6 +38,8 @@ export interface ContentItem {
 export interface RowOutcome {
   changed: (text: string) => void;
   problem: (text: string) => void;
+  /** Opens the form with this row as the start of a new item. */
+  copy: () => void;
 }
 
 export interface ContentColumn<Item> {
@@ -49,6 +51,8 @@ export interface ContentColumn<Item> {
 export interface ContentFormProps<Item> {
   /** The item being edited; null when a new one is added. */
   item: Item | null;
+  /** The form starts from `item` but adds a new item (a duplicate). */
+  copy?: boolean;
   /** The API accepted the item: the screen reloads the list and closes the form. */
   onSaved: (notice?: Notice) => void;
   onClose: () => void;
@@ -90,7 +94,8 @@ export interface ContentScreenProps<Item extends ContentItem> {
   renderForm?: (props: ContentFormProps<Item>) => ReactNode;
 }
 
-type Editing<Item> = { kind: 'closed' } | { kind: 'form'; item: Item | null };
+type Editing<Item> =
+  { kind: 'closed' } | { kind: 'form'; item: Item | null; copy: boolean };
 
 /**
  * The one screen every kind of content shares: a searchable table with add, edit and
@@ -127,7 +132,7 @@ export function ContentScreen<Item extends ContentItem>(
                   variant="contained"
                   onClick={() => {
                     setNotice(null);
-                    setEditing({ kind: 'form', item: null });
+                    setEditing({ kind: 'form', item: null, copy: false });
                   }}
                 >
                   {props.addLabel}
@@ -142,9 +147,9 @@ export function ContentScreen<Item extends ContentItem>(
             <ContentTable
               {...props}
               items={items}
-              onEdit={(item) => {
+              onEdit={(item, copy) => {
                 setNotice(null);
-                setEditing({ kind: 'form', item });
+                setEditing({ kind: 'form', item, copy });
               }}
               onChanged={(text) => {
                 setNotice({ text, severity: 'success' });
@@ -159,6 +164,7 @@ export function ContentScreen<Item extends ContentItem>(
       {editing.kind === 'form' &&
         props.renderForm?.({
           item: editing.item,
+          copy: editing.copy,
           onSaved: (saved) => {
             setNotice(saved ?? { text: 'Zapisano.', severity: 'success' });
             setEditing({ kind: 'closed' });
@@ -191,7 +197,7 @@ function ContentTable<Item extends ContentItem>({
   onProblem,
 }: ContentScreenProps<Item> & {
   items: Item[];
-  onEdit: (item: Item) => void;
+  onEdit: (item: Item, copy: boolean) => void;
   onChanged: (notice: string) => void;
   onProblem: (notice: string) => void;
 }) {
@@ -322,7 +328,7 @@ function ContentTable<Item extends ContentItem>({
                         <Button
                           size="small"
                           aria-label={`Edytuj ${describe(item)}`}
-                          onClick={() => onEdit(item)}
+                          onClick={() => onEdit(item, false)}
                         >
                           Edytuj
                         </Button>
@@ -330,6 +336,7 @@ function ContentTable<Item extends ContentItem>({
                       {rowActions?.(item, {
                         changed: onChanged,
                         problem: onProblem,
+                        copy: () => onEdit(item, true),
                       })}
                       {hiding?.isHidden(item) ? (
                         <Button

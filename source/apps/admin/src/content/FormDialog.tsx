@@ -16,7 +16,7 @@ interface FormDialogProps {
   problem: string | null;
   onSubmit: () => void;
   onClose: () => void;
-  maxWidth?: 'sm' | 'md';
+  maxWidth?: 'sm' | 'md' | 'lg';
 }
 
 /**

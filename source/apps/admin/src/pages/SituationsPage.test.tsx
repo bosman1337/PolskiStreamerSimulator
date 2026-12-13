@@ -40,6 +40,7 @@ function situation(over: Record<string, unknown>) {
     requiredStatusId: null,
     priority: false,
     hidden: false,
+    updatedByLogin: 'anna',
     ...STAMP,
     ...over,
   };
@@ -111,10 +112,9 @@ describe('SituationsPage: the list', () => {
     expect(within(row).getByText('Tak')).toBeTruthy();
     expect(within(row).getByText('Widoczna')).toBeTruthy();
     expect(within(table).queryByText('Stara afera')).toBeNull();
-    // Nothing tells who changed a situation yet, so there is no column for it.
-    expect(within(table).queryByText('Zmienił')).toBeNull();
-    // Without a form there is nothing to add or edit with yet.
-    expect(screen.queryByRole('button', { name: /Dodaj/ })).toBeNull();
+    expect(within(table).getByText('Zmienił')).toBeTruthy();
+    expect(within(row).getByText('anna')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dodaj sytuację' })).toBeTruthy();
     await expectNoA11yViolations(document.body);
 
     await setup().click(

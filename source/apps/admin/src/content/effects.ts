@@ -1,8 +1,10 @@
 import {
   ADMIN_CONTENT_LIMITS,
+  ADMIN_SETTINGS_LIMITS,
   type Effect,
   type EffectKind,
   type EquipmentItem,
+  type OutcomeEffect,
   type WeeklyEffect,
 } from '@pss/shared';
 import { plural } from '../text';
@@ -63,14 +65,26 @@ export interface EffectDraft {
   minimum: string;
   item: EquipmentItem;
   statusId: string;
+  /** Only for the weekly kinds of an outcome: how many weekly settlements they take part in. */
+  weeks: string;
 }
 
 export function emptyDraft(kind: EffectKind): EffectDraft {
-  return { kind, value: '', minimum: '', item: 'microphone', statusId: '' };
+  return {
+    kind,
+    value: '',
+    minimum: '',
+    item: 'microphone',
+    statusId: '',
+    weeks: '',
+  };
 }
 
-export function draftFromEffect(effect: Effect): EffectDraft {
-  const draft = emptyDraft(effect.kind);
+export function draftFromEffect(effect: Effect | OutcomeEffect): EffectDraft {
+  const draft = {
+    ...emptyDraft(effect.kind),
+    weeks: 'weeks' in effect ? String(effect.weeks) : '',
+  };
   switch (effect.kind) {
     case 'money':
     case 'subscriptions':
@@ -170,14 +184,73 @@ export function effectFromDraft(
   }
 }
 
+const { maxWeeks } = ADMIN_SETTINGS_LIMITS;
+
+/**
+ * The effect of an outcome the draft describes, or what is wrong with it: the same as an
+ * effect, and the weekly kinds also say for how many weeks they last.
+ */
+export function outcomeEffectFromDraft(
+  draft: EffectDraft,
+): { effect: OutcomeEffect } | { problem: string } {
+  const checked = effectFromDraft(draft);
+  if ('problem' in checked) return checked;
+  const { effect } = checked;
+  if (effect.kind !== 'growth' && effect.kind !== 'weeklyPayment') {
+    return { effect };
+  }
+  const weeks = Number(draft.weeks);
+  if (
+    draft.weeks.trim() === '' ||
+    !Number.isInteger(weeks) ||
+    weeks < 1 ||
+    weeks > maxWeeks
+  ) {
+    return {
+      problem: `Wpisz liczbę tygodni jako liczbę całkowitą od 1 do ${maxWeeks}.`,
+    };
+  }
+  return { effect: { ...effect, weeks } };
+}
+
+/** Whether an effect is a loss for the player (docs/21-admin-situations.md, "A negative effect"). */
+export function isNegativeEffect(effect: Effect): boolean {
+  switch (effect.kind) {
+    case 'money':
+    case 'subscriptions':
+    case 'weeklyPayment':
+      return effect.amount < 0;
+    case 'subscriptionsPercent':
+    case 'growth':
+      return effect.percent < 0;
+    case 'equipment':
+      return effect.levels < 0;
+    case 'endCareer':
+      return true;
+    case 'odklejka': // neither a gain nor a loss (docs/03-stats-and-dice.md)
+    case 'grantStatus':
+      return false;
+  }
+}
+
 function signed(value: number): string {
   return value > 0 ? `+${value}` : `\u2212${Math.abs(value)}`;
 }
 
 /** An effect in a sentence, the way the game shows it: "+300 zł co tydzień". */
 export function describeEffect(
-  effect: Effect,
+  effect: Effect | OutcomeEffect,
   statusName: (id: string) => string = () => 'wybrany status',
+): string {
+  const text = describeKind(effect, statusName);
+  return 'weeks' in effect
+    ? `${text} przez ${effect.weeks} ${plural(effect.weeks, 'tydzień', 'tygodnie', 'tygodni')}`
+    : text;
+}
+
+function describeKind(
+  effect: Effect,
+  statusName: (id: string) => string,
 ): string {
   switch (effect.kind) {
     case 'money':
@@ -212,7 +285,19 @@ export function describeEffect(
 export function effectsFromDrafts(
   drafts: readonly EffectDraft[],
 ): { effects: Effect[] } | { problems: (string | null)[] } {
-  const results = drafts.map(effectFromDraft);
+  return collect(drafts.map(effectFromDraft));
+}
+
+/** The same for the effects of an outcome, whose weekly kinds carry their weeks. */
+export function outcomeEffectsFromDrafts(
+  drafts: readonly EffectDraft[],
+): { effects: OutcomeEffect[] } | { problems: (string | null)[] } {
+  return collect(drafts.map(outcomeEffectFromDraft));
+}
+
+function collect<E>(
+  results: ({ effect: E } | { problem: string })[],
+): { effects: E[] } | { problems: (string | null)[] } {
   if (results.every((result) => 'effect' in result)) {
     return {
       effects: results.flatMap((result) =>

@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
 import { expectNoA11yViolations } from '../test/axe';
 import { ME, enter, renderScreen } from '../test/render-screen';
-import { SponsorsPage, statusOptions } from './SponsorsPage';
+import { statusOptions } from '../content/StatusesLoad';
+import { SponsorsPage } from './SponsorsPage';
 
 const STAMP = {
   createdAt: '2026-01-01T00:00:00Z',

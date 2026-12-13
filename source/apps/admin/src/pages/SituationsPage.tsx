@@ -3,12 +3,14 @@ import {
   type AdminSituationSummary,
   type NumberRange,
 } from '@pss/shared';
+import Button from '@mui/material/Button';
 import { useMemo, useState } from 'react';
 import { ContentScreen } from '../content/ContentScreen';
 import { StatusesWarning, useStatuses } from '../content/StatusesLoad';
 import { EnabledSwitch } from '../situations/EnabledSwitch';
 import { keepSituation, NO_FILTER } from '../situations/filters';
 import { SituationFilters } from '../situations/SituationFilters';
+import { SituationForm } from '../situations/SituationForm';
 
 const range = ({ from, to }: NumberRange) => `${from} do ${to}`;
 
@@ -35,7 +37,6 @@ export function SituationsPage() {
         addLabel="Dodaj sytuację"
         searchLabel="Szukaj sytuacji po tytule"
         emptyText="Lista jest pusta. Nie ma jeszcze żadnej sytuacji."
-        author={false}
         columns={[
           { header: 'Tytuł', render: ({ title }) => title },
           { header: 'Odklejka', render: ({ odklejka }) => range(odklejka) },
@@ -76,8 +77,18 @@ export function SituationsPage() {
           keep,
         }}
         rowActions={(item, outcome) => (
-          <EnabledSwitch item={item} outcome={outcome} />
+          <>
+            <Button
+              size="small"
+              aria-label={`Duplikuj sytuację „${item.title}”`}
+              onClick={outcome.copy}
+            >
+              Duplikuj
+            </Button>
+            <EnabledSwitch item={item} outcome={outcome} />
+          </>
         )}
+        renderForm={(props) => <SituationForm {...props} statuses={statuses} />}
       />
     </>
   );

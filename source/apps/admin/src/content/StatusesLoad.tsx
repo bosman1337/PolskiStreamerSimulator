@@ -1,6 +1,7 @@
 import { ADMIN_CONTENT_PATHS, type AdminStatus } from '@pss/shared';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import type { StatusOption } from './EffectsEditor';
 import { useContentList } from './useContentCalls';
 
 const NONE: AdminStatus[] = [];
@@ -41,4 +42,25 @@ export function StatusesWarning({
       Nie udało się wczytać statusów, więc {consequence}
     </Alert>
   );
+}
+
+/**
+ * The statuses an effect may grant: the visible ones, and the hidden ones a sponsor
+ * already names (the API lets them stay, so the editor must not lose them). A name that
+ * is not in the list, e.g. while it is still loading, is a status that is not known.
+ */
+export function statusOptions(
+  statuses: readonly AdminStatus[],
+  named: readonly string[],
+): StatusOption[] {
+  const options = statuses
+    .filter(({ hidden, id }) => !hidden || named.includes(id))
+    .map(({ id, name, hidden }) => ({
+      id,
+      name: hidden ? `${name} (ukryty)` : name,
+    }));
+  const missing = [...new Set(named)]
+    .filter((id) => !statuses.some((status) => status.id === id))
+    .map((id) => ({ id, name: 'Nieznany status' }));
+  return [...options, ...missing];
 }

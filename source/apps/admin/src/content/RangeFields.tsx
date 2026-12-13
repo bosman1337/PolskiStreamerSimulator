@@ -20,6 +20,7 @@ export function rangeToText(range: NumberRange | undefined): RangeText {
 export function parseRange(
   text: RangeText,
   max = 100,
+  min = 0,
 ): { range: NumberRange } | { problem: string } {
   const from = Number(text.from);
   const to = Number(text.to);
@@ -28,8 +29,8 @@ export function parseRange(
   if (!whole(text.from, from) || !whole(text.to, to)) {
     return { problem: 'Wpisz liczby całkowite w obu polach.' };
   }
-  if (from < 0 || to > max) {
-    return { problem: `Liczby muszą być od 0 do ${max}.` };
+  if (from < min || to > max) {
+    return { problem: `Liczby muszą być od ${min} do ${max}.` };
   }
   if (from > to) {
     return { problem: 'Początek nie może być większy od końca.' };

@@ -11,6 +11,7 @@ import {
   EFFECT_KIND_LABELS,
   emptyDraft,
   ITEM_LABELS,
+  outcomeEffectFromDraft,
   type EffectDraft,
 } from './effects';
 
@@ -35,6 +36,8 @@ interface EffectsEditorProps {
   listProblem?: string | null;
   max: number;
   emptyText: string;
+  /** The weekly kinds of an outcome say for how many weeks they last. */
+  withWeeks?: boolean;
 }
 
 const VALUE_LABELS: Partial<Record<EffectKind, string>> = {
@@ -63,6 +66,7 @@ export function EffectsEditor({
   listProblem = null,
   max,
   emptyText,
+  withWeeks = false,
 }: EffectsEditorProps) {
   const update = (index: number, next: EffectDraft) =>
     onChange(drafts.map((draft, at) => (at === index ? next : draft)));
@@ -81,7 +85,9 @@ export function EffectsEditor({
         <Typography color="text.secondary">{emptyText}</Typography>
       )}
       {drafts.map((draft, index) => {
-        const checked = effectFromDraft(draft);
+        const checked = (withWeeks ? outcomeEffectFromDraft : effectFromDraft)(
+          draft,
+        );
         const problem = problems[index];
         return (
           <Stack
@@ -111,6 +117,7 @@ export function EffectsEditor({
               onChange={(next) => update(index, next)}
               statuses={statuses}
               invalid={Boolean(problem)}
+              withWeeks={withWeeks}
             />
             {problem ? (
               <Typography variant="caption" color="error" role="alert">
@@ -151,11 +158,13 @@ function EffectFields({
   onChange,
   statuses,
   invalid,
+  withWeeks,
 }: {
   draft: EffectDraft;
   onChange: (draft: EffectDraft) => void;
   statuses: readonly StatusOption[];
   invalid: boolean;
+  withWeeks: boolean;
 }) {
   if (draft.kind === 'endCareer') {
     return (
@@ -225,6 +234,19 @@ function EffectFields({
           slotProps={{ htmlInput: { inputMode: 'numeric' } }}
         />
       )}
+      {withWeeks &&
+        (draft.kind === 'growth' || draft.kind === 'weeklyPayment') && (
+          <TextField
+            label="Liczba tygodni"
+            value={draft.weeks}
+            onChange={(event) =>
+              onChange({ ...draft, weeks: event.target.value })
+            }
+            error={invalid}
+            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+            required
+          />
+        )}
     </Stack>
   );
 }
