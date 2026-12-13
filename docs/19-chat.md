@@ -101,7 +101,8 @@ from this each time.
 The chat is decoration with no effect on play ([10-admin-panel.md](10-admin-panel.md)), so a fault
 of its content never stops the step: **the first fault ends the chat of that step**. The lines
 drawn before it stay, no more chat draw is made (so the order of the draws is still fixed), the
-step is stored as usual and the call answers 200 with fewer lines, or none. The API logs a `warn`
+step is stored as usual and the call answers as usual (201 for the start of a career, 200 for the other calls) with fewer
+lines, or none. The API logs a `warn`
 naming the content, never the nickname of the player or a nickname at all:
 
 - `chat message <id>`: the drawn message holds a placeholder other than the nickname of the
@@ -128,6 +129,7 @@ whole. This differs from the other texts of a step, whose fault is a 503 with no
   not change the step; a step stored without the field reads as `chat: []`.
 - Streamer mode: a listed word in a message and in a viewer name is masked on the request that asks
   for it and not on the one that does not, for the same step.
-- A message with a placeholder it must not have, and a generator that finds no name: 200, the lines
+- A message with a placeholder it must not have, and a generator that finds no name: the usual
+  answer (201 for the start of a career, 200 for the other calls), the lines
   drawn before stay, no more chat draw is made, a `warn` in the log that names the content and
   not the nickname, and the step is stored.

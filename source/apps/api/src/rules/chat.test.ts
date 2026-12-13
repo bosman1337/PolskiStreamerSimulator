@@ -115,9 +115,10 @@ describe('drawChat', () => {
   it('draws at most as many lines as a step shows, each message once, in the order drawn', () => {
     expect(CHAT_LINES_PER_STEP).toBe(3);
     // The message among 5, its name (beginning, ending, no number); then among 4, among 3.
-    const { lines, fault, random } = draw(pool, [
-      1, 0, 0, 26, 0, 1, 1, 26, 1, 2, 2, 26,
-    ]);
+    const { lines, fault, random } = draw(
+      pool,
+      [1, 0, 0, 26, 0, 1, 1, 26, 1, 2, 2, 26],
+    );
 
     expect(fault).toBeNull();
     expect(lines).toEqual([
@@ -218,10 +219,7 @@ describe('drawChat', () => {
   });
 
   it('ends the chat, naming the message, when it holds a placeholder that does not exist', () => {
-    const { lines, fault } = draw(
-      [message('m7', { text: '{{nazwa4}}' })],
-      [0],
-    );
+    const { lines, fault } = draw([message('m7', { text: '{{nazwa4}}' })], [0]);
 
     expect(lines).toEqual([]);
     expect(fault).toBe('chat message m7: unknown placeholder {{nazwa4}}');
@@ -264,14 +262,7 @@ describe('drawChat', () => {
     // cannot be given a name: A_B is taken, 20 candidates are all A_B.
     const { lines, fault } = draw(
       [message('a'), message('b')],
-      [
-        0,
-        0,
-        0,
-        26,
-        0,
-        ...(Array(20).fill([0, 0, 26]) as number[][]).flat(),
-      ],
+      [0, 0, 0, 26, 0, ...(Array(20).fill([0, 0, 26]) as number[][]).flat()],
       { phrases: only },
     );
 
