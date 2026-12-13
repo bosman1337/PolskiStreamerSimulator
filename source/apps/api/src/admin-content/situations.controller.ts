@@ -16,7 +16,11 @@ import type {
   AdminSituationInput,
   AdminSituationSummary,
 } from '@pss/shared';
-import { AdminRoute } from '../admin/index.js';
+import {
+  AdminRoute,
+  CurrentAdmin,
+  type AuthenticatedAdmin,
+} from '../admin/index.js';
 import { ContentIdPipe } from './content-http.js';
 import { situationEnabledPipe, situationPipe } from './situations.schemas.js';
 import { SituationsService } from './situations.service.js';
@@ -40,38 +44,45 @@ export class SituationsController {
   @Post()
   create(
     @Body(situationPipe) body: AdminSituationInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminSituation> {
-    return this.situations.create(body);
+    return this.situations.create(body, admin.login);
   }
 
   @Put(':id')
   update(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(situationPipe) body: AdminSituationInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminSituation> {
-    return this.situations.update(id, body);
+    return this.situations.update(id, body, admin.login);
   }
 
   @Put(':id/enabled')
   setEnabled(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(situationEnabledPipe) body: AdminSituationEnabledRequest,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminSituation> {
-    return this.situations.setEnabled(id, body.enabled);
+    return this.situations.setEnabled(id, body.enabled, admin.login);
   }
 
   /** Hides the situation. */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  hide(@Param('id', new ContentIdPipe()) id: string): Promise<void> {
-    return this.situations.hide(id);
+  hide(
+    @Param('id', new ContentIdPipe()) id: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+  ): Promise<void> {
+    return this.situations.hide(id, admin.login);
   }
 
   @Post(':id/restore')
   @HttpCode(HttpStatus.OK)
   restore(
     @Param('id', new ContentIdPipe()) id: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminSituation> {
-    return this.situations.restore(id);
+    return this.situations.restore(id, admin.login);
   }
 }
