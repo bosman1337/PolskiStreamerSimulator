@@ -315,6 +315,7 @@ describe('the panel', () => {
       'Statusy',
       'Sponsorzy',
       'Zakazane słowa',
+      'Zmienne w tekstach',
       'Konto',
     ]);
     expect(screen.getByText('ala (administrator)')).toBeTruthy();
@@ -342,6 +343,7 @@ describe('the panel', () => {
       'Statusy',
       'Sponsorzy',
       'Zakazane słowa',
+      'Zmienne w tekstach',
       'Konto',
       'Administratorzy',
       'Ustawienia gry',

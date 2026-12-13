@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { placeholderProblem, previewText } from './placeholders';
+import {
+  formsProblem,
+  formsToken,
+  insertText,
+  PLACEHOLDERS,
+  placeholderProblem,
+  placeholdersFor,
+  previewText,
+} from './placeholders';
 
 describe('placeholderProblem', () => {
   it('lets through a text without placeholders, whatever the rule', () => {
@@ -79,5 +87,70 @@ describe('previewText', () => {
   it('leaves an unknown placeholder as it is', () => {
     expect(previewText('{{cokolwiek}}')).toBe('{{cokolwiek}}');
     expect(previewText('{{nazwa9}}')).toBe('Wąsaty_Dzik77');
+  });
+});
+
+describe('previewText by gender', () => {
+  it('picks the form of the given gender', () => {
+    expect(previewText('Był{{gracz:eś|aś}}', 'male')).toBe('Byłeś');
+    expect(previewText('Był{{gracz:eś|aś}}', 'female')).toBe('Byłaś');
+    expect(previewText('Zrobił{{gracz:|a}}', 'male')).toBe('Zrobił');
+  });
+});
+
+describe('placeholdersFor', () => {
+  it('offers nothing to a name, the player to a chat message, all to a description', () => {
+    expect(placeholdersFor('none')).toEqual([]);
+    expect(placeholdersFor('player').map((info) => info.token)).toEqual([
+      '{{gracz}}',
+    ]);
+    expect(placeholdersFor('full')).toHaveLength(5);
+  });
+
+  it('lists only variables that the check lets through', () => {
+    for (const info of PLACEHOLDERS) {
+      const token = info.forms ? formsToken('a', 'b') : info.token;
+      expect(placeholderProblem(token, 'full')).toBeNull();
+      expect(placeholderProblem(info.example, 'full')).toBeNull();
+    }
+  });
+});
+
+describe('formsToken and formsProblem', () => {
+  it('builds the token the check and the API read', () => {
+    expect(formsToken('eś', 'aś')).toBe('{{gracz:eś|aś}}');
+    expect(placeholderProblem(formsToken('', 'a'), 'full')).toBeNull();
+  });
+
+  it('wants one form at least and refuses the separators', () => {
+    expect(formsProblem('eś', 'aś')).toBeNull();
+    expect(formsProblem('', 'a')).toBeNull();
+    expect(formsProblem('', '')).toBe('Wpisz co najmniej jedną z form.');
+    expect(formsProblem('a|b', 'c')).toBe(
+      'Forma nie może zawierać znaków | { }.',
+    );
+    expect(formsProblem('a', '{')).toBe(
+      'Forma nie może zawierać znaków | { }.',
+    );
+  });
+});
+
+describe('insertText', () => {
+  it('puts the text at the cursor and moves the cursor behind it', () => {
+    expect(insertText('Cześć !', 6, 6, '{{gracz}}')).toEqual({
+      text: 'Cześć {{gracz}}!',
+      caret: 15,
+    });
+  });
+
+  it('replaces what is selected', () => {
+    expect(insertText('Cześć NICK!', 6, 10, '{{gracz}}').text).toBe(
+      'Cześć {{gracz}}!',
+    );
+  });
+
+  it('keeps the cursor inside the text', () => {
+    expect(insertText('ab', 50, 90, 'X')).toEqual({ text: 'abX', caret: 3 });
+    expect(insertText('ab', -5, 0, 'X').text).toBe('Xab');
   });
 });

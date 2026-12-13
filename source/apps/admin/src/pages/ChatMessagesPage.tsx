@@ -11,6 +11,7 @@ import TextField from '@mui/material/TextField';
 import { useState } from 'react';
 import { ContentScreen, type ContentFormProps } from '../content/ContentScreen';
 import { FormDialog } from '../content/FormDialog';
+import { PlaceholderInput } from '../content/PlaceholderInput';
 import { placeholderProblem, previewText } from '../content/placeholders';
 import {
   parseRange,
@@ -96,13 +97,14 @@ function ChatMessageForm({
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      <TextField
+      <PlaceholderInput
         label="Wiadomość"
         value={text}
-        onChange={(event) => {
-          setText(event.target.value);
+        onChange={(next) => {
+          setText(next);
           setProblems((now) => ({ ...now, text: null }));
         }}
+        rule="player"
         error={shownText !== null}
         helperText={
           shownText ??
