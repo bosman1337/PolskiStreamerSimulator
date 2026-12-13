@@ -6,6 +6,9 @@ import {
   effectFromDraft,
   effectsFromDrafts,
   emptyDraft,
+  isNegativeEffect,
+  outcomeEffectFromDraft,
+  outcomeEffectsFromDrafts,
 } from './effects';
 
 const ALL: Effect[] = [
@@ -103,5 +106,67 @@ describe('effects as a form holds them', () => {
     expect(effectsFromDrafts([good, emptyDraft('growth')])).toEqual({
       problems: [null, expect.stringContaining('Wpisz procent')],
     });
+  });
+});
+
+describe('the effects of an outcome', () => {
+  it('carry the weeks of a weekly kind and keep them through a draft', () => {
+    const weekly = { kind: 'weeklyPayment', amount: -50, weeks: 4 } as const;
+    expect(outcomeEffectFromDraft(draftFromEffect(weekly))).toEqual({
+      effect: weekly,
+    });
+    expect(describeEffect(weekly)).toBe(
+      '\u221250 zł co tydzień przez 4 tygodnie',
+    );
+    expect(describeEffect({ kind: 'growth', percent: 10, weeks: 1 })).toBe(
+      'wzrost subów +10% co tydzień przez 1 tydzień',
+    );
+    expect(
+      describeEffect({ kind: 'growth', percent: 10, weeks: 12 }),
+    ).toContain('przez 12 tygodni');
+  });
+
+  it.each(['', '0', '521', '1,5', 'x'])('refuse %j weeks', (weeks) => {
+    const draft = { ...emptyDraft('growth'), value: '10', weeks };
+    expect(outcomeEffectFromDraft(draft)).toEqual({
+      problem: 'Wpisz liczbę tygodni jako liczbę całkowitą od 1 do 520.',
+    });
+  });
+
+  it('leave an instant kind without weeks, and report a wrong value first', () => {
+    expect(
+      outcomeEffectFromDraft({ ...emptyDraft('money'), value: '5' }),
+    ).toEqual({ effect: { kind: 'money', amount: 5 } });
+    expect(outcomeEffectFromDraft(emptyDraft('growth'))).toEqual({
+      problem: expect.stringContaining('Wpisz procent'),
+    });
+  });
+
+  it('are gathered like the others', () => {
+    const good = { ...emptyDraft('growth'), value: '20', weeks: '3' };
+    expect(outcomeEffectsFromDrafts([good])).toEqual({
+      effects: [{ kind: 'growth', percent: 20, weeks: 3 }],
+    });
+    expect(outcomeEffectsFromDrafts([good, { ...good, weeks: '' }])).toEqual({
+      problems: [null, expect.stringContaining('tygodni')],
+    });
+  });
+});
+
+describe('a negative effect', () => {
+  it.each([
+    [{ kind: 'money', amount: -1 }, true],
+    [{ kind: 'money', amount: 1 }, false],
+    [{ kind: 'subscriptions', amount: -1 }, true],
+    [{ kind: 'weeklyPayment', amount: -1 }, true],
+    [{ kind: 'subscriptionsPercent', percent: -1, minimum: null }, true],
+    [{ kind: 'growth', percent: 5 }, false],
+    [{ kind: 'equipment', item: 'camera', levels: -1 }, true],
+    [{ kind: 'equipment', item: 'camera', levels: 1 }, false],
+    [{ kind: 'endCareer' }, true],
+    [{ kind: 'odklejka', amount: -5 }, false],
+    [{ kind: 'grantStatus', statusId: 's' }, false],
+  ] as const)('%j is %s', (effect, negative) => {
+    expect(isNegativeEffect(effect)).toBe(negative);
   });
 });
