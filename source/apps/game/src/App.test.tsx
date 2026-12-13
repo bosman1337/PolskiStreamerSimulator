@@ -65,8 +65,10 @@ describe('App: the entry warning', () => {
     expect(window.localStorage.getItem(ENTRY_ACCEPTED_KEY)).toBe('1');
     expect(screen.getByRole('button', { name: 'Nowa kariera' })).toBeTruthy();
     // The warning was the first screen: the focus goes to the menu behind it.
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Menu główne' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Menu główne' }),
+      ),
     );
 
     unmount();
@@ -133,7 +135,7 @@ describe('App: the menu', () => {
     expect(screen.getByRole('region', { name })).toBeTruthy();
     const heading = screen.getByRole('heading', { name: title, level: 2 });
     // The button that was pressed is gone: the focus moves to the step.
-    expect(document.activeElement).toBe(heading);
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 
   it('asks the API to mask words when streamer-friendly mode is on', async () => {
@@ -190,8 +192,10 @@ describe('App: the menu', () => {
     await user.click(screen.getByRole('button', { name: 'Menu' }));
 
     expect(await continueButton()).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Menu główne' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Menu główne' }),
+      ),
     );
   });
 
@@ -220,8 +224,10 @@ describe('App: ranking', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ranking' }));
 
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Ranking', level: 2 }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Ranking', level: 2 }),
+      ),
     );
     expect(await screen.findByText(/Nikt jeszcze nie zapisał/)).toBeTruthy();
 
@@ -276,8 +282,10 @@ describe('App: settings', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ustawienia' }));
 
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Ustawienia' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Ustawienia' }),
+      ),
     );
     expect(screen.queryByRole('button', { name: 'Nowa kariera' })).toBeNull();
 
@@ -329,16 +337,20 @@ describe('App: a new career', () => {
 
     await user.click(screen.getByRole('button', { name: 'Nowa kariera' }));
     expect(await screen.findByDisplayValue('Szalony_Kabanos')).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Nowa kariera' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Nowa kariera' }),
+      ),
     );
     await user.click(screen.getByRole('button', { name: 'Zaczynam karierę' }));
 
     expect(
       await screen.findByRole('region', { name: 'Między streamami' }),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: 'Koniec tygodnia 1' }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Koniec tygodnia 1' }),
+      ),
     );
     expect(window.localStorage.getItem(CAREER_TOKEN_KEY)).toBe('new-token');
     expect(callsOf(fetchMock)).toEqual([
