@@ -8,6 +8,7 @@ import {
   tierMark,
   TIER_VIEWS,
 } from '../ui';
+import { ChangeList } from './ChangeList';
 import { describeEffect } from './effects';
 import { changesOf, rollMath } from './outcome';
 import { useStepAction } from './useStepAction';
@@ -63,14 +64,7 @@ export function OutcomeScreen({
       <StreamWindow>{step.text}</StreamWindow>
       <Panel>
         <h3 className="pss-panel-title">Co się zmieniło</h3>
-        <dl className="pss-changes">
-          {changes.map(({ label, value }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <ChangeList changes={changes} />
         {lasting.length > 0 && (
           <ul className="pss-effects-list" aria-label="Skutki na dłużej">
             {lasting.map((effect, index) => (

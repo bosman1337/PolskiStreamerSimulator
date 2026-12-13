@@ -157,3 +157,48 @@
 .pss-changes > div {
   display: contents;
 }
+.pss-changes .pss-total {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 2px;
+}
+.pss-actions {
+  display: grid;
+  gap: 8px;
+}
+.pss-shop {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pss-shop li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) / 2);
+  padding: 8px 10px;
+}
+.pss-shop b {
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+.pss-shop small {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.pss-shop .pss-btn {
+  width: auto;
+  white-space: nowrap;
+  padding: 9px 12px;
+}
+.pss-shop .pss-lock {
+  grid-column: 1 / -1;
+  margin: 0;
+  background: var(--surface);
+}

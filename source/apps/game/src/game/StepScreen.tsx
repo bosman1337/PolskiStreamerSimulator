@@ -1,12 +1,14 @@
 import type { CareerView, StepKind } from '@pss/shared';
 import { Panel } from '../ui';
+import { BetweenStreamsScreen } from './BetweenStreamsScreen';
 import { OutcomeScreen } from './OutcomeScreen';
 import { ScreenTitle } from './ScreenTitle';
 import { SituationScreen } from './SituationScreen';
+import { SponsorOfferScreen } from './SponsorOfferScreen';
 
 /**
- * The name of the screen of each step. The situation and the outcome have their
- * screens; the other steps come with their own tasks and show their name until then. A new step kind in
+ * The name of the screen of each step. Every step but the summary has a screen of its
+ * own; the summary comes with its own task and shows its name until then. A new step kind in
  * `@pss/shared` fails the build here, so no step is left without a screen.
  */
 const STEP_TITLES: Record<StepKind, string> = {
@@ -20,6 +22,12 @@ const STEP_TITLES: Record<StepKind, string> = {
 /** The screen of the career's pending step. */
 export function StepScreen({ career }: { career: CareerView }) {
   const { step } = career;
+  if (step.kind === 'sponsorOffer') {
+    return <SponsorOfferScreen career={career} step={step} />;
+  }
+  if (step.kind === 'betweenStreams') {
+    return <BetweenStreamsScreen career={career} step={step} />;
+  }
   if (step.kind === 'situation') {
     return <SituationScreen career={career} step={step} />;
   }

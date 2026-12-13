@@ -44,3 +44,8 @@ export function plural(
 export function weeksText(weeks: number): string {
   return `${weeks} ${plural(weeks, 'tydzień', 'tygodnie', 'tygodni')}`;
 }
+
+/** A percentage the way Polish writes it: 2,5. */
+export function formatPercent(value: number): string {
+  return String(value).replace('.', ',');
+}

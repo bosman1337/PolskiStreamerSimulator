@@ -4,13 +4,15 @@ import { cx } from './cx';
 export type LiveBadgeProps = {
   /** Between streams the badge says OFFLINE. */
   offline?: boolean;
+  /** Replaces the word of the badge, e.g. PRZED STREAMEM before the stream starts. */
+  label?: string;
 };
 
 /** The badge in the top bar: NA ŻYWO during a stream, OFFLINE between them. */
-export function LiveBadge({ offline = false }: LiveBadgeProps) {
+export function LiveBadge({ offline = false, label }: LiveBadgeProps) {
   return (
     <span className={cx('pss-live', offline && 'pss-live--off')}>
-      {offline ? 'OFFLINE' : 'NA ŻYWO'}
+      {label ?? (offline ? 'OFFLINE' : 'NA ŻYWO')}
     </span>
   );
 }

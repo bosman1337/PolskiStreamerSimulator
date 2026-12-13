@@ -3,6 +3,7 @@ import {
   type CheckResult,
   type OutcomeStep,
 } from '@pss/shared';
+import type { Change } from './ChangeList';
 import { itemInSentence, ITEM_NAMES } from './effects';
 import { formatMoney, formatNumber, signed, signedMoney } from './format';
 
@@ -14,8 +15,6 @@ export function rollMath(check: CheckResult): string {
   const sign = modifier > 0 ? '+' : '\u2212';
   return `${roll} na kości ${sign} ${Math.abs(modifier)} za ${item} = ${total}, próg ${threshold}`;
 }
-
-export type Change = { label: string; value: string };
 
 function stat(
   label: string,
