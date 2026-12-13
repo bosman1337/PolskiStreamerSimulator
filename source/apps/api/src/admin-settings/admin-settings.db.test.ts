@@ -381,6 +381,69 @@ describe('the gameplay settings', () => {
     expect(await versionRows()).toHaveLength(2);
   });
 
+  it('refuses a highest level above 5, as the database holds levels 1 to 5 (QA review)', async () => {
+    // What the QA review saved and got 201 for: six levels, five prices, six modifiers, and a
+    // starting point that begins at level 6. Every one of them is refused now, nothing is stored.
+    const response = await save({
+      ...VERSION_2,
+      equipment: {
+        maxLevel: 6,
+        upgradePrices: [500, 1500, 4000, 10000, 20000],
+        rollModifiers: [0, 1, 2, 3, 4, 5],
+      },
+      startingPoints: VERSION_2.startingPoints.map((point, index) =>
+        index === 2
+          ? { ...point, equipment: { ...point.equipment, microphone: 6 } }
+          : point,
+      ),
+    });
+
+    expect(response.status).toBe(400);
+    expect(errorOf(response)).toBe('validation_failed');
+    expect(detailsOf(response)).toEqual([
+      'settings.equipment.maxLevel',
+      'settings.equipment.rollModifiers',
+      'settings.startingPoints.2.equipment.microphone',
+    ]);
+    expect(await versionRows()).toHaveLength(2);
+  });
+
+  it('still saves the highest level 5, with a start at level 5', async () => {
+    const response = await save({
+      ...VERSION_2,
+      startingPoints: VERSION_2.startingPoints.map((point, index) =>
+        index === 2
+          ? { ...point, equipment: { ...point.equipment, microphone: 5 } }
+          : point,
+      ),
+    });
+
+    expect(response.status).toBe(201);
+    expect(await versionRows()).toHaveLength(3);
+  });
+
+  it('lets an admin repair a version saved before the limit, with a sixth level: it is read, and a valid version is saved on it', async () => {
+    // The version the QA review saved when the limit was 10. It cannot be undone (careers may
+    // point at a version), so the way out is a new valid version, which the panel saves.
+    const { rows } = await sql.query<{ id: number }>(
+      `INSERT INTO settings_versions (settings, created_by_login)
+       SELECT jsonb_set(settings, '{equipment,maxLevel}', '6'), 'owner'
+       FROM settings_versions WHERE id = 2 RETURNING id`,
+    );
+    const broken = rows[0]!.id;
+    const current = versionOf(await as(owner).get(GAMEPLAY));
+    expect(current).toMatchObject({ version: broken });
+    expect(current.settings.equipment.maxLevel).toBe(6);
+
+    const repaired = await save(VERSION_2, broken);
+
+    expect(repaired.status).toBe(201);
+    expect(versionOf(repaired).version).toBeGreaterThan(broken);
+    const now = versionOf(await as(owner).get(GAMEPLAY));
+    expect(now.version).toBe(versionOf(repaired).version);
+    expect(now.settings.equipment.maxLevel).toBe(5);
+  });
+
   it('stores a name trimmed and in NFC', async () => {
     const [first, ...others] = VERSION_2.startingPoints;
     const renamed = { ...first, name: ' Laptop u rodziców ' };
