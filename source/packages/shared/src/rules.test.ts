@@ -8,6 +8,9 @@ import {
   GENDERS,
   ODKLEJKA_MAX,
   ODKLEJKA_MIN,
+  MONEY_MAX,
+  MONEY_MIN,
+  SUBSCRIPTIONS_MAX,
   RESULT_TIERS,
   SITUATION_TYPES,
 } from './index.js';
@@ -22,6 +25,14 @@ describe('rules that are not settings', () => {
 
   it('keeps odklejka on a scale of 0 to 100', () => {
     expect([ODKLEJKA_MIN, ODKLEJKA_MAX]).toEqual([0, 100]);
+  });
+
+  it('keeps subscriptions and money within the database int4', () => {
+    expect(SUBSCRIPTIONS_MAX).toBe(10_000_000);
+    expect([MONEY_MIN, MONEY_MAX]).toEqual([-100_000_000, 100_000_000]);
+    for (const limit of [SUBSCRIPTIONS_MAX, MONEY_MIN, MONEY_MAX]) {
+      expect(Math.abs(limit)).toBeLessThan(2 ** 31);
+    }
   });
 
   it('has four result tiers, from the worst to the best', () => {

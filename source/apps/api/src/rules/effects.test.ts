@@ -177,6 +177,138 @@ describe('limits', () => {
   });
 });
 
+describe('the limits of subscriptions and money (rul-2, rule 3)', () => {
+  it.each([
+    [
+      'subscriptions 9 999 990, +50',
+      { subscriptions: 9_999_990 },
+      { kind: 'subscriptions', amount: 50 },
+      'subscriptions',
+      10_000_000,
+    ],
+    [
+      'subscriptions 9 000 000, +20%',
+      { subscriptions: 9_000_000 },
+      percent(20),
+      'subscriptions',
+      10_000_000,
+    ],
+    [
+      'subscriptions at the limit, +1',
+      { subscriptions: 10_000_000 },
+      { kind: 'subscriptions', amount: 1 },
+      'subscriptions',
+      10_000_000,
+    ],
+    [
+      'subscriptions at the limit, +10% with a minimum',
+      { subscriptions: 10_000_000 },
+      percent(10, 5),
+      'subscriptions',
+      10_000_000,
+    ],
+    [
+      'subscriptions 10 000 000, -5 comes down from the limit',
+      { subscriptions: 10_000_000 },
+      { kind: 'subscriptions', amount: -5 },
+      'subscriptions',
+      9_999_995,
+    ],
+    [
+      'subscriptions 100, +3 000 000 000 (past int4)',
+      { subscriptions: 100 },
+      { kind: 'subscriptions', amount: 3_000_000_000 },
+      'subscriptions',
+      10_000_000,
+    ],
+    [
+      'money 99 999 900, +300',
+      { money: 99_999_900 },
+      { kind: 'money', amount: 300 },
+      'money',
+      100_000_000,
+    ],
+    [
+      'money at the limit, +1',
+      { money: 100_000_000 },
+      { kind: 'money', amount: 1 },
+      'money',
+      100_000_000,
+    ],
+    [
+      'money 100 000 000, -300 comes down from the limit',
+      { money: 100_000_000 },
+      { kind: 'money', amount: -300 },
+      'money',
+      99_999_700,
+    ],
+    [
+      'money 100, +3 000 000 000 (past int4)',
+      { money: 100 },
+      { kind: 'money', amount: 3_000_000_000 },
+      'money',
+      100_000_000,
+    ],
+  ] as const)('%s', (_name, stats, effect, stat, expected) => {
+    const after = apply(withStats(duelState, stats), effect);
+
+    expect(after.stats[stat]).toBe(expected);
+    expect(after.endReason).toBeNull();
+  });
+
+  it('money below the lower limit stops at it, and the career ends with bankruptcy', () => {
+    const after = apply(withStats(duelState, { money: -99_999_900 }), {
+      kind: 'money',
+      amount: -300,
+    });
+
+    expect(after.stats.money).toBe(-100_000_000);
+    expect(after.endReason).toBe('bankruptcy');
+  });
+
+  it('a loss past int4 stops at the lower limit', () => {
+    const after = apply(duelState, { kind: 'money', amount: -3_000_000_000 });
+
+    expect(after.stats.money).toBe(-100_000_000);
+    expect(after.endReason).toBe('bankruptcy');
+  });
+
+  it('bankruptcy is not a limit: money at the bankruptcy limit goes on, below it ends', () => {
+    expect(
+      apply(withStats(duelState, { money: 0 }), {
+        kind: 'money',
+        amount: -1000,
+      }).endReason,
+    ).toBeNull();
+    expect(
+      apply(withStats(duelState, { money: 0 }), {
+        kind: 'money',
+        amount: -1001,
+      }).endReason,
+    ).toBe('bankruptcy');
+  });
+
+  it('a sponsor stops at the limits like an outcome', () => {
+    const rich: Sponsor = {
+      ...BYK,
+      effects: [
+        { kind: 'money', amount: 2_000_000_000 },
+        { kind: 'subscriptions', amount: 2_000_000_000 },
+      ],
+    };
+
+    const after = acceptSponsor(
+      { ...withStats(duelState, { money: 5 }), activeSponsor: null },
+      rich,
+      STATUSES,
+      DEFAULT_SETTINGS,
+    );
+
+    expect(after.stats.money).toBe(100_000_000);
+    expect(after.stats.subscriptions).toBe(10_000_000);
+  });
+});
+
 describe('bankruptcy and the endings', () => {
   it.each([
     [-900, -300, 'bankruptcy'],
