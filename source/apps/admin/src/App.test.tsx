@@ -307,7 +307,7 @@ describe('the panel', () => {
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Pulpit', 'Konto']);
+    ).toEqual(['Pulpit', 'Frazy do ksywek', 'Zakazane słowa', 'Konto']);
     expect(screen.getByText('ala (administrator)')).toBeTruthy();
     await screen.findByText('1.2.3');
     await expectNoA11yViolations(container);
@@ -325,7 +325,14 @@ describe('the panel', () => {
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Pulpit', 'Konto', 'Administratorzy', 'Ustawienia gry']);
+    ).toEqual([
+      'Pulpit',
+      'Frazy do ksywek',
+      'Zakazane słowa',
+      'Konto',
+      'Administratorzy',
+      'Ustawienia gry',
+    ]);
   });
 
   it('marks the open screen in the menu and moves between screens', async () => {
