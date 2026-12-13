@@ -46,3 +46,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 19 | [19-chat.md](19-chat.md) | The chat of the stream: which steps show it, which messages fit, the draw, what is stored, masking, faults of the content (CAR-6) | contract |
 | 20 | [20-career-journal.md](20-career-journal.md) | The author of content changes, the career journal (sponsor answers and purchases) and the unique names and phrases: one additive migration (ticket #31) | contract |
 | 21 | [21-admin-situations.md](21-admin-situations.md) | Admin situations API: a situation with its choices and outcomes saved as one, what is checked, enabled and hidden, choice identity (SIT-1) | contract |
+| 22 | [22-admin-accounts.md](22-admin-accounts.md) | Admin accounts API: the list, a new admin with a first password, a new first password, removal; one superadmin, races with the sign-in (ADM-2) | contract |

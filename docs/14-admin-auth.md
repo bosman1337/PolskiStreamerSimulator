@@ -116,7 +116,7 @@ Created at the first start of the API when the table has none, from the environm
 
 | Variable | Meaning |
 |----------|---------|
-| `SUPERADMIN_LOGIN` | Login: 3 to 32 of `a-z`, `0-9`, `.`, `_`, `-` (upper case is lowered). Not `system` |
+| `SUPERADMIN_LOGIN` | Login: 3 to 32 of `a-z`, `0-9`, `.`, `_`, `-` (upper case is lowered). Not `system`, and not the login of an admin account ([22-admin-accounts.md](22-admin-accounts.md)) |
 | `SUPERADMIN_INITIAL_PASSWORD` | First password, at least 12 characters. `mustChangePassword` is true |
 | `SUPERADMIN_RESET` | `true`: at this start restore the password of the existing superadmin from `SUPERADMIN_INITIAL_PASSWORD`, force a change, clear the lock, end all sessions and set the login from `SUPERADMIN_LOGIN`. Remove it after the start (see [12-operations.md](12-operations.md)) |
 | `SESSION_SECRET` | At least 32 characters. Keys the hash of session tokens |
@@ -136,3 +136,8 @@ previous version keeps running. Outside production it starts and writes a warnin
 `loginProblem` (the login rules, for creating an admin). A module with admin routes imports
 `AdminModule`; a controller that is not public takes `@AdminRoute()` and nothing else, and the
 rules of the table above then apply to it.
+
+The accounts of ADM-2 ([22-admin-accounts.md](22-admin-accounts.md)) change two paths of this
+task: a login and a change of the own password hold only on the password hash they verified, so
+that a reset or a removal of the account made meanwhile is not undone; and a `SUPERADMIN_LOGIN`
+that an admin account holds is refused at the start.

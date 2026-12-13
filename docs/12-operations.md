@@ -197,7 +197,10 @@ Secrets live only in `.env` files on the server (mode 600), never in Git, ticket
   again. The compose files pass the variables to the API ([14-admin-auth.md](14-admin-auth.md)):
   `SUPERADMIN_LOGIN` and `SUPERADMIN_INITIAL_PASSWORD` must both be in `.env` for a reset, and the
   reset also sets the login from `SUPERADMIN_LOGIN`. Left set, it restores the password at every
-  start, which the API warns about in the log.
+  start, which the API warns about in the log. `SUPERADMIN_LOGIN` must not be the login of an
+  admin account: then no reset is done, and in production the start stops, so the deploy fails
+  and the previous version keeps running ([22-admin-accounts.md](22-admin-accounts.md)). Keep it
+  the superadmin's current login, or pick one that no admin has.
 - **Change the database password:** the password is embedded in the volume at creation, so
   changing `.env` alone breaks the API. Run `ALTER USER` in the database first, then edit
   `POSTGRES_PASSWORD` (URL-safe: `openssl rand -hex 24`), then deploy. Do it in a quiet
