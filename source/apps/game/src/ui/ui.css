@@ -616,6 +616,8 @@
   width: auto;
 }
 [data-theme='win98'] .pss-dialog-title {
+  /* The window's title bar is on top, whatever the dialog draws above its title. */
+  order: -1;
   margin: 0;
   background: linear-gradient(90deg, var(--deco), #0b62b8);
   color: var(--deco-ink);

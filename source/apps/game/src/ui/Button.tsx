@@ -1,7 +1,7 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import { cx } from './cx';
 
-export type ButtonProps = ComponentPropsWithoutRef<'button'> & {
+export type ButtonProps = ComponentPropsWithRef<'button'> & {
   /** `primary` is the main action of a screen, `quiet` a secondary one. */
   variant?: 'primary' | 'quiet';
   /** Fills the width of its container, as the buttons of the phone layout do. */

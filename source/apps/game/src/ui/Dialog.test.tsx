@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { expectAccessibleInEveryTheme } from '../test/a11y';
 import { Button } from './Button';
@@ -96,6 +96,50 @@ describe('Dialog', () => {
 
     expect(screen.getByRole('dialog').hasAttribute('aria-describedby')).toBe(
       false,
+    );
+  });
+
+  it('draws a decoration above the title, hidden from assistive technology', () => {
+    render(
+      <Dialog
+        open
+        onOpenChange={() => {}}
+        title="Treści 18+"
+        decoration={<p>18+</p>}
+      >
+        <p>Treść.</p>
+      </Dialog>,
+    );
+
+    const mark = screen.getByText('18+', { selector: 'p' });
+    const title = screen.getByRole('heading', { name: 'Treści 18+' });
+    expect(mark.parentElement?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      mark.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('puts the focus where the caller wants it when it opens', () => {
+    function Focused() {
+      const answer = useRef<HTMLButtonElement>(null);
+      return (
+        <Dialog
+          open
+          onOpenChange={() => {}}
+          title="Treści 18+"
+          initialFocus={answer}
+        >
+          <button type="button">Pierwszy</button>
+          <button type="button" ref={answer}>
+            Odpowiedź
+          </button>
+        </Dialog>
+      );
+    }
+    render(<Focused />);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Odpowiedź' }),
     );
   });
 

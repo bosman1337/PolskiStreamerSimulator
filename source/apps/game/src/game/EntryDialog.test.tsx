@@ -38,6 +38,27 @@ describe('EntryDialog', () => {
     ).toBe('false');
   });
 
+  it('focuses the button that answers the warning, not the switch', () => {
+    render(setup().ui);
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Rozumiem, wchodzę' }),
+    );
+  });
+
+  it('shows the 18+ mark above the title, for the eye only', () => {
+    render(setup().ui);
+
+    const mark = screen.getByText('18+');
+    const title = screen.getByRole('heading', {
+      name: 'Gra tylko dla dorosłych',
+    });
+    expect(mark.parentElement?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      mark.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('reports the choice of the switch', async () => {
     const { ui, onStreamerModeChange } = setup();
     render(ui);

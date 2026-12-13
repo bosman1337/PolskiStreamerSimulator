@@ -1,5 +1,5 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode, type RefObject } from 'react';
 
 export type DialogProps = {
   open: boolean;
@@ -12,6 +12,16 @@ export type DialogProps = {
    * click outside: the 18+ warning must be answered.
    */
   dismissible?: boolean;
+  /**
+   * A picture above the title (the 18+ mark). It carries no information that the
+   * title and the text do not, so it is hidden from assistive technology.
+   */
+  decoration?: ReactNode;
+  /**
+   * What takes the focus when the dialog opens. Without it Radix picks the first
+   * control, which can be a switch the player has no reason to touch first.
+   */
+  initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
 
@@ -26,6 +36,8 @@ export function Dialog({
   title,
   description,
   dismissible = true,
+  decoration,
+  initialFocus,
   children,
 }: DialogProps) {
   // Without a trigger of its own, the dialog hands the focus back to what had it.
@@ -40,11 +52,15 @@ export function Dialog({
         <RadixDialog.Overlay className="pss-backdrop" />
         <RadixDialog.Content
           className="pss-panel pss-dialog"
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
             opener.current =
               document.activeElement instanceof HTMLElement
                 ? document.activeElement
                 : null;
+            if (initialFocus?.current) {
+              event.preventDefault();
+              initialFocus.current.focus();
+            }
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -55,6 +71,7 @@ export function Dialog({
           onInteractOutside={keepOpen}
           {...(description ? {} : { 'aria-describedby': undefined })}
         >
+          {decoration && <div aria-hidden="true">{decoration}</div>}
           <RadixDialog.Title className="pss-dialog-title">
             {title}
           </RadixDialog.Title>
