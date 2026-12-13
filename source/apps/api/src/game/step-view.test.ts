@@ -545,11 +545,17 @@ describe('a summary step', () => {
       { kind: 'summary', endingText: null, cast: {}, lastSettlement: null },
       {
         ...ended('bankruptcy', 5),
-        ranking: { entryId: 'e1', nick: 'Gracz', position: 4 },
+        ranking: { entryId: 'e1', nick: 'Gracz', position: 4, removed: false },
       },
     );
     expect(result.step).toMatchObject({
-      ranking: { submitted: true, entryId: 'e1', nick: 'Gracz', position: 4 },
+      ranking: {
+        submitted: true,
+        entryId: 'e1',
+        nick: 'Gracz',
+        position: 4,
+        removed: false,
+      },
     });
   });
 

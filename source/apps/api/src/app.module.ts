@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminAccountsModule } from './admin-accounts/admin-accounts.module.js';
 import { AdminContentModule } from './admin-content/admin-content.module.js';
+import { AdminRankingModule } from './admin-ranking/admin-ranking.module.js';
 import { AdminSettingsModule } from './admin-settings/admin-settings.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { ConfigModule } from './config/config.module.js';
@@ -17,6 +18,7 @@ import { HttpModule } from './http/http.module.js';
     AdminModule,
     AdminAccountsModule,
     AdminContentModule,
+    AdminRankingModule,
     AdminSettingsModule,
     GameModule,
   ],

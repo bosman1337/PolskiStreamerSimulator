@@ -291,6 +291,7 @@ describe('App: ranking after a submission', () => {
         entryId: 'e1',
         nick: 'Szalony_Kabanos',
         position: 3,
+        removed: false,
       },
     };
     const fetchMock = routeFetch({

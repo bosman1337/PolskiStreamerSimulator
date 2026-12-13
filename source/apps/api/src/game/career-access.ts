@@ -2,7 +2,7 @@ import type { Cast } from '../rules/index.js';
 import type { StatusId } from '@pss/shared';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service.js';
-import type { Career } from '../generated/prisma/client.js';
+import type { Career, Prisma } from '../generated/prisma/client.js';
 import { hashCareerToken } from './career-token.js';
 import { noCareer, readCareerToken } from './career-token-auth.js';
 import type { CareerPosition } from './step-protocol.js';
@@ -21,6 +21,27 @@ export interface LoadedCareer extends CareerPosition {
   held: HeldStatus[];
 }
 
+const CAREER_WITH_STATUSES = {
+  statuses: { orderBy: [{ createdAt: 'asc' }, { statusId: 'asc' }] },
+} satisfies Prisma.CareerInclude;
+
+function loaded(
+  career: Prisma.CareerGetPayload<{ include: typeof CAREER_WITH_STATUSES }>,
+): LoadedCareer {
+  const { statuses, ...row } = career;
+  return {
+    row,
+    held: statuses.map((held) => ({
+      statusId: held.statusId,
+      cast: castSchema.parse(held.castNames),
+    })),
+    // A career that has no step is a bug of an earlier release (careers of CAR-1 on dev), not
+    // something to repair here: it fails loudly and CAR-7 deletes such careers.
+    revision: row.revision,
+    envelope: readEnvelope(row.pendingStep),
+  };
+}
+
 /**
  * Finds the career of an `Authorization` header and reads it for the call that follows (the view
  * of `GET /api/careers/current`, and every call that moves the career on). A header that is
@@ -35,22 +56,21 @@ export class CareerAccess {
     if (token === null) throw noCareer();
     const career = await this.database.client.career.findUnique({
       where: { tokenHash: hashCareerToken(token) },
-      include: {
-        statuses: { orderBy: [{ createdAt: 'asc' }, { statusId: 'asc' }] },
-      },
+      include: CAREER_WITH_STATUSES,
     });
     if (career === null) throw noCareer();
-    const { statuses, ...row } = career;
-    return {
-      row,
-      held: statuses.map((held) => ({
-        statusId: held.statusId,
-        cast: castSchema.parse(held.castNames),
-      })),
-      // A career that has no step is a bug of an earlier release (careers of CAR-1 on dev), not
-      // something to repair here: it fails loudly and CAR-7 deletes such careers.
-      revision: row.revision,
-      envelope: readEnvelope(row.pendingStep),
-    };
+    return loaded(career);
+  }
+
+  /**
+   * A career by its id, for the moderation API (docs/23-admin-ranking.md), which reads the career
+   * of a ranking entry; null when there is none. Reads only, like `find`.
+   */
+  async findById(id: string): Promise<LoadedCareer | null> {
+    const career = await this.database.client.career.findUnique({
+      where: { id },
+      include: CAREER_WITH_STATUSES,
+    });
+    return career === null ? null : loaded(career);
   }
 }
