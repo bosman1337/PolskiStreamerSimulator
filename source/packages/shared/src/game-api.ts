@@ -126,7 +126,13 @@ export interface PurchaseRequest extends StepRequest {
 /** POST …/next-week on a `betweenStreams` step. */
 export type NextWeekRequest = StepRequest;
 
-/** POST …/ranking on a `summary` step; optional, and once per career. */
+/**
+ * POST …/ranking on a `summary` step; optional, and once per career
+ * (docs/18-ranking.md). The nick is normalised to NFC and checked like the
+ * nickname of a career; a problem is 400 (`validation_failed`, path `nick`).
+ * A career that was submitted already is 409 (`conflict`). The score is
+ * computed by the API, never taken from the request.
+ */
 export interface RankingSubmissionRequest extends StepRequest {
   nick: string;
 }
@@ -269,7 +275,11 @@ export interface RankingSubmitted {
   submitted: true;
   entryId: RankingEntryId;
   nick: string;
-  /** The entry's place in its ranking table. */
+  /**
+   * The entry's place in its ranking table among the entries that are not
+   * removed, worked out when the view is read: it moves as others submit. It
+   * may be past the table size; the entry is kept all the same.
+   */
   position: number;
 }
 
@@ -340,7 +350,11 @@ export interface CareerView {
   step: PendingStep;
 }
 
-/** GET /api/ranking; without settingsVersion, the current table. */
+/**
+ * GET /api/ranking; without settingsVersion, the current table. A version
+ * without a table is 404 (`not_found`), one that is not a whole number from 1
+ * up is 400 (`validation_failed`).
+ */
 export interface RankingQuery {
   settingsVersion?: number;
 }
@@ -360,8 +374,14 @@ export interface RankingTable {
   current: boolean;
   /** The best entries, at most the ranking size. */
   rows: RankingRow[];
-  /** The entry of the career whose token came with the request, if any. */
+  /**
+   * The entry of the career whose token came with the request, when it is in
+   * this table and not removed. The token is optional; a bad one is ignored.
+   */
   ownEntryId: RankingEntryId | null;
-  /** Settings versions that have a table, newest first. */
+  /**
+   * Settings versions that have a table, newest first: the current one, and
+   * every other with at least one entry that is not removed.
+   */
   versions: number[];
 }
