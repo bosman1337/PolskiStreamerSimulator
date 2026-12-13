@@ -223,8 +223,11 @@ data in the logs beyond IP addresses.
 | A query parameter that is unknown or not valid | 400 | `validation_failed`, with `details` |
 | A settings version that does not exist | 404 | `not_found` |
 | No entry with that id | 404 | `not_found` |
+| The page of an entry only: a text of its career cannot be filled, a fault of the content ([rul-7-texts.md](rules/rul-7-texts.md), call 9) | 503 | `service_unavailable` |
 
-The messages never repeat a value from the request.
+The messages never repeat a value from the request. A fault of the content is answered as the
+game's view of the same career answers it, and the log names the text; the admin fixes the
+content, and the list keeps working.
 
 ## For the panel
 
@@ -237,7 +240,8 @@ The screen "Ranking" (10: "Entries with their career log, removal") is for both 
   - the score, the starting point, the weeks survived, the end reason and the date.
 - **The page of an entry.** The entry with its score line by line, the career (`career`), and
   the timeline week by week: the choices with the roll and the outcome, the sponsor answers and
-  the purchases.
+  the purchases. A 503 there says that the career cannot be shown now. The actions below still
+  work then, since they do not read the career, so the panel keeps them within reach.
 - **Actions.** "Usuń" asks for confirmation. "Przywróć" is on a removed entry.
 
 ## Not in this task
