@@ -191,6 +191,11 @@ describe('forced password change', () => {
       ['stare-haslo-1', 'a'.repeat(129), 'a'.repeat(129)],
       'najwyżej 128 znaków',
     ],
+    [
+      // 65 emoji: 65 characters, but 130 UTF-16 code units, which the API refuses.
+      ['stare-haslo-1', '😀'.repeat(65), '😀'.repeat(65)],
+      'najwyżej 128 znaków',
+    ],
   ] as const)(
     'checks the form before calling the API (%#)',
     async (values, text) => {
@@ -357,6 +362,7 @@ describe('the panel', () => {
     stubApi({
       'GET /api/admin/auth/me': () => Response.json(ROOT),
       'GET /api/health': HEALTH,
+      'GET /api/admin/accounts': () => Response.json({ items: [] }),
     });
     renderPanel();
 

@@ -282,9 +282,15 @@ export interface RankingSubmitted {
   /**
    * The entry's place in its ranking table among the entries that are not
    * removed, worked out when the view is read: it moves as others submit. It
-   * may be past the table size; the entry is kept all the same.
+   * may be past the table size; the entry is kept all the same. For a removed
+   * entry it is the place the entry would have, and the game does not show it.
    */
   position: number;
+  /**
+   * True when a moderator removed the entry from the ranking (docs/23-admin-ranking.md):
+   * the summary then says so instead of showing `position`.
+   */
+  removed: boolean;
 }
 
 /** Whether the career was submitted to the ranking, which is optional. */

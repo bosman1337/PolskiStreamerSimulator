@@ -254,6 +254,21 @@ const effectView = z.union([
   }),
 ]);
 
+const storedOutcome = z.object({
+  kind: z.literal('outcome'),
+  extra: z.boolean(),
+  cast: castSchema,
+  choice: z.object({ id: z.string(), label: text }),
+  check: checkResult.nullable(),
+  text,
+  cost: wholeNumber,
+  effects: z.array(effectView),
+  before: careerStats,
+  after: careerStats,
+  ending: z.enum(['bankruptcy', 'endedByOutcome']).nullable(),
+  chat: chatLines,
+}) satisfies z.ZodType<StoredOutcome>;
+
 const storedStep = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('sponsorOffer'),
@@ -272,20 +287,7 @@ const storedStep = z.discriminatedUnion('kind', [
     cast: castSchema,
     chat: chatLines,
   }),
-  z.object({
-    kind: z.literal('outcome'),
-    extra: z.boolean(),
-    cast: castSchema,
-    choice: z.object({ id: z.string(), label: text }),
-    check: checkResult.nullable(),
-    text,
-    cost: wholeNumber,
-    effects: z.array(effectView),
-    before: careerStats,
-    after: careerStats,
-    ending: z.enum(['bankruptcy', 'endedByOutcome']).nullable(),
-    chat: chatLines,
-  }),
+  storedOutcome,
   z.object({ kind: z.literal('betweenStreams'), settlement }),
   z.object({
     kind: z.literal('summary'),
@@ -312,6 +314,24 @@ const stepEnvelope = z.object({
   step: storedStep,
   madeBy: stepCall.nullable().default(null),
 }) satisfies z.ZodType<StepEnvelope, unknown>;
+
+/**
+ * Reads the stored outcome of a choice (`career_log.outcome`, the step the choice made). The
+ * column is written only by the API, so a value that is not a valid outcome is a bug or a damaged
+ * row: it throws an Error and nothing is guessed.
+ */
+export function readStoredOutcome(value: unknown): StoredOutcome {
+  const parsed = storedOutcome.safeParse(value);
+  if (!parsed.success) {
+    throw new Error(
+      `the stored outcome of a choice cannot be read: ${parsed.error.issues
+        .slice(0, 3)
+        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .join('; ')}`,
+    );
+  }
+  return parsed.data;
+}
 
 /**
  * Reads `pending_step`. The column is written only by the API, so a value that is not a valid
