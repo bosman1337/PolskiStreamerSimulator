@@ -38,6 +38,26 @@ the route has `@AllowPasswordChangePending()`) and 403 `forbidden` for another r
 origin on a call that changes something. The password hash is Argon2id; the session cookie is
 http-only and `SameSite=Strict`, and the database holds only an HMAC of its token.
 
+## Admin content (`src/admin-content/`)
+
+The calls, the checks and the errors are in
+[docs/16-admin-content.md](../../../docs/16-admin-content.md), the types and limits in `@pss/shared`
+(`admin-content.ts`). `AdminContentModule` has the routes of the content that is not situations or
+settings, all behind `@AdminRoute()` and with `Cache-Control: no-store`. Nickname phrases, chat
+messages and masked words are in (`/api/admin/nickname-phrases`, `/chat-messages`, `/masked-words`);
+statuses and sponsors follow. What the module keeps:
+
+- A text is trimmed and turned into NFC by the schema (`content-text.ts`), counted in code points,
+  and its placeholders are checked with the rule the game fills them with (`castNamesUsed`): a text
+  that is saved can always be filled. An error names the field, never the text.
+- Writes of nickname phrases take one advisory lock (`pg_advisory_xact_lock`), because the checks read
+  the whole list first: a duplicate that differs by case (the database knows only the exact text) and
+  the rule that one beginning and one ending must stay. Without the lock two removals at once could
+  take the last two.
+- A masked word is turned into lower case (the CHECK of the table asks for it) and the unique index
+  settles a duplicate; a phrase answers with the `maskedWords` it holds, computed with each read.
+- Every list is sorted in the Polish alphabet (`Intl.Collator('pl')`), then by id.
+
 ## Game API: the start of a career (`src/game/`)
 
 The calls are in [docs/08-tech.md](../../../docs/08-tech.md), the types in `@pss/shared`

@@ -41,7 +41,7 @@ And for statuses and sponsors only:
 |------|---------|--------------------|
 | `POST {path}/{id}/restore` | 200 | the item, `hidden` false |
 
-- Bodies are JSON, at most 64 kB, with exactly the fields of the `…Input` type of the
+- Bodies are JSON, at most 16 kB (the limit of the whole API), with exactly the fields of the `…Input` type of the
   shared file. A field that is missing, of another type or unknown is a 400
   `validation_failed`, as everywhere.
 - `PUT` replaces the whole item (there is no partial update), so a form sends all its fields.
