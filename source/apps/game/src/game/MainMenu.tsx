@@ -11,8 +11,9 @@ export type MainMenuProps = {
 };
 
 /**
- * The main menu: continue (only while a career is in progress), a new career, the ranking
- * and settings. The career is loaded in the background, so the menu is there at once and
+ * The main menu: continue (while the server keeps a career: one in progress, or an ended
+ * one, whose summary can still be opened and sent to the ranking), a new career, the
+ * ranking and settings. The career is loaded in the background, so the menu is there at once and
  * says what it is waiting for or what went wrong.
  */
 export function MainMenu({
@@ -53,7 +54,9 @@ export function MainMenu({
       <nav aria-label="Menu" className="pss-panel pss-menu">
         {state.kind === 'ready' && (
           <Button onClick={onContinue}>
-            Kontynuuj karierę, tydzień {state.career.week}
+            {state.career.step.kind === 'summary'
+              ? 'Wróć do podsumowania kariery'
+              : `Kontynuuj karierę, tydzień ${state.career.week}`}
           </Button>
         )}
         <Button

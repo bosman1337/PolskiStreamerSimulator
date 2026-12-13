@@ -31,9 +31,12 @@ function returningPlayer(token?: string) {
   if (token) window.localStorage.setItem(CAREER_TOKEN_KEY, token);
 }
 
-function continueButton(week = 14) {
+/** The way back into the career; a career that has ended leads back to its summary. */
+function continueButton(week = 14, ended = false) {
   return screen.findByRole('button', {
-    name: `Kontynuuj karierę, tydzień ${week}`,
+    name: ended
+      ? 'Wróć do podsumowania kariery'
+      : `Kontynuuj karierę, tydzień ${week}`,
   });
 }
 
@@ -130,7 +133,9 @@ describe('App: the menu', () => {
     routeFetch({ 'GET /api/careers/current': () => api.ok(careerAt(kind)) });
     render(<App />);
 
-    await userEvent.setup({ delay: null }).click(await continueButton());
+    await userEvent
+      .setup({ delay: null })
+      .click(await continueButton(14, kind === 'summary'));
 
     expect(screen.getByRole('region', { name })).toBeTruthy();
     const heading = screen.getByRole('heading', { name: title, level: 2 });
@@ -264,7 +269,7 @@ describe('App: ranking after a submission', () => {
     });
     render(<App />);
     const user = userEvent.setup({ delay: null });
-    await user.click(await continueButton());
+    await user.click(await continueButton(14, true));
 
     await user.click(screen.getByRole('button', { name: 'Zobacz ranking' }));
 
