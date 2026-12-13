@@ -113,8 +113,8 @@ for (const theme of THEMES) {
           })
           .click();
         await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible();
-        // The step is loaded again when the screen opens; wait for its own content.
-        await expect(page.getByRole('heading').nth(1)).toBeVisible();
+        // The step is loaded again when the screen opens; wait for its own title.
+        await expect(page.locator(`#step-${step}`)).toBeVisible();
 
         await expectAccessible(page, `the step ${step}`);
         expect(api.unlisted()).toEqual([]);

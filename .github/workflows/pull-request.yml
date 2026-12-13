@@ -30,7 +30,7 @@ concurrency:
 
 env:
   # Husky's `prepare` hook is not needed in CI.
-  HUSKY: "0"
+  HUSKY: '0'
   # Database for the API tests. The name must end with `_test`; the test setup
   # refuses any other name. Used only by the `test` job's PostgreSQL service.
   TEST_DATABASE_URL: postgresql://pss:pss@localhost:5432/pss_test
