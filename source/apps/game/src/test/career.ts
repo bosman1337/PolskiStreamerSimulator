@@ -7,6 +7,7 @@ import type {
   SituationStep,
   SponsorOfferStep,
   StepKind,
+  SummaryStep,
 } from '@pss/shared';
 
 const STATS: CareerStats = {
@@ -202,10 +203,31 @@ export function betweenStreamsStep(): BetweenStreamsStep {
   };
 }
 
+/** The summary of the mockup: 52 weeks survived, 17 200 points ×1,4 = 24 080, not yet in the ranking. */
+export function summaryStep(): SummaryStep {
+  return {
+    kind: 'summary',
+    endReason: 'completed',
+    endingText: null,
+    lastSettlement: betweenStreamsStep().settlement,
+    weeksSurvived: 52,
+    score: {
+      subscriptions: { value: 600, weight: 10, points: 6000 },
+      money: { value: 3000, weight: 1, points: 3000 },
+      equipment: { value: 6, weight: 500, points: 3000 },
+      weeks: { value: 52, weight: 100, points: 5200 },
+      sum: 17200,
+      multiplierPercent: 140,
+      total: 24080,
+    },
+    ranking: { submitted: false, suggestedNick: 'Szalony_Kabanos' },
+  };
+}
+
 function stepOf(kind: StepKind): PendingStep {
   if (kind === 'sponsorOffer') return sponsorOfferStep();
   if (kind === 'betweenStreams') return betweenStreamsStep();
   if (kind === 'situation') return situationStep();
   if (kind === 'outcome') return outcomeStep();
-  return { kind } as PendingStep;
+  return summaryStep();
 }

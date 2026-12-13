@@ -49,7 +49,7 @@ export function GameApp() {
       )}
       {view === 'playing' && (
         <>
-          <GameScreen />
+          <GameScreen onNewCareer={() => go('newCareer')} />
           <Button variant="quiet" onClick={() => go('menu')}>
             Menu
           </Button>
