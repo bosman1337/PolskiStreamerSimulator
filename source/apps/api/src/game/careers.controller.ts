@@ -159,7 +159,7 @@ export class CareersController {
 
   /**
    * `POST /api/careers/current/ranking`: puts the ended career into the ranking with a nick, once
-   * (docs/17-ranking.md). The answer is the career, whose summary now holds the entry.
+   * (docs/18-ranking.md). The answer is the career, whose summary now holds the entry.
    */
   @Post('current/ranking')
   @HttpCode(HttpStatus.OK)

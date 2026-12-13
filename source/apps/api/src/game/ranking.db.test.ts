@@ -24,7 +24,7 @@ import {
 import type { Sent } from '../../test/send.js';
 import type { Random } from '../rules/index.js';
 
-// The ranking through the whole app on a database of its own (docs/17-ranking.md): submitting an
+// The ranking through the whole app on a database of its own (docs/18-ranking.md): submitting an
 // ended career, the place, and the table. Careers are made with the real `POST /api/careers`; with
 // a career of one week and no situations the first settlement ends it, so it starts on its summary.
 
@@ -292,6 +292,14 @@ describe('POST /api/careers/current/ranking', () => {
       ...(unknown.body as object),
       requestId: undefined,
     });
+  });
+
+  it('reads the body before the token, as the other career calls do: 400, then 401', async () => {
+    const badBody = await submit(null, { revision: 0, nick: 7 });
+    const goodBody = await submit(null, { revision: 0, nick: 'Kabanos_Pro' });
+
+    expect(badBody.status).toBe(400);
+    expect(goodBody.status).toBe(401);
   });
 
   it.each([

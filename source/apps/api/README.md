@@ -200,7 +200,7 @@ a different call that lost a race is 409. Errors common to all: 401 (the token),
 
 ### The ranking (`ranking.service.ts`, `ranking-submission.service.ts`, `ranking.controller.ts`)
 
-Contract and decisions: `docs/17-ranking.md`. No migration.
+Contract and decisions: `docs/18-ranking.md`. No migration.
 
 | Call | Acts on | Body | What it does |
 |------|---------|------|--------------|

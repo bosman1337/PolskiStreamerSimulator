@@ -20,7 +20,7 @@ interface Placed {
 export type OwnEntry = Omit<RankingSubmitted, 'submitted'>;
 
 /**
- * Reads the ranking (docs/17-ranking.md): the place of one entry and the table of one settings
+ * Reads the ranking (docs/18-ranking.md): the place of one entry and the table of one settings
  * version. A table is the entries of one version that no admin removed, best score first, the
  * earlier entry ahead on a tie. The id only makes the order total, so two readers never disagree.
  * Nothing here writes.

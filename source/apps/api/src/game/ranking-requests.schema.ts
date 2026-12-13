@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ZodValidationPipe } from '../validation/zod-validation.pipe.js';
 
 /**
- * The shapes of the two ranking calls (docs/17-ranking.md). The rules of the nick (its length, its
+ * The shapes of the two ranking calls (docs/18-ranking.md). The rules of the nick (its length, its
  * characters) need the settings, so the service checks them; a nick far beyond any limit stops
  * here, before it is measured.
  */

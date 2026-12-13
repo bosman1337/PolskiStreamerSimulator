@@ -6,7 +6,7 @@ import { RankingService } from './ranking.service.js';
 import { streamerModeRequested } from './streamer-mode.js';
 
 /**
- * `GET /api/ranking`: the ranking table of one settings version (docs/17-ranking.md). Public. The
+ * `GET /api/ranking`: the ranking table of one settings version (docs/18-ranking.md). Public. The
  * answer depends on the career token (the player's own entry) and on streamer mode, so it is
  * never cached or shared.
  */

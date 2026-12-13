@@ -10,7 +10,7 @@ import { nicknameProblem } from './nickname-rules.js';
 import type { StepCall } from './step-record.js';
 
 /**
- * `POST /api/careers/current/ranking` (docs/17-ranking.md): puts an ended career into the table of
+ * `POST /api/careers/current/ranking` (docs/18-ranking.md): puts an ended career into the table of
  * its settings version, once, with the nick the player typed. It acts on the summary, answers with
  * the whole career and moves the revision like every call that changes a career (CAR-3, CAR-4):
  * `moveCareer` first, then the entry. The score is worked out here, from the state of the career,
