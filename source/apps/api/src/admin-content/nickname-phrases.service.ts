@@ -15,8 +15,12 @@ import {
   sortedByText,
 } from './content-http.js';
 
-/** One lock for the writes of phrases: the checks below read the whole list, then write. */
-const PHRASES_LOCK =
+/**
+ * One lock for the writes of phrases: the checks below read the whole list, then write. A change
+ * of the nickname limits takes it too (docs/17-admin-settings.md), so the length check of a
+ * phrase runs after it.
+ */
+export const PHRASES_LOCK =
   'SELECT 1 FROM (SELECT pg_advisory_xact_lock(7301)) AS locked';
 
 /** The phrase longest than this cannot be a part of a nickname: beginning, `_`, ending. */
@@ -84,9 +88,12 @@ export class NicknamePhrasesService {
     return this.view(row, await this.maskedWordList());
   }
 
-  /** The text must fit in a nickname with the other part and the underscore. */
-  private async checkLength(text: string): Promise<void> {
-    const { nicknameMaxLength } = await this.settings.other();
+  /**
+   * The text must fit in a nickname with the other part and the underscore. Read after the lock:
+   * a change of the longest nickname waits for it, so the limit read here is the one that stays.
+   */
+  private async checkLength(tx: Transaction, text: string): Promise<void> {
+    const { nicknameMaxLength } = await this.settings.other(tx);
     const longest = nicknameMaxLength - NICKNAME_JOINT;
     if ([...text].length > longest) {
       throw new ValidationException([
@@ -99,10 +106,10 @@ export class NicknamePhrasesService {
   }
 
   async create(input: AdminNicknamePhraseInput): Promise<AdminNicknamePhrase> {
-    await this.checkLength(input.text);
     const row = await this.database.client
       .$transaction(async (tx) => {
         await tx.$queryRawUnsafe(PHRASES_LOCK);
+        await this.checkLength(tx, input.text);
         await this.requireNew(tx, input);
         return tx.nicknamePhrase.create({
           data: input,
@@ -117,10 +124,10 @@ export class NicknamePhrasesService {
     id: string,
     input: AdminNicknamePhraseInput,
   ): Promise<AdminNicknamePhrase> {
-    await this.checkLength(input.text);
     const row = await this.database.client
       .$transaction(async (tx) => {
         await tx.$queryRawUnsafe(PHRASES_LOCK);
+        await this.checkLength(tx, input.text);
         const stored = await tx.nicknamePhrase.findUnique({
           where: { id },
           select: { kind: true },

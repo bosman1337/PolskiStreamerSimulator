@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { GameplaySettings, OtherSettings } from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import {
   gameplaySettingsSchema,
   otherSettingsSchema,
 } from './settings-schema.js';
+
+/** The client or a transaction: what reads the other settings. */
+type OtherSettingsReader = Pick<Prisma.TransactionClient, 'otherSetting'>;
 
 /** One version of the gameplay settings. */
 export interface SettingsSnapshot {
@@ -50,9 +54,14 @@ export class GameSettingsService {
     };
   }
 
-  /** The settings that are not versioned (nickname limits, the support link...). */
-  async other(): Promise<OtherSettings> {
-    const rows = await this.database.client.otherSetting.findMany({
+  /**
+   * The settings that are not versioned (nickname limits, the support link...). A transaction
+   * passes itself to read them after its lock (the length check of a nickname phrase).
+   */
+  async other(
+    reader: OtherSettingsReader = this.database.client,
+  ): Promise<OtherSettings> {
+    const rows = await reader.otherSetting.findMany({
       select: { key: true, value: true },
     });
     const byKey = Object.fromEntries(rows.map((row) => [row.key, row.value]));
