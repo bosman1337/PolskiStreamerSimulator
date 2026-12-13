@@ -322,6 +322,54 @@ describe('StatusesPage: the form', () => {
     expect(await screen.findByText('Zapisano.')).toBeTruthy();
   });
 
+  it('puts the error of an effect at its own row, and the error of the list above the rows', async () => {
+    const many = {
+      ...STATUSES[0],
+      effects: Array.from({ length: 12 }, (_, index) => ({
+        kind: 'weeklyPayment',
+        amount: index + 1,
+      })),
+    };
+    stub(
+      {
+        'PUT /api/admin/statuses/s1': () =>
+          Response.json(
+            {
+              statusCode: 400,
+              error: 'validation_failed',
+              message: 'x',
+              details: [
+                { path: 'effects.10.amount', message: 'x' },
+                { path: 'effects', message: 'x' },
+              ],
+            },
+            { status: 400 },
+          ),
+      },
+      [many, ...STATUSES.slice(1)] as typeof STATUSES,
+    );
+    renderScreen(<StatusesPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+    await user.click(
+      screen.getByRole('button', { name: 'Edytuj status „Zbanowany”' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Zapisz' }));
+
+    const row = await within(dialog).findByRole('group', { name: 'Efekt 11' });
+    expect(within(row).getByText(/Ten efekt jest nieprawidłowy/)).toBeTruthy();
+    expect(
+      within(
+        within(dialog).getByRole('group', { name: 'Efekt 2' }),
+      ).queryByText(/Ten efekt jest nieprawidłowy/),
+    ).toBeNull();
+    expect(
+      within(dialog).getByText(/Lista efektów jest nieprawidłowa/),
+    ).toBeTruthy();
+  });
+
   it('says in words what the API refused, for the name and for one effect', async () => {
     let answer: () => Response = () =>
       Response.json(

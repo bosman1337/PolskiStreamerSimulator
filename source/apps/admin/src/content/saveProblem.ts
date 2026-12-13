@@ -12,7 +12,8 @@ export interface SaveProblem {
 export interface SaveProblemTexts {
   /**
    * What is wrong with a field, by its path, or by the path with "*" for any row of a
-   * list (`effects.*.statusId`), or by its name (the first part of the path).
+   * list (`effects.*.statusId`), or by its name (the first part of the path); `effects.*`
+   * stands for any field of a row, `effects` for the list itself.
    */
   fields: Record<string, string>;
   /** What 409 means for this kind of content ("Taka fraza już jest."). */
@@ -42,6 +43,7 @@ export function saveProblem(
       fields[path] =
         texts.fields[path] ??
         texts.fields[anyRow] ??
+        (path === name ? undefined : texts.fields[`${name}.*`]) ??
         texts.fields[name] ??
         UNKNOWN_FIELD;
     }

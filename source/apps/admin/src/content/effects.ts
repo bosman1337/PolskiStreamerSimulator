@@ -3,6 +3,7 @@ import {
   type Effect,
   type EffectKind,
   type EquipmentItem,
+  type WeeklyEffect,
 } from '@pss/shared';
 import { plural } from '../text';
 
@@ -31,6 +32,11 @@ export const STATUS_EFFECT_KINDS: readonly EffectKind[] = [
   'weeklyPayment',
   'growth',
 ];
+
+/** A weekly effect: the only kind a status may have. */
+export function isWeeklyEffect(effect: Effect): effect is WeeklyEffect {
+  return effect.kind === 'growth' || effect.kind === 'weeklyPayment';
+}
 
 /** The kinds of a sponsor: the whole catalog. */
 export const SPONSOR_EFFECT_KINDS: readonly EffectKind[] = [
@@ -137,9 +143,12 @@ export function effectFromDraft(
       if (percent === null) return { problem: percentProblem };
       const minimum =
         draft.minimum.trim() === '' ? null : Number(draft.minimum);
-      if (minimum !== null && (!Number.isInteger(minimum) || minimum < 0)) {
+      if (
+        minimum !== null &&
+        (!Number.isInteger(minimum) || minimum < 0 || minimum > maxEffectAmount)
+      ) {
         return {
-          problem: 'Minimum zostaw puste albo wpisz liczbę całkowitą od 0.',
+          problem: `Minimum zostaw puste albo wpisz liczbę całkowitą od 0 do ${formatLimit(maxEffectAmount)}.`,
         };
       }
       return { effect: { kind: 'subscriptionsPercent', percent, minimum } };

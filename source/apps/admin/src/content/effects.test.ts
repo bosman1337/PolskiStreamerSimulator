@@ -71,10 +71,18 @@ describe('effects as a form holds them', () => {
       effect: { kind: 'subscriptionsPercent', percent: 8, minimum: null },
     });
     expect(effectFromDraft({ ...base, minimum: '-1' })).toEqual({
-      problem: 'Minimum zostaw puste albo wpisz liczbę całkowitą od 0.',
+      problem:
+        'Minimum zostaw puste albo wpisz liczbę całkowitą od 0 do 1\u00a0000\u00a0000.',
     });
     expect(effectFromDraft({ ...base, minimum: 'x' })).toHaveProperty(
       'problem',
+    );
+    expect(effectFromDraft({ ...base, minimum: '1000001' })).toEqual({
+      problem:
+        'Minimum zostaw puste albo wpisz liczbę całkowitą od 0 do 1\u00a0000\u00a0000.',
+    });
+    expect(effectFromDraft({ ...base, minimum: '1000000' })).toHaveProperty(
+      'effect',
     );
   });
 

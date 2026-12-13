@@ -166,6 +166,7 @@ function ContentTable<Item extends { id: string }>({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
   const act = useItemAction(path);
 
   const hiddenCount = hiding ? items.filter(hiding.isHidden).length : 0;
@@ -199,7 +200,9 @@ function ContentTable<Item extends { id: string }>({
   };
 
   const restore = async (item: Item) => {
+    setRestoring(item.id);
     const result = await act(item.id, 'restore');
+    setRestoring(null);
     if (result === null) return;
     if (result.ok) onChanged('Przywrócono.');
     else {
@@ -283,6 +286,7 @@ function ContentTable<Item extends { id: string }>({
                         <Button
                           size="small"
                           aria-label={`Przywróć ${describe(item)}`}
+                          disabled={restoring !== null}
                           onClick={() => void restore(item)}
                         >
                           Przywróć

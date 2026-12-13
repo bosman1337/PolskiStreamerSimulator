@@ -5,7 +5,8 @@ import { saveProblem } from './saveProblem';
 const TEXTS = {
   fields: {
     name: 'Zła nazwa.',
-    effects: 'Zły efekt.',
+    effects: 'Zła lista.',
+    'effects.*': 'Zły efekt.',
     'effects.*.statusId': 'Zły status.',
   },
   conflict: 'Już jest.',
@@ -30,7 +31,13 @@ describe('saveProblem', () => {
   it('finds the sentence by the path, by any row of a list, or by the name', () => {
     expect(
       saveProblem(
-        invalid('name', 'effects.2.statusId', 'effects.1.percent', 'other'),
+        invalid(
+          'name',
+          'effects.2.statusId',
+          'effects.1.percent',
+          'effects',
+          'other',
+        ),
         TEXTS,
       ),
     ).toEqual({
@@ -38,6 +45,7 @@ describe('saveProblem', () => {
         name: 'Zła nazwa.',
         'effects.2.statusId': 'Zły status.',
         'effects.1.percent': 'Zły efekt.',
+        effects: 'Zła lista.',
         other: 'Ta wartość jest nieprawidłowa.',
       },
       form: null,
