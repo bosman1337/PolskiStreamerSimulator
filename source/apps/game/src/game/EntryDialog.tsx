@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Button, DialogClose, Dialog, Switch } from '../ui';
 
 export type EntryDialogProps = {
@@ -19,17 +20,19 @@ export function EntryDialog({
   onStreamerModeChange,
   onAccept,
 }: EntryDialogProps) {
+  // The warning is read, then answered: the button takes the focus, not the switch.
+  const enter = useRef<HTMLButtonElement>(null);
+
   return (
     <Dialog
       open={open}
       onOpenChange={() => {}}
       dismissible={false}
+      initialFocus={enter}
+      decoration={<p className="pss-age">18+</p>}
       title="Gra tylko dla dorosłych"
       description="To satyra na życie polskiego streamera. Są w niej wulgaryzmy, ostre żarty i sytuacje wzorowane na prawdziwych aferach. Ksywki i nazwy są przerobione."
     >
-      <p className="pss-age" aria-hidden="true">
-        18+
-      </p>
       <Switch
         label="Tryb przyjazny dla streamera"
         description="Zakrywa słowa, za które platforma może dać bana. Zmienisz to później w ustawieniach."
@@ -37,7 +40,7 @@ export function EntryDialog({
         onCheckedChange={onStreamerModeChange}
       />
       <DialogClose asChild>
-        <Button block onClick={onAccept}>
+        <Button ref={enter} block onClick={onAccept}>
           Rozumiem, wchodzę
         </Button>
       </DialogClose>
