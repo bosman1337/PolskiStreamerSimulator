@@ -34,12 +34,12 @@ const TEXT = 4.5;
 /** 3:1 for large text and for meaningful shapes such as the focus ring. */
 const SHAPE = 3;
 
-// What text sits on in each theme. In Win98 all content lives in the grey window,
-// so the teal desktop (--bg) is only seen outside it and carries no text.
+// What text sits on in each theme. In Win98 the headings and notes of a screen are drawn
+// on the teal desktop (--bg) itself; --good, --bad and --second text only sits on panels.
 const TEXT_BACKGROUNDS: Record<ThemeId, string[]> = {
   ciemny: ['bg', 'surface', 'inset'],
   jasny: ['bg', 'surface', 'inset'],
-  win98: ['surface', 'inset'],
+  win98: ['bg', 'surface', 'inset'],
 };
 
 type Pair = { foreground: string; background: string; minimum: number };
@@ -75,15 +75,8 @@ function pairsFor(theme: ThemeId): Pair[] {
 }
 
 // Colour tokens that need no pair, with the reason.
-const NOT_CHECKED: Partial<Record<ThemeId, Record<string, string>>> & {
-  all: Record<string, string>;
-} = {
-  all: {
-    line: 'decorative border; inputs and result tiers never rely on it (they use --ink and text)',
-  },
-  win98: {
-    bg: 'the desktop around the window; no text is drawn on it',
-  },
+const NOT_CHECKED: Record<string, string> = {
+  line: 'decorative border; inputs and result tiers never rely on it (they use --ink and text)',
 };
 
 describe('theme colours', () => {
@@ -108,10 +101,7 @@ describe('theme colours', () => {
         pairsFor(id).flatMap((pair) => [pair.foreground, pair.background]),
       );
       const unchecked = Object.keys(themes[id] ?? {}).filter(
-        (name) =>
-          !used.has(name) &&
-          !(name in NOT_CHECKED.all) &&
-          !(name in (NOT_CHECKED[id] ?? {})),
+        (name) => !used.has(name) && !(name in NOT_CHECKED),
       );
       // A new colour token must get a pair (or an explained exemption) here.
       expect(unchecked).toEqual([]);

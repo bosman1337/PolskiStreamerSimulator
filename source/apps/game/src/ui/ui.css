@@ -582,7 +582,7 @@
   opacity: 0.85;
 }
 [data-theme='win98'] .pss-backdrop {
-  background: #008080;
+  background: var(--bg);
   opacity: 1;
 }
 .pss-dialog {

@@ -63,8 +63,9 @@
 
 :root[data-theme='win98'] {
   color-scheme: light;
-  /* The desktop behind the window; text always sits on --surface or --inset. */
-  --bg: #008080;
+  /* The desktop behind the window, a teal light enough for black text (4.5:1, QA-2): the
+     headings and notes of a screen sit on it directly, the rest on --surface or --inset. */
+  --bg: #009999;
   --surface: #c0c0c0;
   --inset: #ffffff;
   --ink: #000000;
