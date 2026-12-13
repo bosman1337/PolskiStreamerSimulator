@@ -8,6 +8,7 @@ import {
   ADMIN_SETTINGS_LIMITS,
   ADMIN_SETTINGS_PATHS,
   EQUIPMENT_ITEMS,
+  type ApiFailure,
   type GameplaySettings,
   type GameplaySettingsVersion,
   type SaveGameplaySettingsRequest,
@@ -54,6 +55,17 @@ const SERVER_TEXTS = {
     bankruptcyLimit:
       'Limit bankructwa musi być wyższy niż najniższa kasa w grze i nie wyższy niż pieniądze każdego punktu startu.',
     scoreWeights: `Przy tych wagach najwyższy możliwy wynik jest większy niż ${INT4_MAX.toLocaleString('pl-PL')}, a tyle mieści baza. Zmniejsz którąś wagę, długość kariery albo mnożnik wyniku.`,
+    'equipment.maxLevel': `Najwyższy poziom sprzętu to liczba od 1 do ${ADMIN_SETTINGS_LIMITS.maxEquipmentLevel}.`,
+    'equipment.upgradePrices':
+      'Cen przejścia ma być o jedną mniej niż poziomów sprzętu: po jednej na każdy poziom ponad pierwszy.',
+    'equipment.rollModifiers':
+      'Modyfikatorów rzutu ma być tyle, ile poziomów sprzętu: po jednym na poziom.',
+    ...Object.fromEntries(
+      EQUIPMENT_ITEMS.map((item) => [
+        `startingPoints.*.equipment.${item}`,
+        'Poziom sprzętu w punkcie startu jest wyższy niż najwyższy poziom ustawiony wyżej.',
+      ]),
+    ),
     'startingPoints.*.id':
       'Identyfikator jest nieprawidłowy albo powtarza się w innym punkcie startu.',
     'startingPoints.*.name':
@@ -62,6 +74,21 @@ const SERVER_TEXTS = {
   conflict:
     'Ktoś zapisał w międzyczasie nowszą wersję. Wczytano ją do formularza.',
 };
+
+/**
+ * The API reports a path from the body of the request (`settings.equipment.maxLevel`),
+ * the form knows the path inside the settings (`equipment.maxLevel`).
+ */
+function insideSettings(failure: ApiFailure): ApiFailure {
+  if (!failure.details) return failure;
+  return {
+    ...failure,
+    details: failure.details.map((detail) => ({
+      ...detail,
+      path: detail.path.replace(/^settings\./, ''),
+    })),
+  };
+}
 
 /** Every path the form has a field for, so a problem of any other path is still shown. */
 function fieldPaths(form: GameplayForm): Set<string> {
@@ -156,7 +183,7 @@ export function GameplayForm({
     } else if (result.code === 'conflict') {
       onSaved({ kind: 'conflict' });
     } else {
-      const problem = saveProblem(result, SERVER_TEXTS);
+      const problem = saveProblem(insideSettings(result), SERVER_TEXTS);
       setProblems(problem.fields);
       setFormProblem(problem.form);
     }
