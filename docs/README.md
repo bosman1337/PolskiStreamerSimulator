@@ -45,3 +45,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 18 | [18-ranking.md](18-ranking.md) | The ranking API: submitting a career, the position, reading a table, errors (CAR-5) | contract |
 | 19 | [19-chat.md](19-chat.md) | The chat of the stream: which steps show it, which messages fit, the draw, what is stored, masking, faults of the content (CAR-6) | contract |
 | 20 | [20-career-journal.md](20-career-journal.md) | The author of content changes, the career journal (sponsor answers and purchases) and the unique names and phrases: one additive migration (ticket #31) | contract |
+| 21 | [21-admin-situations.md](21-admin-situations.md) | Admin situations API: a situation with its choices and outcomes saved as one, what is checked, enabled and hidden, choice identity (SIT-1) | contract |
