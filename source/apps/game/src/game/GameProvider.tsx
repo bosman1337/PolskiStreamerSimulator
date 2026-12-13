@@ -1,4 +1,4 @@
-import type { ApiResult, CareerView } from '@pss/shared';
+import { GAME_API_PATHS, type ApiResult, type CareerView } from '@pss/shared';
 import {
   useCallback,
   useEffect,
@@ -25,6 +25,15 @@ function isUnknownToken(result: ApiResult<unknown>): boolean {
     !result.ok &&
     (result.code === 'unauthorized' || result.code === 'not_found')
   );
+}
+
+/**
+ * Only a call about the career can say the career is gone. A 404 of the ranking means the
+ * table of that settings version is not there (docs/18-ranking.md), not that the token is
+ * unknown, so it must not throw the career away.
+ */
+function isAboutCareer(path: string): boolean {
+  return path.startsWith(GAME_API_PATHS.careers);
 }
 
 /**
@@ -99,7 +108,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         path,
         options,
       );
-      if (isUnknownToken(result)) {
+      if (isAboutCareer(path) && isUnknownToken(result)) {
         storeCareerToken(null);
         setToken(null);
         setState({ kind: 'none' });
