@@ -1,4 +1,10 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
@@ -314,43 +320,40 @@ describe('SettingsPage: every field', () => {
     });
     renderScreen(<SettingsPage />);
     await opened();
-    const user = userEvent.setup({ delay: null });
-    const type = async (
-      label: RegExp,
-      value: string,
-      within_?: HTMLElement,
-    ) => {
-      const input = (within_ ? within(within_) : screen).getByLabelText(label);
-      await user.clear(input);
-      await enter(user, input, value);
+    // Twenty-odd fields: one change event each, as typing key by key in a form this
+    // big takes longer than a busy CI machine allows.
+    const type = (label: RegExp, value: string, inside?: HTMLElement) => {
+      const input = (inside ? within(inside) : screen).getByLabelText(label);
+      fireEvent.change(input, { target: { value } });
     };
 
-    await type(/^Szansa na dodatkową sytuację/, '30');
-    await type(/^Odklejka na starcie/, '40');
-    await type(/^Przychód z jednej subskrypcji/, '3');
-    await type(/^Koszty życia/, '250');
-    await type(/^Bazowy wzrost subów, %/, '4');
-    await type(/^Bazowy wzrost subów, co najmniej/, '5');
-    await type(/^Szansa na ofertę sponsora/, '60');
-    await type(/^Sponsor co ile tygodni/, '5');
-    await type(/^Czas umowy ze sponsorem/, '6');
-    await type(/^Ponowna oferta statusu/, '9');
-    await type(/^Cena poziomu 2/, '600');
-    await type(/^Modyfikator rzutu na poziomie 3/, '-2');
-    await type(/^Punkty za subskrypcję/, '11');
-    await type(/^Punkty za złotówkę/, '2');
-    await type(/^Punkty za poziom sprzętu/, '400');
-    await type(/^Punkty za przeżyty tydzień/, '90');
+    type(/^Szansa na dodatkową sytuację/, '30');
+    type(/^Odklejka na starcie/, '40');
+    type(/^Przychód z jednej subskrypcji/, '3');
+    type(/^Koszty życia/, '250');
+    type(/^Bazowy wzrost subów, %/, '4');
+    type(/^Bazowy wzrost subów, co najmniej/, '5');
+    type(/^Szansa na ofertę sponsora/, '60');
+    type(/^Sponsor co ile tygodni/, '5');
+    type(/^Czas umowy ze sponsorem/, '6');
+    type(/^Ponowna oferta statusu/, '9');
+    type(/^Cena poziomu 2/, '600');
+    type(/^Modyfikator rzutu na poziomie 3/, '-2');
+    type(/^Punkty za subskrypcję/, '11');
+    type(/^Punkty za złotówkę/, '2');
+    type(/^Punkty za poziom sprzętu/, '400');
+    type(/^Punkty za przeżyty tydzień/, '90');
     const first = screen.getByRole('group', { name: 'Punkt startu 1' });
-    await type(/^Identyfikator/, 'garaz', first);
-    await type(/^Nazwa/, 'Garaż', first);
-    await type(/^Pieniądze na starcie/, '4000', first);
-    await type(/^Subskrypcje na starcie/, '700', first);
-    await type(/^Mnożnik wyniku/, '120', first);
-    await type(/^Mikrofon, poziom/, '3', first);
-    await type(/^Kamera, poziom/, '3', first);
-    await type(/^Komputer, poziom/, '4', first);
-    await type(/^Monitor, poziom/, '5', first);
+    type(/^Identyfikator/, 'garaz', first);
+    type(/^Nazwa/, 'Garaż', first);
+    type(/^Pieniądze na starcie/, '4000', first);
+    type(/^Subskrypcje na starcie/, '700', first);
+    type(/^Mnożnik wyniku/, '120', first);
+    type(/^Mikrofon, poziom/, '3', first);
+    type(/^Kamera, poziom/, '3', first);
+    type(/^Komputer, poziom/, '4', first);
+    type(/^Monitor, poziom/, '5', first);
+    const user = userEvent.setup({ delay: null });
 
     await user.click(
       screen.getByRole('button', { name: 'Zapisz jako nową wersję' }),

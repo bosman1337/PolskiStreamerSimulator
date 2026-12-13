@@ -3,7 +3,7 @@ import {
   type OtherSettings,
   type ThresholdPreset,
 } from '@pss/shared';
-import { textLength } from '../content/validation';
+import { oneLineProblem, textLength } from '../content/validation';
 import { idProblem, nameProblem } from './gameplayChecks';
 import { numberProblem, parseWhole } from './numbers';
 import type { Problems } from './gameplayChecks';
@@ -69,6 +69,8 @@ export function supportLinkProblem(link: string): string | null {
   if (textLength(text) > LIMITS.supportLinkMaxLength) {
     return `Za długi: najwyżej ${LIMITS.supportLinkMaxLength} znaków.`;
   }
+  if (oneLineProblem(text))
+    return 'Adres ma być jedną linią, bez znaków sterujących.';
   return isHttps(text)
     ? null
     : 'Wpisz adres zaczynający się od https:// albo zostaw pole puste.';

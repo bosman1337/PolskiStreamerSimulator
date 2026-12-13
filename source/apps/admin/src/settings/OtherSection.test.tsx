@@ -152,6 +152,7 @@ describe('OtherSection', () => {
     const user = userEvent.setup({ delay: null });
 
     for (const link of [
+      'https://a.pl/\tb',
       'javascript:alert(1)',
       'https://',
       'tekst',
