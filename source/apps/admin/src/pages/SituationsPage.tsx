@@ -9,6 +9,7 @@ import { ContentScreen } from '../content/ContentScreen';
 import { StatusesWarning, useStatuses } from '../content/StatusesLoad';
 import { EnabledSwitch } from '../situations/EnabledSwitch';
 import { keepSituation, NO_FILTER } from '../situations/filters';
+import { CoveragePanel } from '../situations/CoveragePanel';
 import { SituationFilters } from '../situations/SituationFilters';
 import { SituationForm } from '../situations/SituationForm';
 
@@ -66,6 +67,9 @@ export function SituationsPage() {
           restoreRefused: 'Nie można przywrócić tej sytuacji.',
           stateLabels: { hidden: 'Ukryta', shown: 'Widoczna' },
         }}
+        above={(items) => (
+          <CoveragePanel situations={items} statuses={statuses} />
+        )}
         filters={{
           controls: (
             <SituationFilters

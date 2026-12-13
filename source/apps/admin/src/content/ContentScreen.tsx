@@ -88,6 +88,8 @@ export interface ContentScreenProps<Item extends ContentItem> {
   author?: boolean;
   /** Filters above the table (their controls) and what they keep; applied before the search. */
   filters?: { controls: ReactNode; keep: (item: Item) => boolean };
+  /** Something above the filters that looks at the whole list, e.g. the coverage of situations. */
+  above?: (items: Item[]) => ReactNode;
   /** More buttons or switches in the "Akcje" column of a row. */
   rowActions?: (item: Item, outcome: RowOutcome) => ReactNode;
   /** The form of "add" and "edit"; without one the screen only lists and acts on rows. */
@@ -144,6 +146,7 @@ export function ContentScreen<Item extends ContentItem>(
                 {notice.text}
               </Alert>
             )}
+            {props.above?.(items)}
             <ContentTable
               {...props}
               items={items}

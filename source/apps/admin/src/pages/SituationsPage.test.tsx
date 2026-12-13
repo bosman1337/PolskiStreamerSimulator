@@ -115,6 +115,11 @@ describe('SituationsPage: the list', () => {
     expect(within(table).getByText('Zmienił')).toBeTruthy();
     expect(within(row).getByText('anna')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Dodaj sytuację' })).toBeTruthy();
+    // The coverage looks at all of them, the filters and the search do not narrow it.
+    const coverage = screen.getByRole('region', { name: 'Pokrycie treści' });
+    expect(coverage.textContent).toContain(
+      'Wypadają: 1. Z wymaganym statusem: 0. Wyłączone: 1. Ukryte: 1.',
+    );
     await expectNoA11yViolations(document.body);
 
     await setup().click(
