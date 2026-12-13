@@ -258,7 +258,7 @@ export type Checked = { settings: GameplaySettings } | { problems: Problems };
 
 const STARTING_POINT_ID = /^[a-z][a-z0-9_]*$/;
 
-function nameProblem(name: string): string | null {
+export function nameProblem(name: string): string | null {
   const length = textLength(name);
   if (length === 0) return 'Wpisz nazwę.';
   if (length > LIMITS.nameMaxLength) {
@@ -267,7 +267,7 @@ function nameProblem(name: string): string | null {
   return oneLineProblem(name) ?? placeholderProblem(name, 'none');
 }
 
-function idProblem(id: string): string | null {
+export function idProblem(id: string): string | null {
   if (id.length === 0) return 'Wpisz identyfikator.';
   if (id.length > LIMITS.idMaxLength) {
     return `Za długi: najwyżej ${LIMITS.idMaxLength} znaków.`;

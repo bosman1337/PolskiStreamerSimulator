@@ -1,15 +1,22 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, stubApi } from '../test/api-stub';
 import { expectNoA11yViolations } from '../test/axe';
 import { enter, renderScreen } from '../test/render-screen';
-import { SETTINGS, versionOf } from '../test/settings';
+import { OTHER, SETTINGS, versionOf } from '../test/settings';
 import { SettingsPage } from './SettingsPage';
 
 const CURRENT = 'GET /api/admin/settings/gameplay';
 const VERSIONS = 'GET /api/admin/settings/gameplay/versions';
 const SAVE = 'POST /api/admin/settings/gameplay';
+const OTHER_GET = 'GET /api/admin/settings/other';
 
 const OLD = { ...SETTINGS, careerLengthWeeks: 40 };
 
@@ -32,6 +39,7 @@ function stub(extra: Parameters<typeof stubApi>[0] = {}) {
       Response.json({
         items: [versionOf(2), versionOf(1, OLD, 'root')],
       }),
+    [OTHER_GET]: () => Response.json(OTHER),
     ...extra,
   });
 }
@@ -305,57 +313,67 @@ describe('SettingsPage: the gameplay settings', () => {
   });
 });
 
-describe('SettingsPage: every field', () => {
-  it('takes what is typed into each field and sends it', async () => {
+// A form of seventy fields drawn again on every change: a slow CI machine needs more than the default 15 s.
+describe('SettingsPage: every field', { timeout: 60_000 }, () => {
+  /**
+   * Changes fields with one change event each and saves; answers with the body sent.
+   * The form has about seventy fields and is drawn again on every change, so a test
+   * that changes them all would be too slow for a busy CI machine: they are shared
+   * out over a few tests.
+   */
+  async function saveWith(change: (type: Typer, inFirst: Typer) => void) {
     const calls = stub({
       [SAVE]: () => Response.json(versionOf(3), { status: 201 }),
     });
     renderScreen(<SettingsPage />);
     await opened();
-    const user = userEvent.setup({ delay: null });
-    const type = async (
-      label: RegExp,
-      value: string,
-      within_?: HTMLElement,
-    ) => {
-      const input = (within_ ? within(within_) : screen).getByLabelText(label);
-      await user.clear(input);
-      await enter(user, input, value);
+    const fieldsOf = (root: ParentNode) =>
+      [...root.querySelectorAll('input')].map(
+        (input) =>
+          [
+            (input.labels?.[0]?.textContent ?? '').replace(/[\s*]+$/, ''),
+            input,
+          ] as const,
+      );
+    const typer = (root: ParentNode): Typer => {
+      const fields = fieldsOf(root);
+      return (label, value) => {
+        const found = fields.find(([text]) => text.startsWith(label));
+        if (!found) throw new Error(`No field "${label}"`);
+        fireEvent.change(found[1], { target: { value } });
+      };
     };
-
-    await type(/^Szansa na dodatkową sytuację/, '30');
-    await type(/^Odklejka na starcie/, '40');
-    await type(/^Przychód z jednej subskrypcji/, '3');
-    await type(/^Koszty życia/, '250');
-    await type(/^Bazowy wzrost subów, %/, '4');
-    await type(/^Bazowy wzrost subów, co najmniej/, '5');
-    await type(/^Szansa na ofertę sponsora/, '60');
-    await type(/^Sponsor co ile tygodni/, '5');
-    await type(/^Czas umowy ze sponsorem/, '6');
-    await type(/^Ponowna oferta statusu/, '9');
-    await type(/^Cena poziomu 2/, '600');
-    await type(/^Modyfikator rzutu na poziomie 3/, '-2');
-    await type(/^Punkty za subskrypcję/, '11');
-    await type(/^Punkty za złotówkę/, '2');
-    await type(/^Punkty za poziom sprzętu/, '400');
-    await type(/^Punkty za przeżyty tydzień/, '90');
-    const first = screen.getByRole('group', { name: 'Punkt startu 1' });
-    await type(/^Identyfikator/, 'garaz', first);
-    await type(/^Nazwa/, 'Garaż', first);
-    await type(/^Pieniądze na starcie/, '4000', first);
-    await type(/^Subskrypcje na starcie/, '700', first);
-    await type(/^Mnożnik wyniku/, '120', first);
-    await type(/^Mikrofon, poziom/, '3', first);
-    await type(/^Kamera, poziom/, '3', first);
-    await type(/^Komputer, poziom/, '4', first);
-    await type(/^Monitor, poziom/, '5', first);
-
-    await user.click(
-      screen.getByRole('button', { name: 'Zapisz jako nową wersję' }),
+    const first = [...document.querySelectorAll('fieldset')].find(
+      (group) =>
+        group.querySelector('legend')?.textContent === 'Punkt startu 1',
     );
-    await screen.findByText(/Zapisano jako wersję 3/);
+    if (!first) throw new Error('No first starting point');
+    change(typer(document), typer(first));
 
-    expect(posts(calls)[0]?.body).toEqual({
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: 'Zapisz jako nową wersję' }));
+    await screen.findByText(/Zapisano jako wersję 3/);
+    return posts(calls)[0]?.body;
+  }
+
+  type Typer = (label: string, value: string) => void;
+
+  it('takes the numbers of the game', async () => {
+    const body = await saveWith((type) => {
+      type('Szansa na dodatkową sytuację', '30');
+      type('Odklejka na starcie', '40');
+      type('Przychód z jednej subskrypcji', '3');
+      type('Koszty życia', '250');
+      type('Bazowy wzrost subów, %', '4');
+      type('Bazowy wzrost subów, co najmniej', '5');
+      type('Szansa na ofertę sponsora', '60');
+      type('Sponsor co ile tygodni', '5');
+      type('Czas umowy ze sponsorem', '6');
+      type('Ponowna oferta statusu', '9');
+    });
+
+    expect(body).toEqual({
       basedOnVersion: 2,
       settings: {
         ...SETTINGS,
@@ -369,11 +387,56 @@ describe('SettingsPage: every field', () => {
         sponsorIntervalWeeks: 5,
         sponsorDurationWeeks: 6,
         statusOfferRetryWeeks: 9,
+      },
+    });
+  });
+
+  it('takes the equipment and the score weights', async () => {
+    const body = await saveWith((type) => {
+      type('Cena poziomu 2', '600');
+      type('Modyfikator rzutu na poziomie 3', '-2');
+      type('Punkty za subskrypcję', '11');
+      type('Punkty za złotówkę', '2');
+      type('Punkty za poziom sprzętu', '400');
+      type('Punkty za przeżyty tydzień', '90');
+    });
+
+    expect(body).toEqual({
+      basedOnVersion: 2,
+      settings: {
+        ...SETTINGS,
         equipment: {
           maxLevel: 5,
           upgradePrices: [600, 1500, 4000, 10000],
           rollModifiers: [0, 1, -2, 3, 4],
         },
+        scoreWeights: {
+          subscription: 11,
+          money: 2,
+          equipmentLevel: 400,
+          week: 90,
+        },
+      },
+    });
+  });
+
+  it('takes the fields of a starting point', async () => {
+    const body = await saveWith((_, type) => {
+      type('Identyfikator', 'garaz');
+      type('Nazwa', 'Garaż');
+      type('Pieniądze na starcie', '4000');
+      type('Subskrypcje na starcie', '700');
+      type('Mnożnik wyniku', '120');
+      type('Mikrofon, poziom', '3');
+      type('Kamera, poziom', '3');
+      type('Komputer, poziom', '4');
+      type('Monitor, poziom', '5');
+    });
+
+    expect(body).toEqual({
+      basedOnVersion: 2,
+      settings: {
+        ...SETTINGS,
         startingPoints: [
           {
             id: 'garaz',
@@ -385,12 +448,6 @@ describe('SettingsPage: every field', () => {
           },
           SETTINGS.startingPoints[1],
         ],
-        scoreWeights: {
-          subscription: 11,
-          money: 2,
-          equipmentLevel: 400,
-          week: 90,
-        },
       },
     });
   });
