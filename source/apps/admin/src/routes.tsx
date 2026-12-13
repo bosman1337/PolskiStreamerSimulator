@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { AdminRole } from '@pss/shared';
 import { AccountPage } from './pages/AccountPage';
+import { AdministratorsPage } from './pages/AdministratorsPage';
 import { ChatMessagesPage } from './pages/ChatMessagesPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SituationsPage } from './pages/SituationsPage';
@@ -8,7 +9,6 @@ import { SponsorsPage } from './pages/SponsorsPage';
 import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
-import { PlaceholderPage } from './pages/MessagePage';
 import { PlaceholdersPage } from './pages/PlaceholdersPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -74,7 +74,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     path: '/administratorzy',
     label: 'Administratorzy',
     roles: SUPERADMIN,
-    element: <PlaceholderPage title="Administratorzy" />,
+    element: <AdministratorsPage />,
   },
   {
     path: '/ustawienia',
