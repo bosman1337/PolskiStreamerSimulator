@@ -184,8 +184,10 @@ No place is stored, so nothing is counted again: every place is worked out when 
 `RankingSubmitted` gains `removed: boolean`:
 
 - true when a moderator removed the entry. `position` is then the place the entry would have
-  among the entries that are not removed, and the game does not show it. Instead the game says
-  that the entry was removed by moderation (the text is the game's, GAME-11);
+  among the entries that are not removed, and the game does not show it. Instead the career
+  summary (GAME-10, which shows the place today) says that the entry was removed by moderation;
+  the text is the game's. The ranking table (GAME-11) needs nothing new: a removed entry is not
+  in its rows, and `ownEntryId` is null for it (18);
 - false otherwise.
 
 The field is additive, and a game that does not know it ignores it. It is added to the type by
@@ -249,4 +251,5 @@ The screen "Ranking" (10: "Entries with their career log, removal") is for both 
 - An index for the nick search, such as a trigram index. The entries of one version are read
   through the index of the table and then filtered; an index would be a migration, if the search
   is ever slow.
-- The panel screen (Frontend) and the game's text for a removed entry (GAME-11).
+- The panel screen (Frontend) and the game's text for a removed entry (the career summary,
+  GAME-10).
