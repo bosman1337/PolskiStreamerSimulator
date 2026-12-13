@@ -78,6 +78,10 @@ describe('statusOptions', () => {
       { id: 's2', name: 'Stary (ukryty)' },
       { id: 'gone', name: 'Nieznany status' },
     ]);
+    expect(statusOptions(all, ['gone', 'gone'])).toEqual([
+      { id: 's1', name: 'Zbanowany' },
+      { id: 'gone', name: 'Nieznany status' },
+    ]);
   });
 });
 
@@ -102,6 +106,19 @@ describe('SponsorsPage: the list', () => {
     expect(within(await opened()).getByText('Kasyno')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Przywróć sponsora „Kasyno”' }),
+    ).toBeTruthy();
+  });
+
+  it('warns that the choice of a status is incomplete when the statuses did not load', async () => {
+    stub({ 'GET /api/admin/statuses': () => apiError(500, 'internal_error') });
+    renderScreen(<SponsorsPage />);
+    await opened();
+
+    expect(
+      await screen.findByText(/wybór statusu do nadania jest niepełny/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Spróbuj ponownie' }),
     ).toBeTruthy();
   });
 
