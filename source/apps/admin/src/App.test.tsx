@@ -312,6 +312,7 @@ describe('the panel', () => {
       'Frazy do ksywek',
       'Wiadomości czatu',
       'Statusy',
+      'Sponsorzy',
       'Zakazane słowa',
       'Konto',
     ]);
@@ -337,6 +338,7 @@ describe('the panel', () => {
       'Frazy do ksywek',
       'Wiadomości czatu',
       'Statusy',
+      'Sponsorzy',
       'Zakazane słowa',
       'Konto',
       'Administratorzy',
