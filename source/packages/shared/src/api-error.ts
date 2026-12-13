@@ -9,7 +9,9 @@
  * nickname phrase, a masked word or a status name, and a change that would leave the
  * game without something it needs, such as the last nickname beginning. In the
  * settings API, a save based on a version that is no longer the current one,
- * and nickname limits that the nickname phrases do not fit),
+ * and nickname limits that the nickname phrases do not fit. In the accounts
+ * API, a login that is taken, and a reset or a removal of the superadmin's
+ * account),
  * `unprocessable` (422: the step allows the call but the rules do not),
  * `too_many_requests` (429) and so on. `request_error` and `server_error`
  * cover statuses without a code of their own.
