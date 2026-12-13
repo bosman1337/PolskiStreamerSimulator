@@ -6,7 +6,8 @@
  * in the game API, a call that does not fit the career's pending step or its
  * revision; the game fetches the current career and shows that step. In the
  * content API of the admin panel, a value that already exists, such as a
- * nickname phrase or a masked word that is on the list),
+ * nickname phrase, a masked word or a status name, and a change that would leave the
+ * game without something it needs, such as the last nickname beginning),
  * `unprocessable` (422: the step allows the call but the rules do not),
  * `too_many_requests` (429) and so on. `request_error` and `server_error`
  * cover statuses without a code of their own.

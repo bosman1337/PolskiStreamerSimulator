@@ -47,11 +47,18 @@ And for statuses and sponsors only:
 - `PUT` replaces the whole item (there is no partial update), so a form sends all its fields.
   Two admins editing the same item: the last write wins. Each status and sponsor carries
   `updatedAt`, so a later task can add a precondition without changing the shape.
-- `DELETE` is idempotent. On a status or a sponsor it **hides** the item: `hidden` becomes
-  true, the item stays in the list and in the database, `PUT` still works on it and `restore`
-  brings it back. On the others it removes the row, and a second `DELETE` is 404.
-  Neither stops the game: a hidden status or sponsor is not drawn or offered any more, and
-  a career that holds it, or whose pending step names it, keeps working.
+- `DELETE` on a status or a sponsor **hides** the item: `hidden` becomes true, the item stays
+  in the list and in the database, and `PUT` still works on it. It is idempotent: a second
+  `DELETE` of a hidden item is 204 again, as the item still exists. `POST …/restore` brings it
+  back, and on an item that is not hidden it is 200 with the item as it is.
+- `DELETE` on the others removes the row, and a second `DELETE` is 404. That is safe because a
+  nickname, a viewer name and a cast are kept with a career's step as text, the masking reads the
+  list of words at every view, and the stream chat keeps the line it showed as text, never as the
+  id of a row of `chat_messages` (a requirement for CAR-6).
+- What hiding does: a hidden sponsor is not offered any more. A hidden status cannot be named by
+  a new or a changed effect (here) or a new requirement (SIT-1); content that already names it
+  still grants or requires it, and a career that holds it, or whose pending step names it,
+  keeps working. SIT-1 shows in the editor that an effect names a hidden status.
 - An id that does not exist, or is not an id, is a 404 `not_found` on every call.
 - The list is not paged (the owner writes the content by hand, a few hundred rows at most; bulk
   import is outside the first version). Items are sorted by name, or by text, in the Polish
@@ -86,7 +93,7 @@ Body: `{ name, description, effects }`.
 
 | Field | Rule |
 |-------|------|
-| `name` | 1 to 60 characters |
+| `name` | 1 to 60 characters. Unique among the items that are not hidden, whatever the case: the editors of situations choose a status from a list of names, and a player sees the name. Checked on `POST`, on `PUT` of an item that is not hidden and on `restore`; a name that is taken is a 409 `conflict` |
 | `description` | 0 to 500 characters |
 | `effects` | 0 to 20 effects of the weekly kinds only: `growth` and `weeklyPayment` (`StatusEffect`). A status may have none: it can unlock situations and choices without a passive effect |
 
@@ -97,7 +104,7 @@ Body: `{ name, description, effects }`.
 
 | Field | Rule |
 |-------|------|
-| `name`, `description` | as a status |
+| `name`, `description` | as a status, the name unique among the sponsors that are not hidden |
 | `odklejka` | `{ from, to }`, whole numbers, 0 ≤ from ≤ to ≤ 100 |
 | `effects` | 1 to 20 effects of any kind of the catalog without a duration (`SponsorEffect`); the weekly ones last as long as the sponsor |
 
@@ -115,10 +122,11 @@ Checked for statuses and sponsors, and by SIT-1 for outcomes. Every number is a 
 | `grantStatus` | `statusId` of a status that exists and is not hidden |
 | `endCareer` | no fields |
 
-An effect that moves nothing is refused, as it is a slip. A `grantStatus` that names a status
-that does not exist, or a hidden one, is a 400 `validation_failed` on `effects.N.statusId`. A
-hidden status that a stored sponsor already names does not stop that sponsor from being
-saved again unchanged: only an effect that is new or has another `statusId` is checked.
+An effect that moves nothing is refused, as it is a slip. The check of `grantStatus` is on a set,
+not on a position: every `statusId` that the stored item did not name yet must be of a status
+that exists and is not hidden, else 400 `validation_failed` on `effects.N.statusId`. A `statusId`
+the stored item already names passes whatever happened to that status since, so moving an effect
+in the list or saving a sponsor unchanged creates no new reference. SIT-1 gets the same rule.
 
 ### Nickname phrases
 
@@ -136,8 +144,12 @@ inside, whatever the case (the rule for nicknames, `rul-7-texts.md` rule 11). It
 with the list and with every write, so the panel shows the warning at the editor and in the list,
 and it follows the masked words as they change. The phrase is saved all the same.
 
-The API does not stop the removal of the last beginning or ending. Until the list has both,
-the nickname call answers 503 `service_unavailable` (RUL-7, call 9); the panel may warn.
+The list always keeps at least one beginning and one ending. The generator serves the player's
+nickname field, the side characters (`{{nazwa}}`) and the viewers of the chat (RUL-7 rule 5), so
+without one of them every call that draws a cast would answer 503. `DELETE` of the last beginning
+or the last ending is a 409 `conflict`, and so is a `PUT` that changes the `kind` of the last
+phrase of its kind. The 503 of RUL-7 call 9 stays as a second guard, for a database that had no
+phrases to begin with.
 
 ### Chat messages
 
@@ -168,7 +180,8 @@ the nickname call answers 503 `service_unavailable` (RUL-7, call 9); the panel m
 | A foreign `Origin` on a call that changes something | 403 | `forbidden` |
 | The item does not exist | 404 | `not_found` |
 | A body that is not valid, a text rule or an effect rule broken | 400 | `validation_failed`, with `details` |
-| A phrase or a masked word that is already there | 409 | `conflict` |
+| A phrase, a masked word or a status or sponsor name that is already there | 409 | `conflict` |
+| A change that would leave the game without a beginning or an ending of the nicknames | 409 | `conflict` |
 
 ## Not in this task
 
