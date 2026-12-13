@@ -43,7 +43,8 @@ export class CareerViewer {
         : Promise.resolve(null),
     ]);
     try {
-      const statusCasts = await this.castsOfHeld(row, held, statuses);
+      const { casts: statusCasts, shown: shownStatuses } =
+        await this.castsOfHeld(row, held, statuses);
       return renderCareer({
         career: {
           revision: row.revision,
@@ -58,7 +59,7 @@ export class CareerViewer {
         },
         settings: settings.settings,
         step: envelope.step,
-        statuses,
+        statuses: shownStatuses,
         statusCasts,
         ranking,
         maskedWords,
@@ -82,12 +83,23 @@ export class CareerViewer {
    * added later); the career must still be shown, so the missing names are drawn now, with the
    * stored cast as the start, from a draw seeded by the career and the status: the same names on
    * every view, and nothing is written (a view writes nothing). The names the cast has stay.
+   *
+   * A career that got a status keeps being shown, so a name the content cannot give (the phrase
+   * list is too small for the limits, or lacks a kind: the settings allow it) does not stop the
+   * view: that status is shown with its name and effects and an empty description, which comes
+   * back by itself when the phrases, the limits or the description change. One warning for the
+   * status on each view; the reason is the generator's, which never holds a name. Only this draw
+   * is excused: any other fault of a text is still a `ContentError` of the view (a 503), and so is
+   * the draw when a step grants the status (rul-7, call 10).
    */
   private async castsOfHeld(
     row: Career,
     held: readonly HeldStatus[],
     statuses: ReadonlyMap<StatusId, Status>,
-  ): Promise<Map<StatusId, Cast>> {
+  ): Promise<{
+    casts: Map<StatusId, Cast>;
+    shown: ReadonlyMap<StatusId, Status>;
+  }> {
     const casts = new Map(held.map((status) => [status.statusId, status.cast]));
     const lacking = held.filter((status) => {
       const known = statuses.get(status.statusId);
@@ -98,27 +110,40 @@ export class CareerViewer {
         )
       );
     });
-    if (lacking.length === 0) return casts;
+    if (lacking.length === 0) return { casts, shown: statuses };
     const [phrases, limits] = await Promise.all([
       this.content.phrases(),
       this.settings.other(),
     ]);
+    const shown = new Map(statuses);
     for (const status of lacking) {
-      casts.set(
-        status.statusId,
-        drawNamedCast(
-          `status ${status.statusId}`,
-          [statuses.get(status.statusId)!.description],
-          {
-            phrases,
-            nickname: row.nickname,
-            limits,
-            random: seededRandom(`${row.id}:${status.statusId}`),
-          },
-          status.cast,
-        ),
-      );
+      const known = statuses.get(status.statusId)!;
+      try {
+        casts.set(
+          status.statusId,
+          drawNamedCast(
+            `status ${status.statusId}`,
+            [known.description],
+            {
+              phrases,
+              nickname: row.nickname,
+              limits,
+              random: seededRandom(`${row.id}:${status.statusId}`),
+            },
+            status.cast,
+          ),
+        );
+      } catch (error) {
+        if (!(error instanceof ContentError)) throw error;
+        // `drawNamedCast` names the status and keeps the generator's own error as the cause.
+        const reason =
+          error.cause instanceof ContentError ? error.cause.message : 'a fault';
+        this.logger.warn(
+          `status ${status.statusId}: description cannot be filled (${reason})`,
+        );
+        shown.set(status.statusId, { ...known, description: '' });
+      }
     }
-    return casts;
+    return { casts, shown };
   }
 }

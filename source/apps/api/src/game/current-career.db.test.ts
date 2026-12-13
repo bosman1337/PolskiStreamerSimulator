@@ -359,7 +359,7 @@ describe('GET /api/careers/current', () => {
       ]);
     });
 
-    it('is a 503 and a log line, not a 500, for a held status that names a character when the content has no phrases to name it', async () => {
+    it('is shown without its description, with a log line, for a held status that names a character when the content has no phrases to name it', async () => {
       await run();
       await insertSituation(sql);
       const token = await startCareer();
@@ -377,12 +377,12 @@ describe('GET /api/careers/current', () => {
       try {
         const response = await current(token);
 
-        expect(response.status).toBe(503);
-        expect((response.body as ApiErrorBody).error).toBe(
-          'service_unavailable',
-        );
+        expect(response.status).toBe(200);
+        expect((response.body as CareerView).statuses).toMatchObject([
+          { id: rows[0].id, name: 'Sieć', description: '' },
+        ]);
         expect(warn.mock.calls.map((entry) => String(entry[0]))).toEqual([
-          `a career cannot be shown: status ${rows[0].id}: the phrase list needs a beginning and an ending`,
+          `status ${rows[0].id}: description cannot be filled (the phrase list needs a beginning and an ending)`,
         ]);
       } finally {
         warn.mockRestore();
