@@ -1,12 +1,26 @@
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Express } from 'express';
+import { ADMIN_SITUATIONS_PATH, ADMIN_SITUATION_LIMITS } from '@pss/shared';
+import type { Express, Request } from 'express';
 import type { AccessLogEntry } from './logging/json-logger.js';
 import { requestContext } from './logging/request-context.js';
 import type { TrustProxy } from './trust-proxy.js';
 
 /** The biggest JSON body the API reads. The calls of the game are a few hundred bytes. */
 export const JSON_BODY_LIMIT = '16kb';
+
+/** A request to the situations API of the admin panel, whose body may be bigger (docs/21). */
+function isSituationRequest(request: Request): boolean {
+  return (
+    request.path === ADMIN_SITUATIONS_PATH ||
+    request.path.startsWith(`${ADMIN_SITUATIONS_PATH}/`)
+  );
+}
+
+/** What the JSON parsers read: `application/json`, as the default of the parser has it. */
+function isJson(request: Request): boolean {
+  return typeof request.is('application/json') === 'string';
+}
 
 export interface ConfigureOptions {
   trustProxy?: TrustProxy;
@@ -43,8 +57,18 @@ export function configureApp<T extends INestApplication>(
     });
   }
 
-  (app as unknown as NestExpressApplication).useBodyParser('json', {
+  const parsers = app as unknown as NestExpressApplication;
+  // The situations of the admin panel may be bigger than the rest of the API. Each body is read
+  // by one parser only: a parser that reads a body that is read already would fail.
+  parsers.useBodyParser('json', {
+    limit: ADMIN_SITUATION_LIMITS.maxBodyBytes,
+    type: (request) =>
+      isSituationRequest(request as Request) && isJson(request as Request),
+  });
+  parsers.useBodyParser('json', {
     limit: JSON_BODY_LIMIT,
+    type: (request) =>
+      !isSituationRequest(request as Request) && isJson(request as Request),
   });
   return app;
 }
