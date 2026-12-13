@@ -9,6 +9,7 @@ import { StatusesPage } from './pages/StatusesPage';
 import { MaskedWordsPage } from './pages/MaskedWordsPage';
 import { NicknamePhrasesPage } from './pages/NicknamePhrasesPage';
 import { PlaceholderPage } from './pages/MessagePage';
+import { PlaceholdersPage } from './pages/PlaceholdersPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 export interface PanelRoute {
@@ -61,6 +62,12 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
     label: 'Zakazane słowa',
     roles: EVERYONE,
     element: <MaskedWordsPage />,
+  },
+  {
+    path: '/zmienne',
+    label: 'Zmienne w tekstach',
+    roles: EVERYONE,
+    element: <PlaceholdersPage />,
   },
   { path: '/konto', label: 'Konto', roles: EVERYONE, element: <AccountPage /> },
   {

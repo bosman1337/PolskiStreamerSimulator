@@ -1,4 +1,4 @@
-import TextField from '@mui/material/TextField';
+import { PlaceholderInput } from '../content/PlaceholderInput';
 import { previewText, type PlaceholderRule } from '../content/placeholders';
 import { textLength } from '../content/validation';
 
@@ -32,18 +32,17 @@ export function PlaceholderField({
     rule !== 'none' && trimmed.includes('{{') ? previewText(trimmed) : null;
   const counter = `${textLength(value)}/${max}`;
   return (
-    <TextField
-      size="small"
+    <PlaceholderInput
       label={label}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={onChange}
       error={problem !== undefined}
       helperText={
         problem ??
         (preview ? `Tak zobaczy go gracz: ${preview} (${counter})` : counter)
       }
+      rule={rule}
       required={required}
-      fullWidth
     />
   );
 }

@@ -1,5 +1,6 @@
 import { ADMIN_CONTENT_LIMITS } from '@pss/shared';
 import TextField from '@mui/material/TextField';
+import { PlaceholderInput } from './PlaceholderInput';
 import { placeholderProblem, previewText } from './placeholders';
 import { oneLineProblem, textLength } from './validation';
 
@@ -60,10 +61,11 @@ export function NameAndDescription({
         }
         required
       />
-      <TextField
+      <PlaceholderInput
         label="Opis"
         value={description}
-        onChange={(event) => onDescription(event.target.value)}
+        onChange={onDescription}
+        rule="full"
         error={shownDescription !== null}
         helperText={
           shownDescription ??
