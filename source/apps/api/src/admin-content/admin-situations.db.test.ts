@@ -943,6 +943,11 @@ describe('who changed a situation', () => {
         id,
       ])
     ).rows[0].updated_by_login;
+  const changedAt = async (id: string): Promise<number> =>
+    (
+      await sql.query('SELECT updated_at FROM situations WHERE id = $1', [id])
+    ).rows[0].updated_at.getTime();
+  const later = () => new Promise((resolve) => setTimeout(resolve, 20));
 
   it('keeps the login of the admin whose session saved it, in the item, the list and the table', async () => {
     const created = situationOf(await as(owner).post(SITUATIONS, body()));
@@ -969,6 +974,14 @@ describe('who changed a situation', () => {
     const off = await as(helper).put(`${url}/enabled`, { enabled: false });
     expect(situationOf(off).updatedByLogin).toBe(HELPER);
 
+    // It writes the row also with the value it had, and the author and the time move together.
+    const written = await changedAt(created.id);
+    await later();
+    await as(owner).put(`${url}/enabled`, { enabled: false });
+    expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBeGreaterThan(written);
+    await as(helper).put(`${url}/enabled`, { enabled: false });
+
     expect((await as(owner).delete(url)).status).toBe(204);
     expect(await stored(created.id)).toBe(OWNER);
 
@@ -984,9 +997,12 @@ describe('who changed a situation', () => {
     await as(owner).post(`${url}/restore`);
     expect(await stored(created.id)).toBe(OWNER);
     await as(owner).delete(url);
+    const hiddenAt = await changedAt(created.id);
+    await later();
     await as(helper).delete(url);
 
     expect(await stored(created.id)).toBe(OWNER);
+    expect(await changedAt(created.id)).toBe(hiddenAt);
   });
 
   it('is not changed by a save that is refused', async () => {
