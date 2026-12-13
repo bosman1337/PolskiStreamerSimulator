@@ -7,7 +7,7 @@ import {
   type AdminRankingEntry,
   type AdminRankingEntryDetail,
 } from '@pss/shared';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type Ref } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { CareerSummary } from '../ranking/CareerSummary';
@@ -33,14 +33,18 @@ function EntryActions({
   removed,
   moderation,
   onAction,
+  buttonRef,
 }: {
   entry: AdminRankingEntry;
   removed: boolean;
   moderation: Moderation;
   onAction: () => void;
+  /** Focus goes here after a removal or a restore loads the details again. */
+  buttonRef: Ref<HTMLButtonElement>;
 }) {
   return removed ? (
     <Button
+      ref={buttonRef}
       variant="outlined"
       disabled={moderation.busy}
       onClick={() => {
@@ -52,6 +56,7 @@ function EntryActions({
     </Button>
   ) : (
     <Button
+      ref={buttonRef}
       color="error"
       variant="outlined"
       disabled={moderation.busy}
@@ -75,12 +80,14 @@ function Unavailable({
   moderation,
   onAction,
   onRetry,
+  buttonRef,
 }: {
   entry: AdminRankingEntry | null;
   removed: boolean;
   moderation: Moderation;
   onAction: () => void;
   onRetry: () => void;
+  buttonRef: Ref<HTMLButtonElement>;
 }) {
   return (
     <Stack spacing={2}>
@@ -108,6 +115,7 @@ function Unavailable({
               removed={removed}
               moderation={moderation}
               onAction={onAction}
+              buttonRef={buttonRef}
             />
           </Stack>
         </>
@@ -138,10 +146,20 @@ export function RankingEntryPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // Whether a removal or a restore of this page left the entry removed, for the 503 page that cannot read it.
   const [removedNow, setRemovedNow] = useState<boolean | null>(null);
+  // After a removal or a restore the details are loaded again and the button is gone for a
+  // moment: the focus goes back to it when it returns, so the keyboard keeps its place.
+  const refocusAction = useRef(false);
+  const focusAction = (element: HTMLButtonElement | null) => {
+    if (element && refocusAction.current) {
+      refocusAction.current = false;
+      element.focus();
+    }
+  };
   const moderation = useModeration({
     onChanged: (message, removed) => {
       setNotice(message);
       setRemovedNow(removed);
+      refocusAction.current = true;
       reload();
     },
     onGone: () => {
@@ -181,6 +199,7 @@ export function RankingEntryPage() {
           moderation={moderation}
           onAction={() => setNotice(null)}
           onRetry={reload}
+          buttonRef={focusAction}
         />
       ) : (
         <AsyncView state={state} onRetry={reload}>
@@ -201,6 +220,7 @@ export function RankingEntryPage() {
                   removed={removedNow ?? entry.removal !== null}
                   moderation={moderation}
                   onAction={() => setNotice(null)}
+                  buttonRef={focusAction}
                 />
               </Stack>
               <Typography component="h2" variant="h6">

@@ -90,7 +90,16 @@ export function RankingScreen({
           <p role="alert">
             Tej tabeli nie ma w rankingu. Mogła zniknąć, kiedy ją oglądałeś.
           </p>
-          <Button variant="quiet" onClick={() => load(null)}>
+          <Button
+            variant="quiet"
+            ref={(element) => {
+              if (element && refocusChoice.current) {
+                refocusChoice.current = false;
+                element.focus();
+              }
+            }}
+            onClick={() => load(null)}
+          >
             Pokaż aktualny ranking
           </Button>
         </Panel>
