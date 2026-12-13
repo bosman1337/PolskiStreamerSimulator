@@ -253,8 +253,8 @@ browser. Details of masking are in `10-admin-panel.md`.
 | API tests | Career flow against a test database, step-order enforcement, admin authentication including forced password change and lockout |
 | End-to-end smoke test | One short career played through the browser from entry modal to ranking |
 | Accessibility lint | The ESLint accessibility plugin for JSX runs on both React apps, in the pre-commit hook and in CI |
-| Automated accessibility checks | Component tests and the end-to-end test run an automated WCAG 2.0 AA check (axe) on every screen, in each of the three themes; a violation fails the build |
-| Contrast of theme colours | The colour pairs of each theme are checked against the required contrast by a test |
+| Automated accessibility checks | Component tests run an automated WCAG 2.0 AA check (axe) on every screen, in each of the three themes; a violation fails the build. jsdom does not measure colour contrast, so the CI job `browser-a11y` opens the built game (menu, new career, settings, ranking, every career step, in each of the three themes) and the built panel in a real Chromium and runs axe for WCAG 2.1 A and AA, contrast included. The API is answered by fixtures there, so the job needs no database or secret (`source/e2e/README.md`) |
+| Contrast of theme colours | The colour pairs of each theme are checked against the required contrast by a test; the browser job above checks the real rendering as well |
 | Manual check before launch | One pass through a whole career with the keyboard only and one with a screen reader; automated tools find only part of the problems |
 
 ## Hosting and deployment

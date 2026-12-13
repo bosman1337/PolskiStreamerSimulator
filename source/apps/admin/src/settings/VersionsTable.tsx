@@ -60,7 +60,7 @@ export function VersionsTable({ versions, onUse }: VersionsTableProps) {
                 {index === 0 ? null : (
                   <Button
                     size="small"
-                    aria-label={`Wczytaj wersję ${version.version} do formularza`}
+                    aria-label={`Wczytaj do formularza: wersja ${version.version}`}
                     onClick={() => onUse(version)}
                   >
                     Wczytaj do formularza
