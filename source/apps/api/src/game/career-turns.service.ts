@@ -184,23 +184,31 @@ export class CareerTurnService {
 
   /** What the rules need to open a step: the state, the content, the log and the random source. */
   private async weekOf(career: LoadedCareer): Promise<WeekInput> {
-    const [settings, situations, sponsors, phrases, limits, history] =
-      await Promise.all([
-        this.settings.version(career.row.settingsVersionId),
-        this.content.drawableSituations(),
-        this.content.offerableSponsors(),
-        this.content.phrases(),
-        this.settings.other(),
-        this.database.client.careerLog.findMany({
-          where: { careerId: career.row.id },
-          orderBy: { stepNumber: 'asc' },
-          select: { situationId: true, week: true },
-        }),
-      ]);
+    const [
+      settings,
+      situations,
+      sponsors,
+      phrases,
+      chatMessages,
+      limits,
+      history,
+    ] = await Promise.all([
+      this.settings.version(career.row.settingsVersionId),
+      this.content.drawableSituations(),
+      this.content.offerableSponsors(),
+      this.content.phrases(),
+      this.content.chatMessages(),
+      this.settings.other(),
+      this.database.client.careerLog.findMany({
+        where: { careerId: career.row.id },
+        orderBy: { stepNumber: 'asc' },
+        select: { situationId: true, week: true },
+      }),
+    ]);
     return {
       state: stateOfLoaded(career),
       settings: settings.settings,
-      content: { situations, sponsors, phrases },
+      content: { situations, sponsors, phrases, chatMessages },
       limits,
       nickname: career.row.nickname,
       history,

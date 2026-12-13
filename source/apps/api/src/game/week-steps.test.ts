@@ -25,7 +25,12 @@ function input(overrides: Partial<WeekInput> = {}): WeekInput {
   return {
     state: careerAt(1),
     settings: DEFAULT_SETTINGS,
-    content: { situations: [DUEL], sponsors: [BYK], phrases: PHRASES },
+    content: {
+      situations: [DUEL],
+      sponsors: [BYK],
+      phrases: PHRASES,
+      chatMessages: [],
+    },
     limits: LIMITS,
     nickname: 'Wąsaty_Dzik77',
     history: [],
@@ -48,6 +53,7 @@ describe('openWeek', () => {
       extra: false,
       situation: { id: 'duel', text: 'duel', choices: DUEL.choices },
       cast: {},
+      chat: [],
     });
   });
 
@@ -65,6 +71,7 @@ describe('openWeek', () => {
       situations: [DUEL],
       sponsors: [{ ...BYK, description: 'Napój dla {{nazwa}}.' }],
       phrases: PHRASES,
+      chatMessages: [],
     };
     // The chance (75 <= 75), the only sponsor, then the name: Wąsaty, Dzik, no number.
     const random = scriptedRandom(75, 0, 1, 1, 100);
@@ -119,7 +126,12 @@ describe('openSituation', () => {
     const talking = situation('talking', {
       text: '{{nazwa}} dzwoni do {{gracz}}.',
     });
-    const content = { situations: [talking], sponsors: [], phrases: PHRASES };
+    const content = {
+      situations: [talking],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [],
+    };
     // The situation, then {{nazwa}}: Szalony, Kabanos, a number (25 <= 25) of 7.
     const random = scriptedRandom(0, 0, 0, 25, 7);
 
@@ -145,7 +157,12 @@ describe('openSituation', () => {
 
   it('settles the week when nothing is eligible', () => {
     const state = careerAt(1, 0);
-    const content = { situations: [GALA], sponsors: [], phrases: PHRASES };
+    const content = {
+      situations: [GALA],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [],
+    };
 
     const opened = openSituation(input({ state, content }), false);
 
@@ -159,7 +176,14 @@ describe('openSituation', () => {
 
   it('does not change the week number when it settles', () => {
     const opened = openSituation(
-      input({ content: { situations: [], sponsors: [], phrases: PHRASES } }),
+      input({
+        content: {
+          situations: [],
+          sponsors: [],
+          phrases: PHRASES,
+          chatMessages: [],
+        },
+      }),
       false,
     );
     expect(opened.state.week).toBe(1);
@@ -239,7 +263,12 @@ describe('situationTexts', () => {
 describe('a fault of the content', () => {
   it('names the situation whose text cannot be filled, and keeps the cause', () => {
     const broken = situation('broken', { text: '{{nazwa4}} dzwoni' });
-    const content = { situations: [broken], sponsors: [], phrases: PHRASES };
+    const content = {
+      situations: [broken],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [],
+    };
 
     const attempt = () =>
       openWeek(input({ content, random: scriptedRandom(0) }));
@@ -258,6 +287,7 @@ describe('a fault of the content', () => {
       situations: [DUEL],
       sponsors: [{ ...BYK, description: '{{nazwa4}}' }],
       phrases: PHRASES,
+      chatMessages: [],
     };
     expect(() =>
       openWeek(
@@ -272,7 +302,12 @@ describe('a fault of the content', () => {
 
   it('names the situation when there are too few phrases for its names', () => {
     const talking = situation('talking', { text: '{{nazwa}}' });
-    const content = { situations: [talking], sponsors: [], phrases: [] };
+    const content = {
+      situations: [talking],
+      sponsors: [],
+      phrases: [],
+      chatMessages: [],
+    };
     expect(() =>
       openWeek(input({ content, random: scriptedRandom(0) })),
     ).toThrow(
@@ -282,12 +317,117 @@ describe('a fault of the content', () => {
 
   it('does not make a ContentError of another error', () => {
     const talking = situation('talking', { text: '{{nazwa}}' });
-    const content = { situations: [talking], sponsors: [], phrases: PHRASES };
+    const content = {
+      situations: [talking],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [],
+    };
     // The script gives 7 where the situation draw accepts only 0: a RangeError of the test
     // random stands for any bug.
     const attempt = () =>
       openWeek(input({ content, random: scriptedRandom(7) }));
     expect(attempt).toThrow(RangeError);
     expect(attempt).not.toThrow(ContentError);
+  });
+});
+
+describe('the chat of a situation (docs/19-chat.md)', () => {
+  const message = (
+    id: string,
+    odklejka = { from: 0, to: 100 },
+    moment: 'any' | 'success' = 'any',
+  ) => ({ id, text: `tekst ${id}`, odklejka, moment });
+
+  it('is drawn after the names of the cast, the last draws of the call', () => {
+    const talking = situation('talking', { text: '{{nazwa}} dzwoni.' });
+    const content = {
+      situations: [talking],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [message('a'), message('b')],
+    };
+    // The situation; {{nazwa}}: Szalony, Kabanos, no number; then the chat: the second message
+    // and its viewer (Wąsaty_Dzik), the first message and its viewer (Zgryźliwy_Bóbr).
+    const random = scriptedRandom(0, 0, 0, 26, 1, 1, 1, 26, 0, 2, 2, 26);
+
+    const opened = openSituation(input({ content, random }), false);
+
+    random.assertDone();
+    expect(opened.step).toMatchObject({
+      cast: { nazwa: 'Szalony_Kabanos' },
+      chat: [
+        { author: 'Wąsaty_Dzik', text: 'tekst b' },
+        { author: 'Zgryźliwy_Bóbr', text: 'tekst a' },
+      ],
+    });
+  });
+
+  it('shows only the messages of any moment that fit the odklejka of the career', () => {
+    const content = {
+      situations: [DUEL],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [
+        message('later', { from: 80, to: 100 }),
+        message('moment', { from: 0, to: 100 }, 'success'),
+        message('fits', { from: 40, to: 60 }),
+      ],
+    };
+    // careerAt(1) has the odklejka 50.
+    const random = scriptedRandom(0, 0, 0, 0, 26);
+
+    const opened = openSituation(input({ content, random }), false);
+
+    random.assertDone();
+    expect(opened.step).toMatchObject({
+      chat: [{ author: 'Szalony_Kabanos', text: 'tekst fits' }],
+    });
+  });
+
+  it('is not drawn when the week settles without a situation, and not for a sponsor offer', () => {
+    const settled = openSituation(
+      input({
+        state: careerAt(1, 0),
+        content: {
+          situations: [GALA],
+          sponsors: [],
+          phrases: PHRASES,
+          chatMessages: [message('a')],
+        },
+      }),
+      false,
+    );
+    expect(settled.step.kind).toBe('betweenStreams');
+
+    const offer = openWeek(
+      input({
+        state: careerAt(4),
+        random: scriptedRandom(75, 0),
+        content: {
+          situations: [DUEL],
+          sponsors: [BYK],
+          phrases: PHRASES,
+          chatMessages: [message('a')],
+        },
+      }),
+    );
+    expect(offer.step).not.toHaveProperty('chat');
+  });
+
+  it('names the message of the content that cannot be filled', () => {
+    const content = {
+      situations: [DUEL],
+      sponsors: [],
+      phrases: PHRASES,
+      chatMessages: [{ ...message('bad'), text: '{{nazwa}}' }],
+    };
+
+    expect(() =>
+      openSituation(
+        input({ content, random: scriptedRandom(0, 0, 0, 0, 26) }),
+        false,
+      ),
+    ).toThrow(/^chat message bad: /);
   });
 });

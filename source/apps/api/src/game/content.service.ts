@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   RESULT_TIERS,
+  type ChatMessage,
   type Choice,
   type MaskedWord,
   type NicknamePhrase,
@@ -86,6 +87,22 @@ export class ContentService {
       orderBy: [{ text: 'asc' }, { id: 'asc' }],
       select: { id: true, text: true, kind: true },
     });
+  }
+
+  /**
+   * The pool of the chat in creation order (then id), so a drawn number always means the same
+   * message. Messages are removed for good, so the pool is just the rows.
+   */
+  async chatMessages(): Promise<ChatMessage[]> {
+    const rows = await this.database.client.chatMessage.findMany({
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      text: row.text,
+      odklejka: { from: row.odklejkaMin, to: row.odklejkaMax },
+      moment: row.moment,
+    }));
   }
 
   async maskedWords(): Promise<MaskedWord[]> {

@@ -26,6 +26,7 @@ function outcome(overrides: Partial<StoredOutcome> = {}): StoredOutcome {
     before: STATS,
     after: STATS,
     ending: null,
+    chat: [],
     ...overrides,
   };
 }
@@ -38,6 +39,7 @@ function input(overrides: Partial<WeekInput> = {}): WeekInput {
       situations: [DUEL, FIRST_STREAM],
       sponsors: [BYK],
       phrases: PHRASES,
+      chatMessages: [],
     },
     limits: LIMITS,
     nickname: 'Wąsaty_Dzik77',
@@ -84,7 +86,12 @@ describe('leaveOutcome', () => {
     const left = leaveOutcome(
       input({
         random,
-        content: { situations: [DUEL], sponsors: [], phrases: PHRASES },
+        content: {
+          situations: [DUEL],
+          sponsors: [],
+          phrases: PHRASES,
+          chatMessages: [],
+        },
       }),
       outcome(),
     );

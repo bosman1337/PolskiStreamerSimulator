@@ -1,12 +1,14 @@
 import type {
   CareerLogEntry,
   CareerState,
+  ChatMessage,
   GameplaySettings,
   NicknamePhrase,
   Situation,
   Sponsor,
 } from '@pss/shared';
 import {
+  drawChat,
   drawSituation,
   drawSponsorOffer,
   settleWeek,
@@ -28,6 +30,8 @@ export interface WeekContent {
   situations: readonly Situation[];
   sponsors: readonly Sponsor[];
   phrases: readonly NicknamePhrase[];
+  /** The pool of chat messages, in creation order (then id). */
+  chatMessages: readonly ChatMessage[];
 }
 
 export interface WeekInput {
@@ -99,6 +103,16 @@ export function openSituation(input: WeekInput, extra: boolean): Opened {
         `situation ${situation.id}`,
         situationTexts(situation),
         input,
+      ),
+      // After the names of the cast: the draws of the chat are the last of the call.
+      chat: drawChat(
+        input.content.chatMessages,
+        input.state.stats.odklejka,
+        { kind: 'situation' },
+        input.content.phrases,
+        input.nickname,
+        input.limits,
+        input.random,
       ),
     },
   };

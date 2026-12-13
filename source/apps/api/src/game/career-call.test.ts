@@ -12,6 +12,7 @@ const SITUATION = {
   extra: false,
   situation: { id: 's', text: 't', choices: [] },
   cast: {},
+  chat: [],
 } as const satisfies StoredStep;
 const BETWEEN = {
   kind: 'betweenStreams',

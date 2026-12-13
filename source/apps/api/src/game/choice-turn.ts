@@ -1,5 +1,6 @@
 import type {
   CareerState,
+  ChatMessage,
   CheckResult,
   Choice,
   EffectView,
@@ -12,6 +13,7 @@ import type {
 import {
   applyOutcome,
   checkFacts,
+  drawChat,
   payChoiceCost,
   rollCheck,
   type NicknameLimits,
@@ -28,7 +30,8 @@ import type { StoredOutcome, StoredSituation } from './step-record.js';
 //
 // The draws, in this order, are part of the behaviour: the d20 of the check (none for a choice
 // without a roll), then, for each status the outcome granted in the order it was granted, the
-// names of its description that the step's cast lacks.
+// names of its description that the step's cast lacks, then the chat that reacts to the result
+// (docs/19-chat.md): the draws of the chat come last.
 
 export interface ChoiceTurnInput {
   state: CareerState;
@@ -40,6 +43,8 @@ export interface ChoiceTurnInput {
   choice: Choice;
   nickname: string;
   phrases: readonly NicknamePhrase[];
+  /** The pool of chat messages, in creation order (then id). */
+  chatMessages: readonly ChatMessage[];
   limits: NicknameLimits;
   random: Random;
 }
@@ -81,6 +86,15 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
   if (after.endReason === 'completed') {
     throw new RangeError('an outcome never completes a career');
   }
+  const chat = drawChat(
+    input.chatMessages,
+    after.stats.odklejka,
+    { kind: 'outcome', tier: check === null ? null : check.tier },
+    input.phrases,
+    input.nickname,
+    input.limits,
+    input.random,
+  );
   return {
     state: after,
     granted,
@@ -96,6 +110,7 @@ export function takeChoice(input: ChoiceTurnInput): ChoiceTurn {
       before: state.stats,
       after: after.stats,
       ending: after.endReason,
+      chat,
     },
   };
 }
