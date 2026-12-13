@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { AdminRankingPage } from '@pss/shared';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import {
   RankingControls,
@@ -34,9 +34,15 @@ export function RankingPage() {
   );
   const { state, reload } = useAsync(load);
   const [notice, setNotice] = useState<string | null>(null);
+  // After a removal or a restore the list is loaded again and the button is gone for a
+  // moment: the focus goes back to the row's "Przywróć" button, or to the heading when the
+  // row left the "Widoczne" filter and is no longer in the list.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const refocusEntryId = useRef<string | null>(null);
   const moderation = useModeration({
-    onChanged: (message) => {
+    onChanged: (message, _removed, entry) => {
       setNotice(message);
+      refocusEntryId.current = entry.id;
       reload();
     },
     // A 404 on a removal or a restore: the entry, or its whole table, is gone.
@@ -46,6 +52,14 @@ export function RankingPage() {
     },
   });
 
+  // When the row that changed is gone from the list, the focus falls back to the heading.
+  useEffect(() => {
+    if (state.kind === 'ready' && refocusEntryId.current !== null) {
+      heading.current?.focus();
+      refocusEntryId.current = null;
+    }
+  }, [state.kind]);
+
   const change = (next: RankingFilters) => {
     setFilters(next);
     setPage(1);
@@ -54,7 +68,7 @@ export function RankingPage() {
 
   return (
     <Stack spacing={3}>
-      <Typography component="h1" variant="h4">
+      <Typography component="h1" variant="h4" ref={heading} tabIndex={-1}>
         Ranking
       </Typography>
       {notice && (
@@ -105,6 +119,7 @@ export function RankingPage() {
                 <RankingTable
                   items={data.items}
                   busy={moderation.busy}
+                  refocusId={refocusEntryId}
                   onRemove={(entry) => {
                     setNotice(null);
                     moderation.askRemove(entry);

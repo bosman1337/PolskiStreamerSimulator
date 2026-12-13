@@ -196,6 +196,11 @@ describe('forced password change', () => {
       ['stare-haslo-1', '😀'.repeat(65), '😀'.repeat(65)],
       'najwyżej 128 znaków',
     ],
+    [
+      // The current password has the same upper bound, checked before the call.
+      ['😀'.repeat(65), 'nowe-haslo-1234', 'nowe-haslo-1234'],
+      'najwyżej 128 znaków',
+    ],
   ] as const)(
     'checks the form before calling the API (%#)',
     async (values, text) => {

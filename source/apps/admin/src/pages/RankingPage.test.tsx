@@ -310,6 +310,84 @@ describe('RankingPage: removing and restoring', () => {
     expect(urls).toHaveLength(2);
   });
 
+  it('puts the focus on the "Przywróć" button of the row after a removal', async () => {
+    let removed = false;
+    stub(
+      () =>
+        Response.json(
+          page([
+            FIRST,
+            removed
+              ? {
+                  ...SECOND,
+                  place: null,
+                  removal: { at: '2026-12-02T08:30:00Z', by: 'ala' },
+                }
+              : SECOND,
+          ]),
+        ),
+      {
+        'DELETE /api/admin/ranking/entries/e2': () => {
+          removed = true;
+          return new Response(null, { status: 204 });
+        },
+      },
+    );
+    renderScreen(<RankingPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Usuń wpis Kabanos77' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Usuń wpis',
+      }),
+    );
+
+    expect(
+      await screen.findByText(/Wpis „Kabanos77” został usunięty z rankingu/),
+    ).toBeTruthy();
+    const restore = await screen.findByRole('button', {
+      name: 'Przywróć wpis Kabanos77',
+    });
+    expect(document.activeElement).toBe(restore);
+  });
+
+  it('puts the focus on the heading when the removed row leaves the list', async () => {
+    let removed = false;
+    stub(() => Response.json(page(removed ? [FIRST] : [FIRST, SECOND])), {
+      'DELETE /api/admin/ranking/entries/e2': () => {
+        removed = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderScreen(<RankingPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Usuń wpis Kabanos77' }),
+    );
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Usuń wpis',
+      }),
+    );
+
+    expect(
+      await screen.findByText(/Wpis „Kabanos77” został usunięty z rankingu/),
+    ).toBeTruthy();
+    // The list loads again without the removed row; then the focus goes to the heading.
+    await screen.findByText(/Razem: 1\./);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Ranking' }),
+      ),
+    );
+  });
+
   it.each([
     [404, 'not_found', /Tego wpisu już nie ma/],
     [500, 'server_error', /po stronie serwera/],

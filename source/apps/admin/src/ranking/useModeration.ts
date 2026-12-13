@@ -6,9 +6,13 @@ import { describeFailure } from '../errors';
 interface ModerationOptions {
   /**
    * A removal or a restore went through; the screen says so and loads its data again.
-   * `removed` is whether the entry is removed now.
+   * `removed` is whether the entry is removed now; `entry` is the row it was done on.
    */
-  onChanged: (message: string, removed: boolean) => void;
+  onChanged: (
+    message: string,
+    removed: boolean,
+    entry: AdminRankingEntry,
+  ) => void;
   /** 404: the entry, or its whole table, is gone. */
   onGone: () => void;
 }
@@ -48,6 +52,7 @@ export function useModeration({ onChanged, onGone }: ModerationOptions) {
       onChanged(
         `Wpis „${entry.nick}” został usunięty z rankingu. Można go przywrócić.`,
         true,
+        entry,
       );
     } else if (result.code === 'not_found') {
       gone();
@@ -65,7 +70,7 @@ export function useModeration({ onChanged, onGone }: ModerationOptions) {
     );
     setBusy(false);
     if (result.ok) {
-      onChanged(`Wpis „${entry.nick}” wrócił do rankingu.`, false);
+      onChanged(`Wpis „${entry.nick}” wrócił do rankingu.`, false, entry);
     } else if (result.code === 'not_found') {
       gone();
     } else {
