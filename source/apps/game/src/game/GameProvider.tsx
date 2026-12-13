@@ -79,6 +79,38 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setAttempt((count) => count + 1);
   }, []);
 
+  // The refresh in flight; a newer one, or leaving the screen, drops it.
+  const refreshing = useRef<AbortController | null>(null);
+  useEffect(() => () => refreshing.current?.abort(), []);
+
+  const refresh = useCallback(() => {
+    if (token === null) return;
+    refreshing.current?.abort();
+    const controller = new AbortController();
+    refreshing.current = controller;
+    const asked = streamerMode;
+    void fetchCurrentCareer(
+      { token, streamerMode: asked },
+      controller.signal,
+    ).then((result) => {
+      // A mode switched meanwhile asks for its own copy; the texts here are not masked as it wants.
+      if (controller.signal.aborted || modeNow.current !== asked) return;
+      if (result.ok) {
+        // A step taken meanwhile is newer than this answer, whatever the order they came in.
+        setState((now) =>
+          now.kind === 'ready' && now.career.revision > result.data.revision
+            ? now
+            : { kind: 'ready', career: result.data },
+        );
+      } else if (isUnknownToken(result)) {
+        storeCareerToken(null);
+        setToken(null);
+        setState({ kind: 'none' });
+      }
+      // Another failure keeps what is on the screen: the refresh is for the player's comfort, not a reason for an error.
+    });
+  }, [token, streamerMode]);
+
   const startCareer = useCallback((newToken: string) => {
     storeCareerToken(newToken);
     setToken(newToken);
@@ -133,6 +165,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       startCareer,
       setCareer,
       reload,
+      refresh,
       call,
     }),
     [
@@ -143,6 +176,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       startCareer,
       setCareer,
       reload,
+      refresh,
       call,
     ],
   );

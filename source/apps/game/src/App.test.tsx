@@ -279,6 +279,80 @@ describe('App: a table of the ranking that is gone', () => {
   });
 });
 
+describe('App: the summary after a moderation', () => {
+  /** The summary of a career already in the ranking, as the API reports the entry now. */
+  function submitted(removed: boolean) {
+    const career = careerAt('summary', 52);
+    career.step = {
+      ...summaryStep(),
+      ranking: {
+        submitted: true,
+        entryId: 'e1',
+        nick: 'Szalony_Kabanos',
+        position: 3,
+        removed,
+      },
+    };
+    return career;
+  }
+
+  it('shows what the moderator did while the menu was open, and what was undone, without a reload', async () => {
+    returningPlayer('tok-1');
+    let removed = false;
+    const fetchMock = routeFetch({
+      'GET /api/careers/current': () => api.ok(submitted(removed)),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await continueButton(52, true));
+    expect(await screen.findByText(/Twoje miejsce/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await continueButton(52, true);
+
+    // Meanwhile a moderator removes the entry.
+    removed = true;
+    await user.click(await continueButton(52, true));
+
+    expect(
+      await screen.findByText(/Wpis usunięty przez moderację/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Twoje miejsce/)).toBeNull();
+    // The title kept the focus all along, and nothing was emptied while the answer came.
+    expect(screen.queryByText('Wczytuję karierę…')).toBeNull();
+    expect(
+      callsOf(fetchMock).filter((call) => call === 'GET /api/careers/current'),
+    ).toHaveLength(3);
+
+    // And the moderator undoes it.
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    removed = false;
+    await user.click(await continueButton(52, true));
+
+    expect(await screen.findByText(/Twoje miejsce/)).toBeTruthy();
+    expect(screen.queryByText(/usunięty przez moderację/)).toBeNull();
+  });
+
+  it('keeps the summary it has when the refresh fails', async () => {
+    returningPlayer('tok-1');
+    let answers = 0;
+    routeFetch({
+      'GET /api/careers/current': () =>
+        ++answers < 3
+          ? api.ok(submitted(false))
+          : api.error(503, 'service_unavailable'),
+    });
+    render(<App />);
+    const user = userEvent.setup({ delay: null });
+    await user.click(await continueButton(52, true));
+    await user.click(screen.getByRole('button', { name: 'Menu' }));
+    await continueButton(52, true);
+    await user.click(await continueButton(52, true));
+
+    expect(await screen.findByText(/Twoje miejsce/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('App: ranking after a submission', () => {
   it('opens the table of the settings version the career played on', async () => {
     returningPlayer('tok-1');
