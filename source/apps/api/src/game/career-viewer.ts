@@ -1,12 +1,15 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { CareerView } from '@pss/shared';
+import type { CareerView, Status, StatusId } from '@pss/shared';
 import { ApiException } from '../errors/api-error.js';
-import { ContentError } from '../rules/index.js';
-import type { LoadedCareer } from './career-access.js';
+import { castNamesUsed, ContentError, type Cast } from '../rules/index.js';
+import type { Career } from '../generated/prisma/client.js';
+import type { HeldStatus, LoadedCareer } from './career-access.js';
 import { careerStateOf } from './career-state.js';
 import { ContentService } from './content.service.js';
 import { GameSettingsService } from './game-settings.service.js';
+import { drawNamedCast } from './named-cast.js';
 import { RankingService } from './ranking.service.js';
+import { seededRandom } from './seeded-random.js';
 import { renderCareer } from './step-view.js';
 
 /**
@@ -40,6 +43,7 @@ export class CareerViewer {
         : Promise.resolve(null),
     ]);
     try {
+      const statusCasts = await this.castsOfHeld(row, held, statuses);
       return renderCareer({
         career: {
           revision: row.revision,
@@ -55,9 +59,7 @@ export class CareerViewer {
         settings: settings.settings,
         step: envelope.step,
         statuses,
-        statusCasts: new Map(
-          held.map((status) => [status.statusId, status.cast]),
-        ),
+        statusCasts,
         ranking,
         maskedWords,
       });
@@ -72,5 +74,51 @@ export class CareerViewer {
         'The career cannot be shown now.',
       );
     }
+  }
+
+  /**
+   * The names each held status's description is filled with: the cast stored when the career got
+   * the status. A description an admin edited since can use a name that cast lacks (a `{{nazwa}}`
+   * added later); the career must still be shown, so the missing names are drawn now, with the
+   * stored cast as the start, from a draw seeded by the career and the status: the same names on
+   * every view, and nothing is written (a view writes nothing). The names the cast has stay.
+   */
+  private async castsOfHeld(
+    row: Career,
+    held: readonly HeldStatus[],
+    statuses: ReadonlyMap<StatusId, Status>,
+  ): Promise<Map<StatusId, Cast>> {
+    const casts = new Map(held.map((status) => [status.statusId, status.cast]));
+    const lacking = held.filter((status) => {
+      const known = statuses.get(status.statusId);
+      return (
+        known !== undefined &&
+        castNamesUsed([known.description]).some(
+          (name) => status.cast[name] === undefined,
+        )
+      );
+    });
+    if (lacking.length === 0) return casts;
+    const [phrases, limits] = await Promise.all([
+      this.content.phrases(),
+      this.settings.other(),
+    ]);
+    for (const status of lacking) {
+      casts.set(
+        status.statusId,
+        drawNamedCast(
+          `status ${status.statusId}`,
+          [statuses.get(status.statusId)!.description],
+          {
+            phrases,
+            nickname: row.nickname,
+            limits,
+            random: seededRandom(`${row.id}:${status.statusId}`),
+          },
+          status.cast,
+        ),
+      );
+    }
+    return casts;
   }
 }

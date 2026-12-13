@@ -67,8 +67,9 @@ export interface ViewInput {
   /** Every status of the content, hidden ones too: names of held, required and granted ones. */
   statuses: ReadonlyMap<StatusId, Status>;
   /**
-   * The names drawn for a held status's description. A status without an entry has none, so a
-   * description with a placeholder is a content bug until statuses keep their names (CAR-3).
+   * The names a held status's description is filled with (the viewer completes the cast stored at
+   * the grant with the names an edited description added). A status without an entry has none,
+   * so a description with a placeholder is a content bug.
    */
   statusCasts: ReadonlyMap<StatusId, Cast>;
   /** The career's ranking entry as it is shown; null while it was not submitted. */
