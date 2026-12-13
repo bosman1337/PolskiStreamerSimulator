@@ -136,9 +136,19 @@ Body: `{ text, kind }`.
 
 | Field | Rule |
 |-------|------|
-| `text` | 1 character to the longest nickname minus two (the longest nickname is an other setting, 20 by default, so 18): a nickname joins a beginning and an ending with an underscore and must fit. Letters and digits only (`\p{L}`, `\p{N}`), as the generator joins the parts with `_` |
+| `text` | 1 character to the longest nickname minus two (the longest nickname is an other setting, 20 by default, so 18): a nickname joins a beginning and an ending with an underscore and must fit. Long enough that the phrase, `_` and the shortest phrase of the other kind make at least the shortest nickname (another setting, 3 by default, which any phrase reaches). Letters and digits only (`\p{L}`, `\p{N}`), as the generator joins the parts with `_` |
 | `kind` | `beginning` or `ending` |
 | Duplicate | The same `kind` and `text`, whatever the case, is a 409 `conflict` |
+
+The two length rules keep every nickname the generator draws within the nickname limits
+(`17-admin-settings.md`, "What is checked: the other settings", which checks the same from
+the side of the settings):
+- The shortest phrase of the other kind is read from the list as stored, without the
+  phrase that is changed. With no phrase of the other kind, there is nothing to compare.
+- Both rules read the limits after taking the lock of the phrase writes, which a change of
+  the limits takes too.
+- A text that breaks either is a 400 `validation_failed` with the path `text`. The message
+  gives the bound, never the text.
 
 `maskedWords` is the warning of `10-admin-panel.md`: the masked words the phrase holds anywhere
 inside, whatever the case (the rule for nicknames, `rul-7-texts.md` rule 11). It is answered

@@ -15,6 +15,7 @@ export * from './game-api.js';
 export * from './api-error.js';
 export * from './admin-auth.js';
 export * from './admin-content.js';
+export * from './admin-settings.js';
 export { callApi, isApiErrorBody } from './api-call.js';
 export type {
   ApiCallOptions,
