@@ -8,6 +8,7 @@ import {
   ADMIN_SETTINGS_LIMITS,
   ADMIN_SETTINGS_PATHS,
   EQUIPMENT_ITEMS,
+  type ApiFailure,
   type GameplaySettings,
   type GameplaySettingsVersion,
   type SaveGameplaySettingsRequest,
@@ -73,6 +74,21 @@ const SERVER_TEXTS = {
   conflict:
     'Ktoś zapisał w międzyczasie nowszą wersję. Wczytano ją do formularza.',
 };
+
+/**
+ * The API reports a path from the body of the request (`settings.equipment.maxLevel`),
+ * the form knows the path inside the settings (`equipment.maxLevel`).
+ */
+function insideSettings(failure: ApiFailure): ApiFailure {
+  if (!failure.details) return failure;
+  return {
+    ...failure,
+    details: failure.details.map((detail) => ({
+      ...detail,
+      path: detail.path.replace(/^settings\./, ''),
+    })),
+  };
+}
 
 /** Every path the form has a field for, so a problem of any other path is still shown. */
 function fieldPaths(form: GameplayForm): Set<string> {
@@ -167,7 +183,7 @@ export function GameplayForm({
     } else if (result.code === 'conflict') {
       onSaved({ kind: 'conflict' });
     } else {
-      const problem = saveProblem(result, SERVER_TEXTS);
+      const problem = saveProblem(insideSettings(result), SERVER_TEXTS);
       setProblems(problem.fields);
       setFormProblem(problem.form);
     }

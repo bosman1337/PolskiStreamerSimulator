@@ -277,11 +277,17 @@ describe('SettingsPage: the gameplay settings', () => {
             error: 'validation_failed',
             message: 'x',
             details: [
-              { path: 'equipment.maxLevel', message: 'Too big.' },
-              { path: 'equipment.upgradePrices', message: 'Give one price.' },
-              { path: 'equipment.rollModifiers', message: 'Give one.' },
+              { path: 'settings.equipment.maxLevel', message: 'Too big.' },
               {
-                path: 'startingPoints.0.equipment.microphone',
+                path: 'settings.equipment.upgradePrices',
+                message: 'Give one price.',
+              },
+              {
+                path: 'settings.equipment.rollModifiers',
+                message: 'Give one.',
+              },
+              {
+                path: 'settings.startingPoints.0.equipment.microphone',
                 message: 'Above the highest equipment level.',
               },
             ],
