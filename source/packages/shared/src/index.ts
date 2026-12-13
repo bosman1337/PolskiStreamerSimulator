@@ -18,6 +18,7 @@ export * from './admin-accounts.js';
 export * from './admin-content.js';
 export * from './admin-settings.js';
 export * from './admin-situations.js';
+export * from './admin-ranking.js';
 export { callApi, isApiErrorBody } from './api-call.js';
 export type {
   ApiCallOptions,

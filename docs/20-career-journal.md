@@ -82,7 +82,7 @@ For the career of an entry: `career_log` (the steps, by `step_number`) and `care
 The order by `created_at` is reliable: the successful calls of one career run one after the
 other (each reads what the previous one committed before it opens its own transaction), so no
 column is needed on `career_log` to sort the two lists together. How ADM-9 shows them is its own
-contract. Nothing in the journal is personal: no token, no
+contract, [23-admin-ranking.md](23-admin-ranking.md). Nothing in the journal is personal: no token, no
 address, no browser data; the nick of the player is in the career and in the entry as before.
 
 Retention follows the career: a career without a ranking entry that no call changed for the

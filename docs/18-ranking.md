@@ -76,9 +76,11 @@ settings version), counting the entries that are not removed:
 best `rankingSize` entries (100 by default, other settings), but the entry of the 150th place
 is stored (the moderator of ADM-9 sees all of them) and its summary says `position: 150`.
 
-An entry an admin removed (ADM-9) is not touched here: the summary of its player still shows
-the entry, with the place it would have among the entries that are not removed. ADM-9 decides
-whether the summary should say it was removed.
+An entry an admin removed (ADM-9, [23-admin-ranking.md](23-admin-ranking.md)) is left out of
+the places of the others. The summary of its player still shows the entry and says that it was
+removed (the owner's decision of 2026-12-13): `RankingSubmitted.removed` is true, and `position`
+is then the place it would have among the entries that are not removed, which the game does not
+show.
 
 ## Reading the table
 
@@ -112,7 +114,7 @@ whether the summary should say it was removed.
 
 ## Not here
 
-- Removing an entry and the moderator's screen are ADM-9.
+- Removing an entry and the moderator's screen are ADM-9 ([23-admin-ranking.md](23-admin-ranking.md)).
 - The ranking screen and the nick field of the summary are GAME-10 and GAME-11.
 - A table per settings version is a consequence of the settings version of the entry; nothing
   moves entries between versions.

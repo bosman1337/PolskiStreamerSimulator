@@ -47,3 +47,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 20 | [20-career-journal.md](20-career-journal.md) | The author of content changes, the career journal (sponsor answers and purchases) and the unique names and phrases: one additive migration (ticket #31) | contract |
 | 21 | [21-admin-situations.md](21-admin-situations.md) | Admin situations API: a situation with its choices and outcomes saved as one, what is checked, enabled and hidden, choice identity (SIT-1) | contract |
 | 22 | [22-admin-accounts.md](22-admin-accounts.md) | Admin accounts API: the list, a new admin with a first password, a new first password, removal; one superadmin, races with the sign-in (ADM-2) | contract |
+| 23 | [23-admin-ranking.md](23-admin-ranking.md) | Ranking moderation API: pages of entries per settings version, the career and timeline behind an entry, removal and restore, what the player sees (ADM-9) | contract |
