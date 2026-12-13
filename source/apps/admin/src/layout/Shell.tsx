@@ -20,8 +20,8 @@ const DRAWER_WIDTH = 240;
 /** The signed-in panel: top bar, a menu of the screens this role may open, content. */
 export function Shell({ session }: { session: AdminSession }) {
   const { logout } = useAuth();
-  const allowed = PANEL_ROUTES.filter(({ roles }) =>
-    roles.includes(session.role),
+  const allowed = PANEL_ROUTES.filter(
+    ({ roles, hidden }) => !hidden && roles.includes(session.role),
   );
 
   return (

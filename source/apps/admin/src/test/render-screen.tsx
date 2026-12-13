@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { AuthProvider } from '../auth/AuthProvider';
 
 /** Renders one screen inside a session, with the session call stubbed by the test. */
@@ -29,3 +29,21 @@ export const ME = () =>
     role: 'admin',
     mustChangePassword: false,
   });
+
+/** Renders a screen that reads a route parameter, at the given address. */
+export function renderRoute(
+  screen: ReactElement,
+  pattern: string,
+  url: string | { pathname: string; state: unknown },
+) {
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <AuthProvider>
+        <Routes>
+          <Route path={pattern} element={screen} />
+          <Route path="/ranking" element={<p>Lista rankingu</p>} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+}

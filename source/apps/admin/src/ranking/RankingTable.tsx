@@ -8,6 +8,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import type { AdminRankingEntry } from '@pss/shared';
+import { Link } from 'react-router';
 import { END_REASON_LABELS, formatDateTime } from './labels';
 
 interface RankingTableProps {
@@ -72,6 +73,15 @@ export function RankingTable({
               <TableCell>{END_REASON_LABELS[entry.endReason]}</TableCell>
               <TableCell>{formatDateTime(entry.createdAt)}</TableCell>
               <TableCell>
+                <Button
+                  size="small"
+                  component={Link}
+                  to={`/ranking/${entry.id}`}
+                  state={{ entry }}
+                  aria-label={`Szczegóły wpisu ${entry.nick}`}
+                >
+                  Szczegóły
+                </Button>
                 {entry.removal === null ? (
                   <Button
                     size="small"
