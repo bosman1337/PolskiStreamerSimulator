@@ -197,9 +197,10 @@ phrases to begin with.
 ## Not in this task
 
 - The change trail: nothing in the documents asks for one on content. `createdAt` and
-  `updatedAt` are kept, the author is not, and adding it would be a migration. The gameplay
-  settings have their own versions (ADM-4), and the ranking records who removed an entry
-  (ADM-9).
+  `updatedAt` are kept. The login of the admin who made the last change is kept as well since
+  ticket #31 ([20-career-journal.md](20-career-journal.md)), but the views here do not show it.
+  The gameplay settings have their own versions (ADM-4), and the ranking records who removed an
+  entry (ADM-9).
 - The dashboard counts and the coverage of the odklejka scale (`10-admin-panel.md`, "Panel
   screens"): they are read from this content later, with the situations (SIT-3).
 - The two launch statuses and the launch content (CNT tasks).

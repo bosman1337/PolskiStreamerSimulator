@@ -120,13 +120,14 @@ the code in `source/` rather than at the repository root:
 | `situations` | Text, enabled, odklejka range, week range, required status, priority, source note |
 | `choices` | Belongs to a situation: label, situation type, threshold, cost, requirements, no-roll flag |
 | `outcomes` | Belongs to a choice: result tier, text, list of effects |
-| `statuses` | Name, description, permanent effects |
+| `statuses` | Name, description, permanent effects, the login of the admin who made the last change |
 | `sponsors` | Name, description, odklejka range, effects |
 | `nickname_phrases` | Phrase text, kind (beginning or ending) |
 | `chat_messages` | Text, odklejka range, moment (any, success, failure, critical) |
 | `masked_words` | Word, stem flag |
 | `careers` | Token hash, nickname, gender, starting point, settings version, current week, current stats, active effects, held statuses, pending step, end reason, timestamps |
 | `career_log` | One row per resolved step: week, situation, choice, roll, modifier, threshold, result tier. Also the source of "already used" situations |
+| `career_events` | One row per sponsor answer and per equipment purchase of a career, for the moderator of the ranking ([20-career-journal.md](20-career-journal.md)) |
 | `ranking_entries` | Nick, score and its components, starting point, final stats, end reason, weeks survived, settings version, career reference, timestamp |
 
 ## API (outline; the builder may refine it)

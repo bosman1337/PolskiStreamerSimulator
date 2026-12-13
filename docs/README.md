@@ -44,3 +44,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 17 | [17-admin-settings.md](17-admin-settings.md) | Admin settings API: versions of the gameplay settings, the other settings, what is checked (ADM-4) | contract |
 | 18 | [18-ranking.md](18-ranking.md) | The ranking API: submitting a career, the position, reading a table, errors (CAR-5) | contract |
 | 19 | [19-chat.md](19-chat.md) | The chat of the stream: which steps show it, which messages fit, the draw, what is stored, masking, faults of the content (CAR-6) | contract |
+| 20 | [20-career-journal.md](20-career-journal.md) | The author of content changes, the career journal (sponsor answers and purchases) and the unique names and phrases: one additive migration (ticket #31) | contract |
