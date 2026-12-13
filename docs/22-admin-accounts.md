@@ -114,7 +114,8 @@ the same account gets this too, because the account is gone. The superadmin's ac
   new first password, or to someone else. In the second case the history shows one login for
   both people; that is the superadmin's call.
 
-There is no restore: `10` decides removal. A removed admin who comes back gets a new account.
+There is no restore: `10` decides removal, and the owner kept it on 2026-12-13 over a
+deactivation that could be undone. A removed admin who comes back gets a new account.
 
 ## Concurrency (builder's call)
 
@@ -170,6 +171,8 @@ With admin accounts, `SUPERADMIN_LOGIN` can name a login an admin holds.
     the deploy fails its health check and the previous version keeps running;
   - elsewhere the API starts, writes that warning and leaves the superadmin as it is;
   - either way, logins do not fail because of it.
+- Without a reset, while the superadmin exists, the start does nothing with `SUPERADMIN_LOGIN`,
+  whatever login it names: there is nothing to check and no error.
 - [12-operations.md](12-operations.md) says so next to the reset.
 
 ## What is written to the log
@@ -217,8 +220,9 @@ repeat a value from the request.
 
 - Roles: no promotion, no demotion, no second superadmin. `10` says exactly one; more would
   be a migration.
-- Deactivation and restore: `10` decides removal. Keeping a removed account so that it can
-  be restored would need a column, which is a migration and the owner's call.
+- Deactivation and restore: `10` decides removal, and the owner kept it on 2026-12-13.
+  Keeping a removed account so that it can be restored would need a column, which is a
+  migration.
 - Renaming a login: remove the account and create a new one.
 - A history of the account changes: the log line of each change is the trail. A table would
   be a migration.
