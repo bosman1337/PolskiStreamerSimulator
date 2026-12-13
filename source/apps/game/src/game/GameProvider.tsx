@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -35,6 +36,8 @@ function isUnknownToken(result: ApiResult<unknown>): boolean {
 export function GameProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState(readCareerToken);
   const [streamerMode, setStreamerModeState] = useState(readStreamerMode);
+  // What the mode is right now, for an answer that comes back after it was switched.
+  const modeNow = useRef(streamerMode);
   const [state, setState] = useState<CareerState>(() =>
     readCareerToken() === null ? { kind: 'none' } : { kind: 'loading' },
   );
@@ -82,6 +85,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       // Nothing changes, so nothing is loaded again.
       if (on === streamerMode) return;
       storeStreamerMode(on);
+      modeNow.current = on;
       setStreamerModeState(on);
       // The texts of the career are masked by the server, so ask for them again.
       if (token !== null) setState({ kind: 'loading' });
@@ -109,10 +113,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [token, streamerMode],
   );
 
+  const streamerModeNow = useCallback(() => modeNow.current, []);
+
   const value = useMemo(
     () => ({
       state,
       streamerMode,
+      streamerModeNow,
       setStreamerMode,
       startCareer,
       setCareer,
@@ -122,6 +129,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [
       state,
       streamerMode,
+      streamerModeNow,
       setStreamerMode,
       startCareer,
       setCareer,
