@@ -14,7 +14,11 @@ import type {
   AdminMaskedWordInput,
   AdminContentList,
 } from '@pss/shared';
-import { AdminRoute } from '../admin/index.js';
+import {
+  AdminRoute,
+  CurrentAdmin,
+  type AuthenticatedAdmin,
+} from '../admin/index.js';
 import { maskedWordPipe } from './masked-words.schemas.js';
 import { MaskedWordsService } from './masked-words.service.js';
 import { ContentIdPipe } from './content-http.js';
@@ -38,16 +42,18 @@ export class MaskedWordsController {
   @Post()
   create(
     @Body(maskedWordPipe) body: AdminMaskedWordInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminMaskedWord> {
-    return this.words.create(body);
+    return this.words.create(body, admin.login);
   }
 
   @Put(':id')
   update(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(maskedWordPipe) body: AdminMaskedWordInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminMaskedWord> {
-    return this.words.update(id, body);
+    return this.words.update(id, body, admin.login);
   }
 
   @Delete(':id')

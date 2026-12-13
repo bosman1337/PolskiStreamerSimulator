@@ -7,7 +7,14 @@ import type {
 } from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { conflict, notFound, sortedByText } from './content-http.js';
+import {
+  conflict,
+  notFound,
+  rethrowTaken,
+  sortedByText,
+} from './content-http.js';
+
+const NAME_TAKEN = 'There is a status of this name already.';
 
 /** One lock for the writes of statuses: the name check reads the whole list first. */
 const STATUSES_LOCK =
@@ -45,8 +52,9 @@ function view(row: StatusRow): AdminStatus {
   };
 }
 
-function columns(input: AdminStatusInput) {
+function columns(input: AdminStatusInput, author: string) {
   return {
+    updatedByLogin: author,
     name: input.name,
     description: input.description,
     effects: input.effects as unknown as Prisma.InputJsonValue,
@@ -76,40 +84,52 @@ export class StatusesService {
     return view(row);
   }
 
-  async create(input: AdminStatusInput): Promise<AdminStatus> {
-    return this.database.client.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe(STATUSES_LOCK);
-      await requireFreeName(tx, input.name);
-      return view(
-        await tx.status.create({ data: columns(input), select: SELECT }),
-      );
-    });
+  async create(input: AdminStatusInput, author: string): Promise<AdminStatus> {
+    return this.database.client
+      .$transaction(async (tx) => {
+        await tx.$queryRawUnsafe(STATUSES_LOCK);
+        await requireFreeName(tx, input.name);
+        return view(
+          await tx.status.create({
+            data: columns(input, author),
+            select: SELECT,
+          }),
+        );
+      })
+      .catch(rethrowTaken(NAME_TAKEN));
   }
 
-  async update(id: string, input: AdminStatusInput): Promise<AdminStatus> {
-    return this.database.client.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe(STATUSES_LOCK);
-      const stored = await tx.status.findUnique({
-        where: { id },
-        select: { deletedAt: true },
-      });
-      if (stored === null) throw notFound();
-      if (stored.deletedAt === null) await requireFreeName(tx, input.name, id);
-      return view(
-        await tx.status.update({
+  async update(
+    id: string,
+    input: AdminStatusInput,
+    author: string,
+  ): Promise<AdminStatus> {
+    return this.database.client
+      .$transaction(async (tx) => {
+        await tx.$queryRawUnsafe(STATUSES_LOCK);
+        const stored = await tx.status.findUnique({
           where: { id },
-          data: columns(input),
-          select: SELECT,
-        }),
-      );
-    });
+          select: { deletedAt: true },
+        });
+        if (stored === null) throw notFound();
+        if (stored.deletedAt === null)
+          await requireFreeName(tx, input.name, id);
+        return view(
+          await tx.status.update({
+            where: { id },
+            data: columns(input, author),
+            select: SELECT,
+          }),
+        );
+      })
+      .catch(rethrowTaken(NAME_TAKEN));
   }
 
   /** Hides the status. A hidden one stays hidden: the second call is 204 as well. */
-  async hide(id: string): Promise<void> {
+  async hide(id: string, author: string): Promise<void> {
     const { count } = await this.database.client.status.updateMany({
       where: { id, deletedAt: null },
-      data: { deletedAt: new Date() },
+      data: { deletedAt: new Date(), updatedByLogin: author },
     });
     if (count > 0) return;
     const exists = await this.database.client.status.findUnique({
@@ -120,24 +140,26 @@ export class StatusesService {
   }
 
   /** Shows a hidden status again; one that is not hidden is answered as it is. */
-  async restore(id: string): Promise<AdminStatus> {
-    return this.database.client.$transaction(async (tx) => {
-      await tx.$queryRawUnsafe(STATUSES_LOCK);
-      const stored = await tx.status.findUnique({
-        where: { id },
-        select: SELECT,
-      });
-      if (stored === null) throw notFound();
-      if (stored.deletedAt === null) return view(stored);
-      await requireFreeName(tx, stored.name, id);
-      return view(
-        await tx.status.update({
+  async restore(id: string, author: string): Promise<AdminStatus> {
+    return this.database.client
+      .$transaction(async (tx) => {
+        await tx.$queryRawUnsafe(STATUSES_LOCK);
+        const stored = await tx.status.findUnique({
           where: { id },
-          data: { deletedAt: null },
           select: SELECT,
-        }),
-      );
-    });
+        });
+        if (stored === null) throw notFound();
+        if (stored.deletedAt === null) return view(stored);
+        await requireFreeName(tx, stored.name, id);
+        return view(
+          await tx.status.update({
+            where: { id },
+            data: { deletedAt: null, updatedByLogin: author },
+            select: SELECT,
+          }),
+        );
+      })
+      .catch(rethrowTaken(NAME_TAKEN));
   }
 }
 

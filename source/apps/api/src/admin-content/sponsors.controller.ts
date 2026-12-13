@@ -14,7 +14,11 @@ import type {
   AdminSponsor,
   AdminSponsorInput,
 } from '@pss/shared';
-import { AdminRoute } from '../admin/index.js';
+import {
+  AdminRoute,
+  CurrentAdmin,
+  type AuthenticatedAdmin,
+} from '../admin/index.js';
 import { ContentIdPipe } from './content-http.js';
 import { sponsorPipe } from './sponsors.schemas.js';
 import { SponsorsService } from './sponsors.service.js';
@@ -36,28 +40,38 @@ export class SponsorsController {
   }
 
   @Post()
-  create(@Body(sponsorPipe) body: AdminSponsorInput): Promise<AdminSponsor> {
-    return this.sponsors.create(body);
+  create(
+    @Body(sponsorPipe) body: AdminSponsorInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+  ): Promise<AdminSponsor> {
+    return this.sponsors.create(body, admin.login);
   }
 
   @Put(':id')
   update(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(sponsorPipe) body: AdminSponsorInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminSponsor> {
-    return this.sponsors.update(id, body);
+    return this.sponsors.update(id, body, admin.login);
   }
 
   /** Hides the sponsor. */
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  hide(@Param('id', new ContentIdPipe()) id: string): Promise<void> {
-    return this.sponsors.hide(id);
+  hide(
+    @Param('id', new ContentIdPipe()) id: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+  ): Promise<void> {
+    return this.sponsors.hide(id, admin.login);
   }
 
   @Post(':id/restore')
   @HttpCode(HttpStatus.OK)
-  restore(@Param('id', new ContentIdPipe()) id: string): Promise<AdminSponsor> {
-    return this.sponsors.restore(id);
+  restore(
+    @Param('id', new ContentIdPipe()) id: string,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
+  ): Promise<AdminSponsor> {
+    return this.sponsors.restore(id, admin.login);
   }
 }

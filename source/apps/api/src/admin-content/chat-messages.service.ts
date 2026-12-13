@@ -32,8 +32,9 @@ function view(row: ChatRow): AdminChatMessage {
   };
 }
 
-function columns(input: AdminChatMessageInput) {
+function columns(input: AdminChatMessageInput, author: string) {
   return {
+    updatedByLogin: author,
     text: input.text,
     odklejkaMin: input.odklejka.from,
     odklejkaMax: input.odklejka.to,
@@ -62,9 +63,12 @@ export class ChatMessagesService {
     return view(row);
   }
 
-  async create(input: AdminChatMessageInput): Promise<AdminChatMessage> {
+  async create(
+    input: AdminChatMessageInput,
+    author: string,
+  ): Promise<AdminChatMessage> {
     const row = await this.database.client.chatMessage.create({
-      data: columns(input),
+      data: columns(input, author),
       select: SELECT,
     });
     return view(row);
@@ -73,11 +77,12 @@ export class ChatMessagesService {
   async update(
     id: string,
     input: AdminChatMessageInput,
+    author: string,
   ): Promise<AdminChatMessage> {
     try {
       const row = await this.database.client.chatMessage.update({
         where: { id },
-        data: columns(input),
+        data: columns(input, author),
         select: SELECT,
       });
       return view(row);

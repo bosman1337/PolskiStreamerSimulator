@@ -14,7 +14,11 @@ import type {
   AdminChatMessageInput,
   AdminContentList,
 } from '@pss/shared';
-import { AdminRoute } from '../admin/index.js';
+import {
+  AdminRoute,
+  CurrentAdmin,
+  type AuthenticatedAdmin,
+} from '../admin/index.js';
 import { chatMessagePipe } from './chat-messages.schemas.js';
 import { ChatMessagesService } from './chat-messages.service.js';
 import { ContentIdPipe } from './content-http.js';
@@ -38,16 +42,18 @@ export class ChatMessagesController {
   @Post()
   create(
     @Body(chatMessagePipe) body: AdminChatMessageInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminChatMessage> {
-    return this.messages.create(body);
+    return this.messages.create(body, admin.login);
   }
 
   @Put(':id')
   update(
     @Param('id', new ContentIdPipe()) id: string,
     @Body(chatMessagePipe) body: AdminChatMessageInput,
+    @CurrentAdmin() admin: AuthenticatedAdmin,
   ): Promise<AdminChatMessage> {
-    return this.messages.update(id, body);
+    return this.messages.update(id, body, admin.login);
   }
 
   @Delete(':id')

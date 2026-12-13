@@ -72,3 +72,14 @@ export function sortedByText<Item extends { id: string }>(
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 }
+
+/**
+ * For a write whose name or text the unique index of the database refused although the check of
+ * the service had let it by (docs/20-career-journal.md): the same 409 as the check.
+ */
+export function rethrowTaken(message: string): (error: unknown) => never {
+  return (error) => {
+    if (isUniqueViolation(error)) throw conflict(message);
+    throw error;
+  };
+}

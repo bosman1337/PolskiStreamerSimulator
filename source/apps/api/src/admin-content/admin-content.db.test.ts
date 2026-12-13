@@ -1205,3 +1205,101 @@ describe('sponsors', () => {
     ).toBe(400);
   });
 });
+
+describe('who made the last change', () => {
+  const STATUS = { name: 'Znany', description: '', effects: [] };
+  const SPONSOR = {
+    name: 'Orlen',
+    description: '',
+    odklejka: { from: 0, to: 100 },
+    effects: [{ kind: 'money', amount: 100 }],
+  };
+
+  async function authorOf(table: string, id: string): Promise<unknown> {
+    const { rows } = await sql.query(
+      `SELECT updated_by_login AS login FROM ${table} WHERE id = $1`,
+      [id],
+    );
+    return rows[0]?.login;
+  }
+
+  it.each([
+    [PHRASES, 'nickname_phrases', { text: 'Szalony', kind: 'beginning' }],
+    [
+      CHAT,
+      'chat_messages',
+      { text: 'hej', odklejka: { from: 0, to: 100 }, moment: 'any' },
+    ],
+    [WORDS, 'masked_words', { word: 'kabanos', stem: false }],
+    [STATUSES, 'statuses', STATUS],
+    [SPONSORS, 'sponsors', SPONSOR],
+  ])(
+    'writes the login of the session on %s: who created it, then who edited it',
+    async (path, table, body) => {
+      const created = await as(owner).post(path, body);
+      expect(created.status).toBe(201);
+      const id = idOf(created);
+      expect(await authorOf(table, id)).toBe(OWNER);
+
+      const edited = await as(helper).put(`${path}/${id}`, body);
+
+      expect(edited.status).toBe(200);
+      expect(await authorOf(table, id)).toBe(HELPER);
+    },
+  );
+
+  it.each([
+    [STATUSES, 'statuses', STATUS],
+    [SPONSORS, 'sponsors', SPONSOR],
+  ])(
+    'writes it when %s are hidden and shown again, which are changes as well',
+    async (path, table, body) => {
+      const id = idOf(await as(owner).post(path, body));
+
+      expect((await as(helper).delete(`${path}/${id}`)).status).toBe(204);
+      expect(await authorOf(table, id)).toBe(HELPER);
+
+      expect((await as(owner).post(`${path}/${id}/restore`, {})).status).toBe(
+        200,
+      );
+      expect(await authorOf(table, id)).toBe(OWNER);
+    },
+  );
+
+  it('keeps the author of a row when a write is refused', async () => {
+    const id = idOf(await as(owner).post(STATUSES, STATUS));
+
+    const refused = await as(helper).put(`${STATUSES}/${id}`, {
+      ...STATUS,
+      name: '',
+    });
+
+    expect(refused.status).toBe(400);
+    expect(await authorOf('statuses', id)).toBe(OWNER);
+  });
+
+  it('never takes the author from the body, and does not show it in the views', async () => {
+    const forged = await as(owner).post(CHAT, {
+      text: 'hej',
+      odklejka: { from: 0, to: 100 },
+      moment: 'any',
+      updatedByLogin: 'somebody else',
+    });
+    expect(forged.status).toBe(400);
+    expect((await sql.query('SELECT 1 FROM chat_messages')).rowCount).toBe(0);
+
+    const created = await as(owner).post(STATUSES, STATUS);
+    expect(created.body).not.toHaveProperty('updatedByLogin');
+    expect(itemsOf(await as(owner).get(STATUSES))[0]).not.toHaveProperty(
+      'updatedByLogin',
+    );
+  });
+
+  it('leaves the author of the rows from before empty', async () => {
+    const { rows } = await sql.query(
+      `INSERT INTO statuses (name) VALUES ('Stary') RETURNING id`,
+    );
+
+    expect(await authorOf('statuses', rows[0].id as string)).toBeNull();
+  });
+});

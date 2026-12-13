@@ -923,5 +923,205 @@ describe('a week from the sponsor to the next week', () => {
     expect(next.stats.equipment.computer).toBe(2);
     expect(next.revision).toBe(5);
     expect(await countOf('career_log')).toBe(1);
+    // The journal: the answer at the revision it made, the purchase at the one it made.
+    expect(await events()).toEqual([
+      expect.objectContaining({
+        kind: 'sponsor_accepted',
+        revision: 1,
+        sponsor_name: 'Kabanos Cola',
+      }),
+      expect.objectContaining({
+        kind: 'purchase',
+        revision: 4,
+        item: 'computer',
+        level: 2,
+        cost: 500,
+      }),
+    ]);
+  });
+});
+
+/** The journal of the career (docs/20-career-journal.md), oldest first. */
+async function events(): Promise<Record<string, unknown>[]> {
+  const { rows } = await sql.query(
+    `SELECT kind, revision, week, sponsor_id, sponsor_name, item, level, cost
+       FROM career_events ORDER BY revision`,
+  );
+  return rows;
+}
+
+describe('the journal of the career', () => {
+  async function offered(): Promise<string> {
+    await setSettings({ sponsorIntervalWeeks: 1 });
+    await insertSituation(sql);
+    const sponsorId = await insertSponsor([{ kind: 'money', amount: 500 }]);
+    await startCareer();
+    return sponsorId;
+  }
+
+  async function shop(): Promise<CareerView> {
+    const situation = await insertSituation(sql);
+    await startCareer();
+    return playToShop(situation.rolledChoiceId);
+  }
+
+  it('records the acceptance of an offer with the sponsor, at the revision the call gave the career', async () => {
+    const sponsorId = await offered();
+
+    viewOf(await post('sponsor', { revision: 0, accept: true }));
+
+    expect(await events()).toEqual([
+      {
+        kind: 'sponsor_accepted',
+        revision: 1,
+        week: 1,
+        sponsor_id: sponsorId,
+        sponsor_name: 'Kabanos Cola',
+        item: null,
+        level: null,
+        cost: null,
+      },
+    ]);
+  });
+
+  it('records a declined offer, which the career log never shows', async () => {
+    const sponsorId = await offered();
+
+    viewOf(await post('sponsor', { revision: 0, accept: false }));
+
+    expect(await events()).toEqual([
+      expect.objectContaining({
+        kind: 'sponsor_declined',
+        revision: 1,
+        sponsor_id: sponsorId,
+      }),
+    ]);
+    expect(await countOf('career_log')).toBe(0);
+  });
+
+  it('keeps the name the offer showed when the sponsor is renamed before the answer', async () => {
+    await offered();
+    await sql.query(`UPDATE sponsors SET name = 'Inna nazwa'`);
+
+    viewOf(await post('sponsor', { revision: 0, accept: true }));
+
+    expect(await events()).toEqual([
+      expect.objectContaining({ sponsor_name: 'Kabanos Cola' }),
+    ]);
+  });
+
+  it('writes one row for a repeat of the answer, and for two identical calls that race', async () => {
+    await offered();
+    const body = { revision: 0, accept: true };
+
+    await Promise.all([post('sponsor', body), post('sponsor', body)]);
+    await post('sponsor', body);
+
+    expect(await events()).toHaveLength(1);
+  });
+
+  it('writes one row when accepting and declining race, and none for a call that is refused', async () => {
+    await offered();
+
+    await Promise.all([
+      post('sponsor', { revision: 0, accept: true }),
+      post('sponsor', { revision: 0, accept: false }),
+    ]);
+    await post('sponsor', { revision: 7, accept: true });
+    await post('sponsor', { revision: 1, accept: 'yes' });
+    await post('sponsor', { revision: 1, accept: true }, 'A'.repeat(43));
+
+    expect(await events()).toHaveLength(1);
+  });
+
+  it('writes nothing when a text of the terms cannot be filled (a 503)', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const { rows } = await sql.query(
+      `INSERT INTO statuses (name, description) VALUES ('Sieć', '{{nieznany}}') RETURNING id`,
+    );
+    await setSettings({ sponsorIntervalWeeks: 1 });
+    await insertSituation(sql);
+    await insertSponsor([{ kind: 'grantStatus', statusId: rows[0].id }]);
+    await startCareer();
+
+    const response = await post('sponsor', { revision: 0, accept: true });
+
+    expect(response.status).toBe(503);
+    expect(await events()).toEqual([]);
+  });
+
+  it('records a purchase with the item, the level it reached and the price', async () => {
+    const before = await shop();
+
+    viewOf(
+      await post('purchase', { revision: before.revision, item: 'microphone' }),
+    );
+
+    expect(await events()).toEqual([
+      {
+        kind: 'purchase',
+        revision: before.revision + 1,
+        week: 1,
+        sponsor_id: null,
+        sponsor_name: null,
+        item: 'microphone',
+        level: 2,
+        cost: 500,
+      },
+    ]);
+  });
+
+  it('records every purchase, and the price of the next level is the price of that level', async () => {
+    const before = await shop();
+    const first = viewOf(
+      await post('purchase', { revision: before.revision, item: 'camera' }),
+    );
+    viewOf(
+      await post('purchase', { revision: first.revision, item: 'monitor' }),
+    );
+
+    expect(await events()).toEqual([
+      expect.objectContaining({ item: 'camera', level: 2, cost: 500 }),
+      expect.objectContaining({ item: 'monitor', level: 2, cost: 500 }),
+    ]);
+  });
+
+  it('writes one row for a repeat of a purchase and for two identical calls that race', async () => {
+    const before = await shop();
+    const body = { revision: before.revision, item: 'camera' };
+
+    await Promise.all([post('purchase', body), post('purchase', body)]);
+    await post('purchase', body);
+
+    expect(await events()).toHaveLength(1);
+  });
+
+  it('writes nothing for a purchase that is refused: money short, the maximum level, a race that is lost', async () => {
+    const before = await shop();
+    await sql.query('UPDATE careers SET microphone_level = 5');
+    await post('purchase', { revision: before.revision, item: 'microphone' });
+    await sql.query('UPDATE careers SET money = 100');
+    await post('purchase', { revision: before.revision, item: 'camera' });
+    await post('purchase', { revision: before.revision + 9, item: 'camera' });
+
+    expect(await events()).toEqual([]);
+  });
+
+  it('is written by the sponsor answer and the purchase only: not by the choice, continue or next-week', async () => {
+    const before = await shop();
+    expect(await events()).toEqual([]);
+
+    viewOf(await post('next-week', { revision: before.revision }));
+
+    expect(await events()).toEqual([]);
+  });
+
+  it('goes with the career', async () => {
+    await offered();
+    viewOf(await post('sponsor', { revision: 0, accept: true }));
+
+    await sql.query('DELETE FROM careers');
+
+    expect(await events()).toEqual([]);
   });
 });

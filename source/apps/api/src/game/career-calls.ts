@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, type Logger } from '@nestjs/common';
-import type { CareerState, CareerView } from '@pss/shared';
+import type { CareerState, CareerView, EquipmentItem } from '@pss/shared';
 import { DatabaseService } from '../database/database.service.js';
 import { ApiException } from '../errors/api-error.js';
 import type { Prisma } from '../generated/prisma/client.js';
@@ -132,5 +132,54 @@ export async function recordGranted(
       acquiredWeek: career.row.week,
       castNames: status.cast as unknown as Prisma.InputJsonValue,
     })),
+  });
+}
+
+/** What the journal of a career keeps of a call (docs/20-career-journal.md). */
+export type CareerEvent =
+  | {
+      kind: 'sponsorAccepted' | 'sponsorDeclined';
+      /** The sponsor of the offer, with the name the offer showed. */
+      sponsor: { id: string; name: string };
+    }
+  | {
+      kind: 'purchase';
+      item: EquipmentItem;
+      /** The level the item reached, and the money paid for it. */
+      level: number;
+      cost: number;
+    };
+
+/**
+ * Writes the journal row of the call. Run it inside `commit`, so it is stored with the move of the
+ * career and never without it: the revision is the one `moveCareer` gives the career, which makes
+ * a second row for the same call impossible.
+ */
+export async function recordEvent(
+  tx: Prisma.TransactionClient,
+  career: LoadedCareer,
+  event: CareerEvent,
+): Promise<void> {
+  const common = {
+    careerId: career.row.id,
+    revision: career.revision + 1,
+    week: career.row.week,
+  };
+  await tx.careerEvent.create({
+    data:
+      event.kind === 'purchase'
+        ? {
+            ...common,
+            kind: event.kind,
+            item: event.item,
+            level: event.level,
+            cost: event.cost,
+          }
+        : {
+            ...common,
+            kind: event.kind,
+            sponsorId: event.sponsor.id,
+            sponsorName: event.sponsor.name,
+          },
   });
 }

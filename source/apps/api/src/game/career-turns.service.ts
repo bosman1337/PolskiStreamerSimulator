@@ -13,6 +13,7 @@ import type { LoadedCareer } from './career-access.js';
 import {
   CareerCalls,
   guardContent,
+  recordEvent,
   recordGranted,
   stateOfLoaded,
 } from './career-calls.js';
@@ -77,9 +78,13 @@ export class CareerTurnService {
           'The offer cannot be answered now.',
           () => answerSponsor({ week, statuses, step, accept: request.accept }),
         );
-        await this.calls.commit(career, call, turn, (tx) =>
-          recordGranted(tx, career, turn.granted),
-        );
+        await this.calls.commit(career, call, turn, async (tx) => {
+          await recordEvent(tx, career, {
+            kind: request.accept ? 'sponsorAccepted' : 'sponsorDeclined',
+            sponsor: { id: step.sponsor.id, name: step.sponsor.name },
+          });
+          await recordGranted(tx, career, turn.granted);
+        });
       },
     });
   }
@@ -145,10 +150,15 @@ export class CareerTurnService {
           );
         }
         // The step stays: the shop is shown again with the new level and the money left.
-        await this.calls.commit(career, call, {
-          state: buyUpgrade(state, request.item, settings),
-          step,
-        });
+        const bought = buyUpgrade(state, request.item, settings);
+        await this.calls.commit(career, call, { state: bought, step }, (tx) =>
+          recordEvent(tx, career, {
+            kind: 'purchase',
+            item: request.item,
+            level: bought.stats.equipment[request.item],
+            cost: state.stats.money - bought.stats.money,
+          }),
+        );
       },
     });
   }

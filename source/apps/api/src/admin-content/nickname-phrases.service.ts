@@ -132,14 +132,17 @@ export class NicknamePhrasesService {
     }
   }
 
-  async create(input: AdminNicknamePhraseInput): Promise<AdminNicknamePhrase> {
+  async create(
+    input: AdminNicknamePhraseInput,
+    author: string,
+  ): Promise<AdminNicknamePhrase> {
     const row = await this.database.client
       .$transaction(async (tx) => {
         await tx.$queryRawUnsafe(PHRASES_LOCK);
         await this.checkLength(tx, input);
         await this.requireNew(tx, input);
         return tx.nicknamePhrase.create({
-          data: input,
+          data: { ...input, updatedByLogin: author },
           select: { id: true, text: true, kind: true },
         });
       })
@@ -150,6 +153,7 @@ export class NicknamePhrasesService {
   async update(
     id: string,
     input: AdminNicknamePhraseInput,
+    author: string,
   ): Promise<AdminNicknamePhrase> {
     const row = await this.database.client
       .$transaction(async (tx) => {
@@ -165,7 +169,7 @@ export class NicknamePhrasesService {
         await this.requireNew(tx, input, id);
         return tx.nicknamePhrase.update({
           where: { id },
-          data: input,
+          data: { ...input, updatedByLogin: author },
           select: { id: true, text: true, kind: true },
         });
       })
