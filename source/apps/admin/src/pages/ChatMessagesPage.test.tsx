@@ -7,12 +7,19 @@ import { ME, enter, renderScreen } from '../test/render-screen';
 import { ChatMessagesPage } from './ChatMessagesPage';
 
 const MESSAGES = [
-  { id: 'm1', text: 'bierz to', odklejka: { from: 0, to: 100 }, moment: 'any' },
+  {
+    id: 'm1',
+    text: 'bierz to',
+    odklejka: { from: 0, to: 100 },
+    moment: 'any',
+    updatedByLogin: null,
+  },
   {
     id: 'm2',
     text: 'GG {{gracz}}',
     odklejka: { from: 20, to: 60 },
     moment: 'success',
+    updatedByLogin: 'anna',
   },
 ];
 
@@ -45,6 +52,13 @@ describe('ChatMessagesPage', () => {
       within(table).getByText('Po sukcesie (także krytycznym)'),
     ).toBeTruthy();
     expect(within(table).getByText('Dowolny moment')).toBeTruthy();
+    // Who changed it last; an item from before the author was kept has no one.
+    expect(
+      within(table).getByRole('columnheader', { name: 'Zmienił' }),
+    ).toBeTruthy();
+    expect(within(table).getByText('anna')).toBeTruthy();
+    const rows = within(table).getAllByRole('row');
+    expect(within(rows[1] as HTMLElement).queryByText('anna')).toBeNull();
     await expectNoA11yViolations(document.body);
   });
 
