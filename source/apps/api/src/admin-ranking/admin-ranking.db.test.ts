@@ -32,6 +32,7 @@ import {
 } from '../../test/isolated-database.js';
 import { send, type Sent } from '../../test/send.js';
 import { PasswordService } from '../admin/password.service.js';
+import { AdminRankingService } from './admin-ranking.service.js';
 import type { Random } from '../rules/index.js';
 
 // The ranking moderation API of docs/23-admin-ranking.md, through the whole app on a database of
@@ -1144,6 +1145,90 @@ describe('a removal that meets other calls', () => {
     expect(submitted.status).toBe(200);
     expect(nicksOf(await list('?state=shown'))).toEqual(['Second_One']);
     expect(pageOf(await list()).items.map((item) => item.place)).toContain(1);
+  });
+
+  // The ids of a page and its rows are read in one snapshot: a moderation that commits between the
+  // two reads is not seen by the list, whichever side of it the list began on (QA-4 finding 4).
+  // The pause is taken after the ids are chosen, when the rows are about to be read.
+  function pauseBeforeRows(between: () => Promise<unknown>): void {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const service = app.get(AdminRankingService) as any;
+    const original = service.rowsInOrder.bind(service);
+    vi.spyOn(service, 'rowsInOrder').mockImplementation(
+      async (...args: unknown[]) => {
+        await between();
+        return original(...args);
+      },
+    );
+  }
+
+  it('does not give a removed entry in the shown filter when it is removed between the choice of the page and the read of its rows', async () => {
+    const made = await entry('Kabanos_Pro');
+    pauseBeforeRows(() =>
+      sql.query(
+        `UPDATE ranking_entries SET removed_at = now(), removed_by_login = 'racer' WHERE id = $1`,
+        [made.id],
+      ),
+    );
+
+    const during = await list('?state=shown');
+
+    expect(during.status).toBe(200);
+    // The table as it was before the removal: the entry, shown, counted once.
+    expect(pageOf(during).total).toBe(1);
+    expect(pageOf(during).items.map((item) => item.id)).toEqual([made.id]);
+    expect(pageOf(during).items.every((item) => item.removal === null)).toBe(
+      true,
+    );
+    // The next read sees the removal.
+    vi.restoreAllMocks();
+    const after = await list('?state=shown');
+    expect(pageOf(after).total).toBe(0);
+    expect(pageOf(after).items).toEqual([]);
+  });
+
+  it('does not give a shown entry in the removed filter when it is restored in the same gap', async () => {
+    const made = await entry('Kabanos_Pro');
+    await remove(made.id);
+    pauseBeforeRows(() =>
+      sql.query(
+        'UPDATE ranking_entries SET removed_at = NULL, removed_by_login = NULL WHERE id = $1',
+        [made.id],
+      ),
+    );
+
+    const during = await list('?state=removed');
+
+    expect(pageOf(during).total).toBe(1);
+    expect(pageOf(during).items.map((item) => item.id)).toEqual([made.id]);
+    expect(pageOf(during).items.every((item) => item.removal !== null)).toBe(
+      true,
+    );
+    vi.restoreAllMocks();
+    expect(pageOf(await list('?state=removed')).total).toBe(0);
+  });
+
+  it('keeps the other entries of the page as they were when one of them is removed in the gap', async () => {
+    const first = await entry('First_One', { score: 900 });
+    const second = await entry('Second_One', { score: 800 });
+    pauseBeforeRows(() =>
+      sql.query(
+        `UPDATE ranking_entries SET removed_at = now(), removed_by_login = 'racer' WHERE id = $1`,
+        [first.id],
+      ),
+    );
+
+    const during = await list('?state=shown&sort=place');
+
+    expect(pageOf(during).total).toBe(2);
+    expect(pageOf(during).items.map((item) => item.id)).toEqual([
+      first.id,
+      second.id,
+    ]);
+    expect(pageOf(during).items.map((item) => item.removal)).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it('lets the last of a restore and a removal at the same time win, never a half state', async () => {
