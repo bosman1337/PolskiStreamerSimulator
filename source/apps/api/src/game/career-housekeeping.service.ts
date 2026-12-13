@@ -20,20 +20,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface SweepResult {
   /** The careers it deleted. */
   deleted: number;
-  /** The setting it used: days without a change after which an unfinished career goes. */
+  /** The setting it used: days without a change after which a career goes. */
   abandonedCareerDays: number;
 }
 
 /**
- * Housekeeping of abandoned careers (CAR-7, docs/08-tech.md, docs/20-career-journal.md): an
- * unfinished career that nobody changed for `abandonedCareerDays` is deleted with everything that
- * hangs on it (statuses, the log of the steps, the journal; the foreign keys cascade).
+ * Housekeeping of abandoned careers (CAR-7, docs/08-tech.md, docs/20-career-journal.md): a career
+ * that nobody changed for `abandonedCareerDays` is deleted with everything that hangs on it
+ * (statuses, the log of the steps, the journal; the foreign keys cascade). The owner decided on
+ * 2026-12-13 that this holds for a career that ended and was never submitted as well: the days
+ * are also the time left to put it in the ranking, and a late submission is a 401.
  *
  * What it never touches:
- * - a career that ended, whether or not it was submitted: the rule is about unfinished ones;
- * - a career with a ranking entry (the key is `RESTRICT`, and the sweep leaves it out itself, so
- *   the database never has to refuse it);
- * - a career a call holds at this moment (`SKIP LOCKED`): it was not abandoned.
+ * - a career with a ranking entry, however old (the key is `RESTRICT`, and the sweep leaves it
+ *   out itself, so the database never has to refuse it): the entry is the only protection;
+ * - a career a call holds at this moment (`SKIP LOCKED`): it was not abandoned. A submission to
+ *   the ranking is such a call: it changes the career (`updated_at`) in the transaction that
+ *   writes the entry, so it either wins the row or finds the career deleted (401).
  */
 @Injectable()
 export class CareerHousekeepingService {
@@ -76,8 +79,7 @@ export class CareerHousekeepingService {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         WITH abandoned AS (
           SELECT c.id FROM careers c
-          WHERE c.ended_at IS NULL
-            AND c.updated_at < ${cutoff}
+          WHERE c.updated_at < ${cutoff}
             AND NOT EXISTS (SELECT 1 FROM ranking_entries r WHERE r.career_id = c.id)
           ORDER BY c.updated_at, c.id
           LIMIT ${SWEEP_BATCH}

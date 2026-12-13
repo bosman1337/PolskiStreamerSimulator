@@ -179,18 +179,46 @@ describe('which careers the sweep deletes', () => {
     expect(await count('careers')).toBe(0);
   });
 
-  it('never deletes a career that ended, submitted or not', async () => {
-    const unsubmitted = await insertCareer({
-      updatedAt: ago(400),
-      ended: true,
-    });
+  it('deletes a career that ended and was never submitted, and keeps the one in the ranking', async () => {
+    await insertCareer({ updatedAt: ago(400), ended: true });
     const submitted = await insertCareer({ updatedAt: ago(400), ended: true });
     await enterRanking(submitted);
 
+    expect((await housekeeping.sweep(NOW)).deleted).toBe(1);
+
+    expect(await careerIds()).toEqual([submitted]);
+    expect(await count('ranking_entries')).toBe(1);
+  });
+
+  it('keeps a career that ended recently, as it keeps one that is still going', async () => {
+    const recent = await insertCareer({ updatedAt: ago(5), ended: true });
+    const going = await insertCareer({ updatedAt: ago(5) });
+
     expect((await housekeeping.sweep(NOW)).deleted).toBe(0);
 
-    expect(await careerIds()).toEqual([unsubmitted, submitted].sort());
-    expect(await count('ranking_entries')).toBe(1);
+    expect(await careerIds()).toEqual([recent, going].sort());
+  });
+
+  it('answers a submission that comes after the days with 401, as for any career that is gone', async () => {
+    await insertSituation(sql);
+    const started = await call(app!, 'POST', '/api/careers', {
+      body: { nickname: 'Gracz', gender: 'male', startingPointId: 'normal' },
+    });
+    const { token } = started.body as CreateCareerResponse;
+    await sql.query(
+      `UPDATE careers SET end_reason = 'completed', ended_at = $1, updated_at = $1`,
+      [ago(31)],
+    );
+
+    expect((await housekeeping.sweep(NOW)).deleted).toBe(1);
+
+    const late = await call(app!, 'POST', '/api/careers/current/ranking', {
+      headers: { authorization: `Bearer ${token}` },
+      body: { revision: 1, nick: 'Za_Pozno' },
+    });
+    expect(late.status).toBe(401);
+    expect(late.body).toMatchObject({ error: 'unauthorized' });
+    expect(await count('ranking_entries')).toBe(0);
   });
 
   it('leaves a career that has a ranking entry, without the database having to refuse it', async () => {
@@ -296,6 +324,40 @@ describe('a sweep and the calls of a game that is going on', () => {
     // The call changed the career while the sweep passed it by: it is not abandoned any more.
     expect((await housekeeping.sweep(NOW)).deleted).toBe(0);
     expect(await careerIds()).toEqual([held]);
+  });
+
+  it('skips a career that a submission to the ranking holds, and keeps it once the entry is in', async () => {
+    const ended = await insertCareer({ updatedAt: ago(60), ended: true });
+    const player = new pg.Client({ connectionString: database.url });
+    await player.connect();
+    try {
+      // What a submission does in one transaction: moves the career and writes the entry.
+      await player.query('BEGIN');
+      await player.query(
+        `UPDATE careers SET version = version + 1, updated_at = $1 WHERE id = $2`,
+        [NOW.toISOString(), ended],
+      );
+      await player.query(
+        `INSERT INTO ranking_entries (career_id, nick, score, points_subscriptions, points_money,
+                                      points_equipment, points_weeks, multiplier_percent,
+                                      starting_point, final_money, final_subscriptions,
+                                      final_microphone, final_camera, final_computer,
+                                      final_monitor, final_odklejka, end_reason, weeks_survived,
+                                      settings_version_id)
+         VALUES ($1, 'Na_Liscie', 10, 1, 1, 1, 1, 100, 'normal', 1000, 100, 1, 1, 1, 1, 10,
+                 'completed', 52, $2)`,
+        [ended, baseVersion],
+      );
+
+      expect((await housekeeping.sweep(NOW)).deleted).toBe(0);
+      await player.query('COMMIT');
+    } finally {
+      await player.end();
+    }
+
+    expect((await housekeeping.sweep(NOW)).deleted).toBe(0);
+    expect(await careerIds()).toEqual([ended]);
+    expect(await count('ranking_entries')).toBe(1);
   });
 
   it('deletes a career that nobody touched after the lock is released', async () => {

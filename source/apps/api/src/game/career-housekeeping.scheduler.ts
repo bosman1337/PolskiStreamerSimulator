@@ -56,7 +56,8 @@ export class CareerHousekeepingScheduler implements OnApplicationShutdown {
     try {
       await this.housekeeping.sweep();
     } catch (error) {
-      // Only the reason: a message of the database can name a connection.
+      // A sweep carries no request values (its only parameters are the cutoff and the batch
+      // size), so the reason is logged; never the error object.
       this.logger.error(
         `The sweep of abandoned careers failed: ${error instanceof Error ? error.message : 'unknown error'}`,
       );

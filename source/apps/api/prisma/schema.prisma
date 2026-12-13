@@ -347,7 +347,8 @@ model Career {
   endReason         EndReason? @map("end_reason")
   endedAt           DateTime?  @map("ended_at") @db.Timestamptz(3)
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  /// The last change; unfinished careers untouched for the configured days are deleted.
+  /// The last change; a career untouched for the configured days is deleted, unless it is in the
+  /// ranking (docs/08-tech.md, CAR-7).
   updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   settingsVersion SettingsVersion @relation(fields: [settingsVersionId], references: [id], onDelete: Restrict)
