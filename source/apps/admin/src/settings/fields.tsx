@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useId, type ReactNode } from 'react';
+import { memo, useId, type ReactNode } from 'react';
 import type { NumberSpec } from './gameplayChecks';
 
 interface NumberFieldProps {
@@ -15,7 +15,7 @@ interface NumberFieldProps {
 }
 
 /** A whole number as text, so a half-typed one is fine; the error or the help under it. */
-export function NumberField({
+export const NumberField = memo(function NumberField({
   label,
   value,
   onChange,
@@ -34,15 +34,63 @@ export function NumberField({
       required
     />
   );
+});
+
+interface BoundNumberFieldProps {
+  /** The identity of the field, so a form passes one stable `onChange` for all its fields. */
+  fieldKey: string;
+  label: string;
+  value: string;
+  onChange: (fieldKey: string, value: string) => void;
+  problem: string | undefined;
+  help?: string;
 }
 
+/** A `NumberField` that knows its identity, so it can be memoized behind one stable callback. */
+export const BoundNumberField = memo(function BoundNumberField({
+  fieldKey,
+  label,
+  value,
+  onChange,
+  problem,
+  help,
+}: BoundNumberFieldProps) {
+  return (
+    <NumberField
+      label={label}
+      value={value}
+      onChange={(next) => onChange(fieldKey, next)}
+      problem={problem}
+      help={help}
+    />
+  );
+});
+
 /** A number of the form with its name, limits and help from the table of specs. */
-export function SpecField({
+export const SpecField = memo(function SpecField({
   spec,
-  ...field
-}: { spec: NumberSpec } & Omit<NumberFieldProps, 'label' | 'help'>) {
-  return <NumberField {...field} label={spec.label} help={spec.help} />;
-}
+  fieldKey,
+  value,
+  onChange,
+  problem,
+}: {
+  spec: NumberSpec;
+  fieldKey: string;
+  value: string;
+  onChange: (fieldKey: string, value: string) => void;
+  problem: string | undefined;
+}) {
+  return (
+    <BoundNumberField
+      fieldKey={fieldKey}
+      label={spec.label}
+      help={spec.help}
+      value={value}
+      onChange={onChange}
+      problem={problem}
+    />
+  );
+});
 
 interface FieldGroupProps {
   title: string;

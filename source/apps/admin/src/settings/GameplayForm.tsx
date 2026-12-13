@@ -12,7 +12,14 @@ import {
   type GameplaySettingsVersion,
   type SaveGameplaySettingsRequest,
 } from '@pss/shared';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { useAuth } from '../auth/useAuth';
 import { ITEM_LABELS } from '../content/effects';
 import { saveProblem } from '../content/saveProblem';
@@ -29,9 +36,11 @@ import {
   WEIGHT_LABELS,
   type GameplayForm,
   type Problems,
+  type SimpleKey,
   type StartingPointForm,
+  type WeightKey,
 } from './gameplayChecks';
-import { FieldGroup, NumberField, SpecField } from './fields';
+import { BoundNumberField, FieldGroup, NumberField, SpecField } from './fields';
 
 /** How a save ended, for the screen that holds the form. */
 export type SaveOutcome =
@@ -92,6 +101,121 @@ function fieldPaths(form: GameplayForm): Set<string> {
   return paths;
 }
 
+interface StartingPointCardProps {
+  point: StartingPointForm;
+  index: number;
+  problems: Problems;
+  canRemove: boolean;
+  onChange: (
+    index: number,
+    path: string,
+    update: (point: StartingPointForm) => StartingPointForm,
+  ) => void;
+  onRemove: (index: number) => void;
+}
+
+/** One starting point, memoized so the others are not drawn again when one changes. */
+const StartingPointCard = memo(function StartingPointCard({
+  point,
+  index,
+  problems,
+  canRemove,
+  onChange,
+  onRemove,
+}: StartingPointCardProps) {
+  const at = `startingPoints.${index}`;
+  const set = (
+    path: string,
+    update: (point: StartingPointForm) => StartingPointForm,
+  ) => onChange(index, path, update);
+  return (
+    <Paper variant="outlined" sx={{ p: 2 }}>
+      <FieldGroup title={`Punkt startu ${index + 1}`}>
+        <TextField
+          size="small"
+          label="Identyfikator"
+          value={point.id}
+          onChange={(event) =>
+            set('id', (old) => ({ ...old, id: event.target.value }))
+          }
+          error={problems[`${at}.id`] !== undefined}
+          helperText={
+            problems[`${at}.id`] ??
+            'Małe litery, cyfry i _, od litery. Nie zmienia się w grze.'
+          }
+          required
+        />
+        <TextField
+          size="small"
+          label="Nazwa"
+          value={point.name}
+          onChange={(event) =>
+            set('name', (old) => ({ ...old, name: event.target.value }))
+          }
+          error={problems[`${at}.name`] !== undefined}
+          helperText={
+            problems[`${at}.name`] ??
+            `Widzi ją gracz, do ${ADMIN_SETTINGS_LIMITS.nameMaxLength} znaków.`
+          }
+          required
+        />
+        <NumberField
+          label="Pieniądze na starcie, zł"
+          value={point.money}
+          onChange={(value) =>
+            set('money', (old) => ({ ...old, money: value }))
+          }
+          problem={problems[`${at}.money`]}
+        />
+        <NumberField
+          label="Subskrypcje na starcie"
+          value={point.subscriptions}
+          onChange={(value) =>
+            set('subscriptions', (old) => ({ ...old, subscriptions: value }))
+          }
+          problem={problems[`${at}.subscriptions`]}
+        />
+        <NumberField
+          label="Mnożnik wyniku, %"
+          help="100 to ×1, 140 to ×1,4."
+          value={point.scoreMultiplierPercent}
+          onChange={(value) =>
+            set('scoreMultiplierPercent', (old) => ({
+              ...old,
+              scoreMultiplierPercent: value,
+            }))
+          }
+          problem={problems[`${at}.scoreMultiplierPercent`]}
+        />
+        {EQUIPMENT_ITEMS.map((item) => (
+          <NumberField
+            key={item}
+            label={`${ITEM_LABELS[item]}, poziom na starcie`}
+            value={point.equipment[item]}
+            onChange={(value) =>
+              set(`equipment.${item}`, (old) => ({
+                ...old,
+                equipment: { ...old.equipment, [item]: value },
+              }))
+            }
+            problem={problems[`${at}.equipment.${item}`]}
+          />
+        ))}
+      </FieldGroup>
+      <Button
+        color="error"
+        size="small"
+        sx={{ mt: 1 }}
+        disabled={!canRemove}
+        aria-label={`Usuń punkt startu ${index + 1}`}
+        onClick={() => onRemove(index)}
+      >
+        Usuń
+      </Button>
+    </Paper>
+  );
+});
+
 /** The gameplay settings as a form: every field is a text, checked as the API checks. */
 export function GameplayForm({
   basedOnVersion,
@@ -113,17 +237,21 @@ export function GameplayForm({
   }, [restoredFrom]);
 
   /** Changes the form, and forgets the sentences of the fields that were touched. */
-  const edit = (
-    paths: string[],
-    update: (form: GameplayForm) => GameplayForm,
-  ) => {
-    setForm(update);
-    setProblems((old) =>
-      Object.fromEntries(
-        Object.entries(old).filter(([path]) => !paths.includes(path)),
-      ),
-    );
-  };
+  const edit = useCallback(
+    (paths: string[], update: (form: GameplayForm) => GameplayForm) => {
+      setForm(update);
+      setProblems((old) => {
+        const next = Object.fromEntries(
+          Object.entries(old).filter(([path]) => !paths.includes(path)),
+        );
+        // Keep the same object while nothing was removed, so memoized fields are not drawn again.
+        return Object.keys(next).length === Object.keys(old).length
+          ? old
+          : next;
+      });
+    },
+    [],
+  );
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -173,32 +301,96 @@ export function GameplayForm({
   ];
   const count = Object.keys(problems).length;
 
-  const setNumber = (key: keyof GameplayForm['numbers'], value: string) =>
-    edit([key], (old) => ({
-      ...old,
-      numbers: { ...old.numbers, [key]: value },
-    }));
-  const setPoint = (
-    index: number,
-    path: string,
-    update: (point: StartingPointForm) => StartingPointForm,
-  ) =>
-    edit([`startingPoints.${index}.${path}`, 'bankruptcyLimit'], (old) => ({
-      ...old,
-      startingPoints: old.startingPoints.map((point, at) =>
-        at === index ? update(point) : point,
-      ),
-    }));
-  const setList = (
-    list: 'upgradePrices' | 'rollModifiers',
-    index: number,
-    value: string,
-  ) =>
-    edit([`equipment.${list}.${index}`], (old) => {
-      const next = [...old[list]];
-      next[index] = value;
-      return { ...old, [list]: next };
-    });
+  const setNumber = useCallback(
+    (key: SimpleKey, value: string) =>
+      edit([key], (old) => ({
+        ...old,
+        numbers: { ...old.numbers, [key]: value },
+      })),
+    [edit],
+  );
+  const setMaxLevel = useCallback(
+    (value: string) =>
+      edit(['equipment.maxLevel'], (old) => ({ ...old, maxLevel: value })),
+    [edit],
+  );
+  const setList = useCallback(
+    (list: 'upgradePrices' | 'rollModifiers', index: number, value: string) =>
+      edit([`equipment.${list}.${index}`], (old) => {
+        const next = [...old[list]];
+        next[index] = value;
+        return { ...old, [list]: next };
+      }),
+    [edit],
+  );
+  const setWeight = useCallback(
+    (key: WeightKey, value: string) =>
+      edit([`scoreWeights.${key}`, 'scoreWeights'], (old) => ({
+        ...old,
+        scoreWeights: { ...old.scoreWeights, [key]: value },
+      })),
+    [edit],
+  );
+  const setPoint = useCallback(
+    (
+      index: number,
+      path: string,
+      update: (point: StartingPointForm) => StartingPointForm,
+    ) =>
+      edit([`startingPoints.${index}.${path}`, 'bankruptcyLimit'], (old) => ({
+        ...old,
+        startingPoints: old.startingPoints.map((point, at) =>
+          at === index ? update(point) : point,
+        ),
+      })),
+    [edit],
+  );
+  const removePoint = useCallback(
+    (index: number) =>
+      edit(['startingPoints', 'bankruptcyLimit'], (old) => ({
+        ...old,
+        startingPoints: old.startingPoints.filter((_, at) => at !== index),
+      })),
+    [edit],
+  );
+  const addPoint = useCallback(
+    () =>
+      edit(['startingPoints'], (old) => ({
+        ...old,
+        startingPoints: [
+          ...old.startingPoints,
+          blankStartingPoint(old.nextKey),
+        ],
+        nextKey: old.nextKey + 1,
+      })),
+    [edit],
+  );
+
+  /** One stable callback for every number field: the key says which one. */
+  const changeNumber = useCallback(
+    (fieldKey: string, value: string) => {
+      if (fieldKey === 'equipment.maxLevel') {
+        setMaxLevel(value);
+      } else if (fieldKey.startsWith('upgradePrices.')) {
+        setList(
+          'upgradePrices',
+          Number(fieldKey.slice('upgradePrices.'.length)),
+          value,
+        );
+      } else if (fieldKey.startsWith('rollModifiers.')) {
+        setList(
+          'rollModifiers',
+          Number(fieldKey.slice('rollModifiers.'.length)),
+          value,
+        );
+      } else if (fieldKey.startsWith('scoreWeights.')) {
+        setWeight(fieldKey.slice('scoreWeights.'.length) as WeightKey, value);
+      } else {
+        setNumber(fieldKey as SimpleKey, value);
+      }
+    },
+    [setMaxLevel, setList, setWeight, setNumber],
+  );
 
   return (
     <form onSubmit={(event) => void submit(event)} noValidate>
@@ -233,8 +425,9 @@ export function GameplayForm({
               <SpecField
                 key={key}
                 spec={SIMPLE_SPECS[key]}
+                fieldKey={key}
                 value={form.numbers[key]}
-                onChange={(value) => setNumber(key, value)}
+                onChange={changeNumber}
                 problem={problems[key]}
               />
             ))}
@@ -247,35 +440,33 @@ export function GameplayForm({
         >
           <SpecField
             spec={MAX_LEVEL_SPEC}
+            fieldKey="equipment.maxLevel"
             value={form.maxLevel}
-            onChange={(value) =>
-              edit(['equipment.maxLevel'], (old) => ({
-                ...old,
-                maxLevel: value,
-              }))
-            }
+            onChange={changeNumber}
             problem={problems['equipment.maxLevel']}
           />
           {Array.from(
             { length: Math.max((levels ?? 1) - 1, 0) },
             (_, index) => (
-              <NumberField
+              <BoundNumberField
                 key={`price-${index}`}
+                fieldKey={`upgradePrices.${index}`}
                 label={`Cena poziomu ${index + 2}, zł`}
                 help="Ile kosztuje kupno tego poziomu z poprzedniego."
                 value={form.upgradePrices[index] ?? ''}
-                onChange={(value) => setList('upgradePrices', index, value)}
+                onChange={changeNumber}
                 problem={problems[`equipment.upgradePrices.${index}`]}
               />
             ),
           )}
           {Array.from({ length: levels ?? 0 }, (_, index) => (
-            <NumberField
+            <BoundNumberField
               key={`modifier-${index}`}
+              fieldKey={`rollModifiers.${index}`}
               label={`Modyfikator rzutu na poziomie ${index + 1}`}
               help="Dodawany do rzutu k20; może być ujemny."
               value={form.rollModifiers[index] ?? ''}
-              onChange={(value) => setList('rollModifiers', index, value)}
+              onChange={changeNumber}
               problem={problems[`equipment.rollModifiers.${index}`]}
             />
           ))}
@@ -288,113 +479,15 @@ export function GameplayForm({
           problem={problems['startingPoints']}
         >
           {form.startingPoints.map((point, index) => (
-            <Paper key={point.key} variant="outlined" sx={{ p: 2 }}>
-              <FieldGroup title={`Punkt startu ${index + 1}`}>
-                <TextField
-                  size="small"
-                  label="Identyfikator"
-                  value={point.id}
-                  onChange={(event) =>
-                    setPoint(index, 'id', (old) => ({
-                      ...old,
-                      id: event.target.value,
-                    }))
-                  }
-                  error={problems[`startingPoints.${index}.id`] !== undefined}
-                  helperText={
-                    problems[`startingPoints.${index}.id`] ??
-                    'Małe litery, cyfry i _, od litery. Nie zmienia się w grze.'
-                  }
-                  required
-                />
-                <TextField
-                  size="small"
-                  label="Nazwa"
-                  value={point.name}
-                  onChange={(event) =>
-                    setPoint(index, 'name', (old) => ({
-                      ...old,
-                      name: event.target.value,
-                    }))
-                  }
-                  error={problems[`startingPoints.${index}.name`] !== undefined}
-                  helperText={
-                    problems[`startingPoints.${index}.name`] ??
-                    `Widzi ją gracz, do ${ADMIN_SETTINGS_LIMITS.nameMaxLength} znaków.`
-                  }
-                  required
-                />
-                <NumberField
-                  label="Pieniądze na starcie, zł"
-                  value={point.money}
-                  onChange={(value) =>
-                    setPoint(index, 'money', (old) => ({
-                      ...old,
-                      money: value,
-                    }))
-                  }
-                  problem={problems[`startingPoints.${index}.money`]}
-                />
-                <NumberField
-                  label="Subskrypcje na starcie"
-                  value={point.subscriptions}
-                  onChange={(value) =>
-                    setPoint(index, 'subscriptions', (old) => ({
-                      ...old,
-                      subscriptions: value,
-                    }))
-                  }
-                  problem={problems[`startingPoints.${index}.subscriptions`]}
-                />
-                <NumberField
-                  label="Mnożnik wyniku, %"
-                  help="100 to ×1, 140 to ×1,4."
-                  value={point.scoreMultiplierPercent}
-                  onChange={(value) =>
-                    setPoint(index, 'scoreMultiplierPercent', (old) => ({
-                      ...old,
-                      scoreMultiplierPercent: value,
-                    }))
-                  }
-                  problem={
-                    problems[`startingPoints.${index}.scoreMultiplierPercent`]
-                  }
-                />
-                {EQUIPMENT_ITEMS.map((item) => (
-                  <NumberField
-                    key={item}
-                    label={`${ITEM_LABELS[item]}, poziom na starcie`}
-                    value={point.equipment[item]}
-                    onChange={(value) =>
-                      setPoint(index, `equipment.${item}`, (old) => ({
-                        ...old,
-                        equipment: { ...old.equipment, [item]: value },
-                      }))
-                    }
-                    problem={
-                      problems[`startingPoints.${index}.equipment.${item}`]
-                    }
-                  />
-                ))}
-              </FieldGroup>
-              <Button
-                color="error"
-                size="small"
-                sx={{ mt: 1 }}
-                disabled={form.startingPoints.length <= 1}
-                aria-label={`Usuń punkt startu ${index + 1}`}
-                onClick={() =>
-                  edit(['startingPoints', 'bankruptcyLimit'], (old) => ({
-                    ...old,
-                    startingPoints: old.startingPoints.filter(
-                      (_, at) => at !== index,
-                    ),
-                  }))
-                }
-              >
-                Usuń
-              </Button>
-            </Paper>
+            <StartingPointCard
+              key={point.key}
+              point={point}
+              index={index}
+              problems={problems}
+              canRemove={form.startingPoints.length > 1}
+              onChange={setPoint}
+              onRemove={removePoint}
+            />
           ))}
           <div>
             <Button
@@ -403,16 +496,7 @@ export function GameplayForm({
                 form.startingPoints.length >=
                 ADMIN_SETTINGS_LIMITS.maxStartingPoints
               }
-              onClick={() =>
-                edit(['startingPoints'], (old) => ({
-                  ...old,
-                  startingPoints: [
-                    ...old.startingPoints,
-                    blankStartingPoint(old.nextKey),
-                  ],
-                  nextKey: old.nextKey + 1,
-                }))
-              }
+              onClick={addPoint}
             >
               Dodaj punkt startu
             </Button>
@@ -425,16 +509,12 @@ export function GameplayForm({
           problem={problems['scoreWeights']}
         >
           {WEIGHT_KEYS.map((key) => (
-            <NumberField
+            <BoundNumberField
               key={key}
+              fieldKey={`scoreWeights.${key}`}
               label={WEIGHT_LABELS[key]}
               value={form.scoreWeights[key]}
-              onChange={(value) =>
-                edit([`scoreWeights.${key}`, 'scoreWeights'], (old) => ({
-                  ...old,
-                  scoreWeights: { ...old.scoreWeights, [key]: value },
-                }))
-              }
+              onChange={changeNumber}
               problem={problems[`scoreWeights.${key}`]}
             />
           ))}
