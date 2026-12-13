@@ -38,7 +38,7 @@ export class SuperadminBootstrap implements OnApplicationBootstrap {
    */
   async onApplicationBootstrap(): Promise<void> {
     try {
-      await this.ensure();
+      await this.ensure(true);
     } catch (error) {
       if (error instanceof SuperadminSetupError) throw error;
       this.logger.warn(
@@ -47,22 +47,43 @@ export class SuperadminBootstrap implements OnApplicationBootstrap {
     }
   }
 
-  /** Does the work once; a failure is not remembered, so the next call tries again. */
-  ensure(): Promise<void> {
-    this.done ??= this.run().catch((error: unknown) => {
+  /**
+   * Does the work once; a failure is not remembered, so the next call tries again. Only the
+   * start (`atStart`) may stop the API for a login held by an admin: a login that runs the
+   * work later (the database did not answer at start) must not fail because of it
+   * (docs/22-admin-accounts.md), so it gets the warning and the superadmin is left as it is.
+   */
+  ensure(atStart = false): Promise<void> {
+    this.done ??= this.run(atStart).catch((error: unknown) => {
       this.done = undefined;
       throw error;
     });
     return this.done;
   }
 
-  private async run(): Promise<void> {
+  private async run(atStart: boolean): Promise<void> {
     const client = this.database.client;
     const wanted = this.config.superadmin;
     const existing = await client.admin.findFirst({
       where: { role: 'superadmin' },
       select: { id: true },
     });
+
+    // The login of the environment may be held by an admin account (docs/22-admin-accounts.md,
+    // "The environment's superadmin and the admins"): neither the creation nor the reset can
+    // give it to the superadmin then, and trying would fail on the unique login at every login.
+    // Only a reset and a missing superadmin need the login, so only they are checked.
+    if (wanted !== null && (existing === null || wanted.reset)) {
+      if (await this.heldByAnAdmin(wanted.login)) {
+        const message =
+          'SUPERADMIN_LOGIN is the login of an admin account: the superadmin is left as it is. Use another login, or remove that admin';
+        if (this.config.production && atStart) {
+          throw new SuperadminSetupError(message);
+        }
+        this.logger.warn(message);
+        return;
+      }
+    }
 
     if (existing === null) {
       if (wanted === null) {
@@ -107,5 +128,14 @@ export class SuperadminBootstrap implements OnApplicationBootstrap {
         'SUPERADMIN_RESET is true: the superadmin password was restored and a change is forced. Remove SUPERADMIN_RESET and deploy again',
       );
     }
+  }
+
+  /** An account with this login that is not the superadmin's. */
+  private async heldByAnAdmin(login: string): Promise<boolean> {
+    const holder = await this.database.client.admin.findUnique({
+      where: { login },
+      select: { role: true },
+    });
+    return holder !== null && holder.role !== 'superadmin';
   }
 }
