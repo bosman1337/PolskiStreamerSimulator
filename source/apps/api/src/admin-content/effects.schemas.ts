@@ -1,6 +1,8 @@
 import {
   ADMIN_CONTENT_LIMITS,
+  ADMIN_SETTINGS_LIMITS,
   EQUIPMENT_ITEMS,
+  type OutcomeEffect,
   type SponsorEffect,
   type StatusEffect,
 } from '@pss/shared';
@@ -56,14 +58,13 @@ const equipment = z
  * Whether the status exists is the service's check: it needs the database. The id is kept in
  * lower case, as the database and the game have it: the game looks a status up by the exact id.
  */
+export const statusIdSchema = z
+  .string()
+  .regex(ID, { message: 'This is not an id.' })
+  .transform((id) => id.toLowerCase());
+
 const grantStatus = z
-  .object({
-    kind: z.literal('grantStatus'),
-    statusId: z
-      .string()
-      .regex(ID, { message: 'This is not an id.' })
-      .transform((id) => id.toLowerCase()),
-  })
+  .object({ kind: z.literal('grantStatus'), statusId: statusIdSchema })
   .strict();
 
 const endCareer = z.object({ kind: z.literal('endCareer') }).strict();
@@ -97,6 +98,48 @@ export const sponsorEffectSchema = z.discriminatedUnion('kind', [
   growth,
   weeklyPayment,
 ]) satisfies z.ZodType<SponsorEffect>;
+
+/** How many weekly settlements a weekly effect of an outcome takes part in (docs/21). */
+const weeks = z.number().int().min(1).max(ADMIN_SETTINGS_LIMITS.maxWeeks);
+
+/**
+ * What an outcome of a situation may carry (docs/21-admin-situations.md): the effects of a
+ * sponsor, and its weekly effects last a number of `weeks`.
+ */
+export const outcomeEffectSchema = z.discriminatedUnion('kind', [
+  money,
+  subscriptions,
+  subscriptionsPercent,
+  odklejka,
+  equipment,
+  grantStatus,
+  endCareer,
+  growth.extend({ weeks }).strict(),
+  weeklyPayment.extend({ weeks }).strict(),
+]) satisfies z.ZodType<OutcomeEffect>;
+
+/**
+ * Whether an effect is a loss for the player (docs/21, "A negative effect"): a choice without a
+ * roll needs one. Odklejka is neither a gain nor a loss, and a status is never a loss.
+ */
+export function isNegativeEffect(effect: OutcomeEffect): boolean {
+  switch (effect.kind) {
+    case 'money':
+    case 'subscriptions':
+    case 'weeklyPayment':
+      return effect.amount < 0;
+    case 'subscriptionsPercent':
+    case 'growth':
+      return effect.percent < 0;
+    case 'equipment':
+      return effect.levels < 0;
+    case 'endCareer':
+      return true;
+    case 'odklejka':
+    case 'grantStatus':
+      return false;
+  }
+}
 
 /** The `statusId`s that effects name, in the order of the effects. */
 export function grantedStatusIds(

@@ -13,13 +13,15 @@ import { MaskedWordsController } from './masked-words.controller.js';
 import { MaskedWordsService } from './masked-words.service.js';
 import { NicknamePhrasesController } from './nickname-phrases.controller.js';
 import { NicknamePhrasesService } from './nickname-phrases.service.js';
+import { SituationsController } from './situations.controller.js';
+import { SituationsService } from './situations.service.js';
 import { SponsorsController } from './sponsors.controller.js';
 import { SponsorsService } from './sponsors.service.js';
 import { StatusesController } from './statuses.controller.js';
 import { StatusesService } from './statuses.service.js';
 
 /**
- * The content API of the admin panel (ADM-3, docs/16-admin-content.md). Every route sits
+ * The content API of the admin panel (ADM-3, docs/16-admin-content.md) and the situations of SIT-1 (docs/21-admin-situations.md). Every route sits
  * behind the admin login of AdminModule.
  */
 @Module({
@@ -30,6 +32,7 @@ import { StatusesService } from './statuses.service.js';
     MaskedWordsController,
     StatusesController,
     SponsorsController,
+    SituationsController,
   ],
   providers: [
     NicknamePhrasesService,
@@ -37,6 +40,7 @@ import { StatusesService } from './statuses.service.js';
     MaskedWordsService,
     StatusesService,
     SponsorsService,
+    SituationsService,
   ],
 })
 export class AdminContentModule implements NestModule {
@@ -49,6 +53,7 @@ export class AdminContentModule implements NestModule {
         MaskedWordsController,
         StatusesController,
         SponsorsController,
+        SituationsController,
       );
   }
 }

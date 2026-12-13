@@ -21,13 +21,14 @@ import {
   statusEffectsSchema,
 } from './effects-schema.js';
 
-const situationWithChoices = {
+/** A situation with its choices and their outcomes: what `situationOf` reads (also the admin API). */
+export const situationWithChoices = {
   include: {
     choices: { orderBy: { position: 'asc' }, include: { outcomes: true } },
   },
 } satisfies Prisma.SituationDefaultArgs;
 
-type SituationRow = Prisma.SituationGetPayload<typeof situationWithChoices>;
+export type SituationRow = Prisma.SituationGetPayload<typeof situationWithChoices>;
 
 /** The end of a range that has no upper (or lower) limit. */
 const OPEN_END = Number.MAX_SAFE_INTEGER;
