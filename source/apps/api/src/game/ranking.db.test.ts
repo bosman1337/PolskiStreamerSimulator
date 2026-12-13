@@ -321,7 +321,9 @@ describe('POST /api/careers/current/ranking', () => {
     expect(body.details).toEqual([
       { path: 'nick', message: expect.any(String) },
     ]);
-    expect(JSON.stringify(body)).not.toContain(nick);
+    // The text of the answer, not its request id: that is a random UUID, and a short nick such as
+    // "ab" is in one now and then.
+    expect(JSON.stringify([body.message, body.details])).not.toContain(nick);
     expect(await entries()).toHaveLength(0);
   });
 
