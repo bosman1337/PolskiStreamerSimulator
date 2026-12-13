@@ -227,6 +227,31 @@ describe('SummaryScreen', () => {
     expect(onRanking).toHaveBeenCalledWith(1);
   });
 
+  it('says the entry was removed by moderation instead of the place', async () => {
+    routeFetch({
+      'GET /api/careers/current': () =>
+        api.ok(
+          careerWith({
+            ranking: {
+              submitted: true,
+              entryId: 'e1',
+              nick: 'Szalony_Kabanos',
+              position: 3,
+              removed: true,
+            },
+          }),
+        ),
+    });
+    render(setup());
+    const region = await summary();
+
+    const text = within(region).getByText(/Zapisano w rankingu jako/);
+    expect(text.textContent).toBe(
+      'Zapisano w rankingu jako Szalony_Kabanos. Wpis usunięty przez moderację.',
+    );
+    expect(within(region).queryByText(/Twoje miejsce/)).toBeNull();
+  });
+
   it('asks for a nick before sending anything', async () => {
     const fetchMock = routeFetch({
       'GET /api/careers/current': () => api.ok(careerAt('summary')),
@@ -352,6 +377,24 @@ describe('SummaryScreen', () => {
   it('is accessible in every theme, with the field and with the place', async () => {
     routeFetch({
       'GET /api/careers/current': () => api.ok(careerAt('summary')),
+    });
+    await expectAccessibleInEveryTheme(setup(), summary);
+  });
+
+  it('is accessible in every theme when the entry was removed by moderation', async () => {
+    routeFetch({
+      'GET /api/careers/current': () =>
+        api.ok(
+          careerWith({
+            ranking: {
+              submitted: true,
+              entryId: 'e1',
+              nick: 'Szalony_Kabanos',
+              position: 3,
+              removed: true,
+            },
+          }),
+        ),
     });
     await expectAccessibleInEveryTheme(setup(), summary);
   });

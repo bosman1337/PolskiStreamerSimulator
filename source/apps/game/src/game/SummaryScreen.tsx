@@ -153,8 +153,14 @@ function SubmittedRanking({
 }) {
   return (
     <p ref={resultRef} tabIndex={-1} className="pss-ranked">
-      Zapisano w rankingu jako <strong>{ranking.nick}</strong>. Twoje miejsce:{' '}
-      <strong>{formatNumber(ranking.position)}</strong>.
+      Zapisano w rankingu jako <strong>{ranking.nick}</strong>.{' '}
+      {ranking.removed ? (
+        'Wpis usunięty przez moderację.'
+      ) : (
+        <>
+          Twoje miejsce: <strong>{formatNumber(ranking.position)}</strong>.
+        </>
+      )}
     </p>
   );
 }
