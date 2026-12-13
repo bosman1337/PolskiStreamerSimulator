@@ -15,7 +15,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import { insertPhrases, insertSituation } from '../../test/content-fixtures.js';
+import {
+  insertPhrases,
+  insertSituation,
+  type InsertedSituation,
+} from '../../test/content-fixtures.js';
 import { call, startGameApp } from '../../test/game-app.js';
 import {
   createIsolatedDatabase,
@@ -44,6 +48,8 @@ afterAll(async () => {
 
 let app: INestApplication | undefined;
 let token: string;
+/** The situation the last `careerWithStatus` made: the one that grants the status. */
+let granting: InsertedSituation;
 
 /** The numbers the next draws give, in order; the lowest number when none is queued. */
 const queued: number[] = [];
@@ -80,7 +86,7 @@ async function careerWithStatus(
     `INSERT INTO statuses (name, description) VALUES ('Sieć', $1) RETURNING id`,
     [description],
   );
-  const situation = await insertSituation(sql, {
+  granting = await insertSituation(sql, {
     text: situationText,
     tierEffects: {
       success: [{ kind: 'grantStatus', statusId: rows[0].id }],
@@ -97,7 +103,7 @@ async function careerWithStatus(
   token = (started.body as CreateCareerResponse).token;
   queued.push(15);
   const chosen = await call(app!, 'POST', '/api/careers/current/choice', {
-    body: { revision: 0, choiceId: situation.rolledChoiceId },
+    body: { revision: 0, choiceId: granting.rolledChoiceId },
     headers: { authorization: `Bearer ${token}` },
   });
   expect(chosen.status).toBe(200);
@@ -223,5 +229,82 @@ describe('a status edited after a career got it', () => {
     await edit(statusId, 'Jesteś w sieci, nadal.');
 
     expect(await descriptionOf()).toBe('Jesteś w sieci, nadal.');
+  });
+});
+
+describe('the names a status gets after it was edited', () => {
+  const BEGINNINGS = Array.from({ length: 20 }, (_, i) => `Pocz${i}`);
+  const ENDINGS = Array.from({ length: 20 }, (_, i) => `Kon${i}`);
+
+  async function viewNames(tokens: readonly string[]): Promise<string[]> {
+    const names: string[] = [];
+    for (const each of tokens) {
+      token = each;
+      names.push(await descriptionOf());
+    }
+    return names;
+  }
+
+  it('are independent for another career of the same status', async () => {
+    await insertPhrases(sql, BEGINNINGS, ENDINGS);
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    const tokens = [token];
+    for (let again = 0; again < 2; again += 1) {
+      const started = await call(app!, 'POST', '/api/careers', {
+        body: {
+          nickname: `Gracz${again}`,
+          gender: 'male',
+          startingPointId: 'normal',
+        },
+      });
+      const next = (started.body as CreateCareerResponse).token;
+      queued.push(15);
+      const chosen = await call(app!, 'POST', '/api/careers/current/choice', {
+        body: { revision: 0, choiceId: granting.rolledChoiceId },
+        headers: { authorization: `Bearer ${next}` },
+      });
+      expect(chosen.status).toBe(200);
+      tokens.push(next);
+    }
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+
+    const names = await viewNames(tokens);
+
+    // 400 names a draw: three careers on one name would be one in 160 000 by chance.
+    expect(new Set(names).size).toBeGreaterThan(1);
+    expect(await viewNames(tokens)).toEqual(names);
+  });
+
+  it('do not depend on the order the phrases were inserted in', async () => {
+    await insertPhrases(sql, BEGINNINGS, ENDINGS);
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+    const first = await descriptionOf();
+
+    // The same phrases again, in the opposite order: other ids, the same text order.
+    await sql.query('DELETE FROM nickname_phrases');
+    await insertPhrases(sql, [...BEGINNINGS].reverse(), [...ENDINGS].reverse());
+
+    expect(await descriptionOf()).toBe(first);
+  });
+
+  it('are the same people with streamer-friendly mode on, only masked', async () => {
+    await insertPhrases(sql, ['Szalony'], ['Bóbr', 'Dzik', 'Lis']);
+    const statusId = await careerWithStatus('Jesteś w sieci.');
+    await edit(statusId, '{{nazwa}} Cię wspiera.');
+    const plain = await descriptionOf();
+    await sql.query(
+      `INSERT INTO masked_words (word, is_stem) VALUES ('szalony', false)`,
+    );
+
+    const masked = await descriptionOf({ 'x-streamer-mode': '1' });
+
+    // The nickname holds a listed word, so it is masked as a whole: a letter and stars, as long
+    // as the name was; what is around it is as it was.
+    const name = /^(\S+) Cię wspiera\.$/u.exec(plain)![1]!;
+    expect(masked).toBe(
+      `${name[0]}${'*'.repeat(name.length - 1)} Cię wspiera.`,
+    );
+    expect(await descriptionOf()).toBe(plain);
   });
 });
