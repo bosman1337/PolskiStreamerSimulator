@@ -15,13 +15,13 @@ import { ScreenTitle } from './ScreenTitle';
 import { useStepAction } from './useStepAction';
 
 const NICK_REFUSED =
-  'Serwer nie przyjął tego nicku. Sprawdź długość i znaki: bez spacji na początku i końcu, bez dwóch spacji pod rząd.';
+  'Serwer nie przyjął tego nicku. Nick ma być zwykłym tekstem o rozsądnej długości, bez znaków sterujących, bez spacji na początku i końcu i bez dwóch spacji pod rząd.';
 
 /** One sentence on how the career ended; the text of the outcome that ended it comes after. */
 function endingSentence(career: CareerView, reason: EndReason): string {
   switch (reason) {
     case 'completed':
-      return `Dotrwałeś do końca roku. ${weeksText(career.careerLengthWeeks)} na żywo i ani jednego urlopu.`;
+      return `Dotrwałeś do końca kariery. ${weeksText(career.careerLengthWeeks)} na żywo i ani jednego urlopu.`;
     case 'bankruptcy':
       return `Bankructwo w tygodniu ${career.week}. Kasa spadła tak nisko, że nie ma już czym płacić za stream.`;
     case 'endedByOutcome':

@@ -47,7 +47,9 @@ describe('SummaryScreen', () => {
     const region = await summary();
 
     expect(
-      within(region).getByText(/Dotrwałeś do końca roku. 52 tygodnie na żywo/),
+      within(region).getByText(
+        /Dotrwałeś do końca kariery. 52 tygodnie na żywo/,
+      ),
     ).toBeTruthy();
     expect(within(region).getByText('Subskrypcje, 600 × 10')).toBeTruthy();
     expect(within(region).getByText('Razem')).toBeTruthy();
@@ -59,6 +61,19 @@ describe('SummaryScreen', () => {
     expect(
       within(region).getByRole('heading', { name: 'Ostatnie rozliczenie' }),
     ).toBeTruthy();
+  });
+
+  it('counts the weeks of the career, whatever its length', async () => {
+    const short = careerAt('summary');
+    short.careerLengthWeeks = 30;
+    routeFetch({ 'GET /api/careers/current': () => api.ok(short) });
+    render(setup());
+    const region = await summary();
+
+    expect(
+      within(region).getByText(/do końca kariery. 30 tygodni na żywo/),
+    ).toBeTruthy();
+    expect(within(region).queryByText(/końca roku/)).toBeNull();
   });
 
   it('says it in words for a bankruptcy and for an outcome, with the text that ended it', async () => {
