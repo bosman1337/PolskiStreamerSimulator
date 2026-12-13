@@ -16,8 +16,12 @@ export type Placeholders =
 const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
 const PLAYER = /\{\{gracz\}\}/g;
 const BRACES = /\{\{|\}\}/;
-/** A control character, or a line or paragraph separator: a text here is one line. */
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
+/**
+ * A control character, a line or paragraph separator (a text here is one line), or an invisible
+ * format character such as the zero-width space, which could hide a word from the masking. The
+ * joiner of emoji sequences (U+200D) is allowed.
+ */
+const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
 
 /** What is wrong with the placeholders of a text, or null. */
 export function placeholderProblem(

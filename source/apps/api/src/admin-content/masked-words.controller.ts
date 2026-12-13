@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Put,
-  UseInterceptors,
 } from '@nestjs/common';
 import type {
   AdminMaskedWord,
@@ -18,12 +17,11 @@ import type {
 import { AdminRoute } from '../admin/index.js';
 import { maskedWordPipe } from './masked-words.schemas.js';
 import { MaskedWordsService } from './masked-words.service.js';
-import { ContentIdPipe, NoStoreInterceptor } from './content-http.js';
+import { ContentIdPipe } from './content-http.js';
 
 /** `/api/admin/masked-words`, docs/16-admin-content.md. */
 @Controller('admin/masked-words')
 @AdminRoute()
-@UseInterceptors(NoStoreInterceptor)
 export class MaskedWordsController {
   constructor(private readonly words: MaskedWordsService) {}
 

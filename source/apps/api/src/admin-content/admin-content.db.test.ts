@@ -228,6 +228,17 @@ describe('who may call the content API', () => {
     expect(list.headers['cache-control']).toBe('no-store');
     const refused = await as(owner).get(`${PHRASES}/${MISSING_ID}`);
     expect(refused.headers['cache-control']).toBe('no-store');
+    // The refusals of the guard too: it comes after the header.
+    const unauthorized = await call('GET', PHRASES);
+    expect(unauthorized.status).toBe(401);
+    expect(unauthorized.headers['cache-control']).toBe('no-store');
+    const foreign = await call('POST', CHAT, {
+      cookie: owner,
+      origin: GAME_ORIGIN,
+      body: {},
+    });
+    expect(foreign.status).toBe(403);
+    expect(foreign.headers['cache-control']).toBe('no-store');
   });
 });
 
@@ -358,6 +369,28 @@ describe('nickname phrases', () => {
     expect(detailsOf(tooLong)).toEqual(['text']);
     expect(
       (await api.post(PHRASES, { text: 'b'.repeat(10), kind: 'beginning' }))
+        .status,
+    ).toBe(201);
+  });
+
+  it('takes a phrase of any length the nickname setting allows', async () => {
+    await sql.query(
+      `UPDATE other_settings SET value = '100'::jsonb WHERE key = 'nicknameMaxLength'`,
+    );
+    const api = as(owner);
+    expect(
+      (await api.post(PHRASES, { text: 'a'.repeat(98), kind: 'beginning' }))
+        .status,
+    ).toBe(201);
+    expect(
+      (await api.post(PHRASES, { text: 'b'.repeat(99), kind: 'beginning' }))
+        .status,
+    ).toBe(400);
+    await sql.query(
+      `UPDATE other_settings SET value = '500'::jsonb WHERE key = 'nicknameMaxLength'`,
+    );
+    expect(
+      (await api.post(PHRASES, { text: 'c'.repeat(498), kind: 'ending' }))
         .status,
     ).toBe(201);
   });

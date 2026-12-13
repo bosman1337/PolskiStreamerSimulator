@@ -69,7 +69,8 @@ And for statuses and sponsors only:
 
 A text is trimmed and turned into NFC when it arrives (`rul-7-texts.md`, call 7), and the API
 answers with that stored form. Lengths count code points. The limits are in
-`ADMIN_CONTENT_LIMITS`. A text holds no control character.
+`ADMIN_CONTENT_LIMITS`. A text is one line and holds no control character and no invisible format character (the
+zero-width space, for one, could hide a word from the masking); the joiner of emoji is allowed.
 
 Placeholders (`04-events.md`, `rul-7-texts.md` rule 2 and call 5) are checked with the rule the
 game uses to fill them, so a text that is saved can always be filled:

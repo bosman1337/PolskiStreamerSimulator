@@ -1,13 +1,5 @@
-import {
-  type CallHandler,
-  type ExecutionContext,
-  HttpStatus,
-  Injectable,
-  type NestInterceptor,
-  type PipeTransform,
-} from '@nestjs/common';
-import type { Response } from 'express';
-import type { Observable } from 'rxjs';
+import { HttpStatus, type PipeTransform } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
 import { ApiException } from '../errors/api-error.js';
 
 // The errors and small helpers every route of the content API (docs/16-admin-content.md) shares.
@@ -35,16 +27,17 @@ export class ContentIdPipe implements PipeTransform<string, string> {
   }
 }
 
-/** Every answer of the content API is private to the admin who asked: no cache keeps it. */
-@Injectable()
-export class NoStoreInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    context
-      .switchToHttp()
-      .getResponse<Response>()
-      .setHeader('Cache-Control', 'no-store');
-    return next.handle();
-  }
+/**
+ * Every answer of the content API is private to the admin who asked: no cache keeps it. A
+ * middleware, so that it comes before the guard and the refusals (401, 403) have it too.
+ */
+export function noStore(
+  _request: Request,
+  response: Response,
+  next: NextFunction,
+): void {
+  response.setHeader('Cache-Control', 'no-store');
+  next();
 }
 
 /** A Prisma error by its code, without importing the error classes of the generated client. */

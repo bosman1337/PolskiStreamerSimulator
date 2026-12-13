@@ -8,10 +8,10 @@ import { contentText, LETTERS_AND_DIGITS } from './content-text.js';
 
 /**
  * The longest phrase is the longest nickname minus two (docs/16-admin-content.md), and the
- * longest nickname is a setting, so the service checks that. This is only a ceiling against
- * absurd values.
+ * longest nickname is a setting with no upper bound, so the service checks that. This is only a
+ * ceiling against absurd values, far above any setting: the body is 16 kB at most.
  */
-const PHRASE_CEILING = 64;
+const PHRASE_CEILING = 4000;
 
 const phraseBody = z
   .object({

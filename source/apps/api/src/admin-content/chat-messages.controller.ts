@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Put,
-  UseInterceptors,
 } from '@nestjs/common';
 import type {
   AdminChatMessage,
@@ -18,12 +17,11 @@ import type {
 import { AdminRoute } from '../admin/index.js';
 import { chatMessagePipe } from './chat-messages.schemas.js';
 import { ChatMessagesService } from './chat-messages.service.js';
-import { ContentIdPipe, NoStoreInterceptor } from './content-http.js';
+import { ContentIdPipe } from './content-http.js';
 
 /** `/api/admin/chat-messages`, docs/16-admin-content.md. */
 @Controller('admin/chat-messages')
 @AdminRoute()
-@UseInterceptors(NoStoreInterceptor)
 export class ChatMessagesController {
   constructor(private readonly messages: ChatMessagesService) {}
 

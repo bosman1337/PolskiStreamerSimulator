@@ -74,6 +74,18 @@ describe('contentText', () => {
     expect(parse('a\tb').success).toBe(false);
   });
 
+  it('refuses an invisible format character, and takes the joiner of emoji', () => {
+    expect(parse('a\u200Bb').success).toBe(false); // zero-width space
+    expect(parse('a\uFEFFb').success).toBe(false); // byte order mark
+    expect(parse('a\u00ADb').success).toBe(false); // soft hyphen
+    expect(parse('a\u202Eb').success).toBe(false); // right-to-left override
+    expect(
+      contentText({ min: 1, max: 20, placeholders: 'none' }).safeParse(
+        '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}',
+      ).success,
+    ).toBe(true);
+  });
+
   it('refuses what is not a string', () => {
     for (const value of [1, null, undefined, {}, ['a']]) {
       expect(parse(value).success).toBe(false);

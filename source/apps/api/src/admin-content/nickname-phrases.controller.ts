@@ -8,7 +8,6 @@ import {
   Param,
   Post,
   Put,
-  UseInterceptors,
 } from '@nestjs/common';
 import type {
   AdminContentList,
@@ -16,14 +15,13 @@ import type {
   AdminNicknamePhraseInput,
 } from '@pss/shared';
 import { AdminRoute } from '../admin/index.js';
-import { ContentIdPipe, NoStoreInterceptor } from './content-http.js';
+import { ContentIdPipe } from './content-http.js';
 import { phrasePipe } from './nickname-phrases.schemas.js';
 import { NicknamePhrasesService } from './nickname-phrases.service.js';
 
 /** `/api/admin/nickname-phrases`, docs/16-admin-content.md. */
 @Controller('admin/nickname-phrases')
 @AdminRoute()
-@UseInterceptors(NoStoreInterceptor)
 export class NicknamePhrasesController {
   constructor(private readonly phrases: NicknamePhrasesService) {}
 
