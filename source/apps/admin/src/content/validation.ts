@@ -30,3 +30,13 @@ export function lettersAndDigitsProblem(
  * stops absurd input, as the API's own ceiling does.
  */
 export const PHRASE_CEILING = 4000;
+
+/** A control character, a line or paragraph separator, or an invisible format character (the API's rule). */
+const NOT_ONE_LINE = /[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u;
+
+/** What is wrong with a text that must be one plain line, in Polish; null when it is fine. */
+export function oneLineProblem(text: string): string | null {
+  return NOT_ONE_LINE.test(text)
+    ? 'Tekst ma być jedną linią, bez znaków sterujących.'
+    : null;
+}
