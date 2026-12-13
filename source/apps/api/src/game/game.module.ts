@@ -4,6 +4,8 @@ import { CareersController } from './careers.controller.js';
 import { CareersService } from './careers.service.js';
 import { CareerAccess } from './career-access.js';
 import { CareerCalls } from './career-calls.js';
+import { CareerHousekeepingScheduler } from './career-housekeeping.scheduler.js';
+import { CareerHousekeepingService } from './career-housekeeping.service.js';
 import { CareerTurnService } from './career-turns.service.js';
 import { CareerViewer } from './career-viewer.js';
 import { ContentService } from './content.service.js';
@@ -22,7 +24,8 @@ import { TakeChoiceService } from './take-choice.service.js';
  * The public game API (docs/08-tech.md, "API"): the start screens' config, the nickname
  * generator, starting a career, showing the current one and the calls that move it on: the
  * choice, the sponsor answer, `continue`, the purchase and `next-week`, and the ranking: the
- * submission of an ended career and the table.
+ * submission of an ended career and the table. The housekeeping of abandoned careers (CAR-7) runs
+ * from here as well.
  */
 @Module({
   imports: [DatabaseModule],
@@ -43,6 +46,8 @@ import { TakeChoiceService } from './take-choice.service.js';
     CareerCalls,
     TakeChoiceService,
     CareerTurnService,
+    CareerHousekeepingService,
+    CareerHousekeepingScheduler,
     RankingService,
     RankingSubmissionService,
     { provide: RANDOM, useClass: SecureRandom },
@@ -57,6 +62,8 @@ import { TakeChoiceService } from './take-choice.service.js';
     CareerCalls,
     TakeChoiceService,
     CareerTurnService,
+    CareerHousekeepingService,
+    CareerHousekeepingScheduler,
     RankingService,
     RankingSubmissionService,
     RANDOM,
