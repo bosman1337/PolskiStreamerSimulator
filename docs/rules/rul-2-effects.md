@@ -47,13 +47,14 @@ Sources:
 
    The owner decided the upper limits of subscriptions and money on 2026-12-13
    (#23). The lower limit of money is the Architect's call, for the same reason.
-   The constants `SUBSCRIPTIONS_MAX`, `MONEY_MIN` and `MONEY_MAX` belong in
-   `@pss/shared`, next to `ODKLEJKA_MIN` and `ODKLEJKA_MAX`. The implementation of
-   #23 adds them.
+   The constants `SUBSCRIPTIONS_MAX`, `MONEY_MIN` and `MONEY_MAX` are in
+   `@pss/shared`, next to `ODKLEJKA_MIN` and `ODKLEJKA_MAX`.
 
    The settings stay within these limits too. ADM-4 refuses a gameplay settings
    version in four cases:
-   - a starting point whose money or subscriptions lie outside the limits;
+   - a starting point whose subscriptions lie outside the limits, or whose money
+     is above `MONEY_MAX` or at or below `MONEY_MIN`: no bankruptcy limit could
+     be above `MONEY_MIN` and at most that money;
    - a bankruptcy limit at or below `MONEY_MIN`, which money could never cross;
    - a bankruptcy limit above the money of at least one starting point: every
      career from that point would be bankrupt at its first check. This also
@@ -71,6 +72,8 @@ Sources:
    | Bankruptcy limit 100 | Refused: above the 0 zł of the hard start, though below the money of the other two |
    | Bankruptcy limit 200 000 000 | Refused: above the money of every starting point, and above `MONEY_MAX` |
    | One starting point with 20 000 000 subscriptions | Refused: above `SUBSCRIPTIONS_MAX` |
+   | One starting point with −100 000 000 zł | Refused: at `MONEY_MIN`, so no bankruptcy limit fits |
+   | One starting point with −99 999 999 zł, bankruptcy limit −99 999 999 | Accepted |
 4. One-off change of subscriptions by a percentage (`03`, decided 2026-12-12):
    1. Change = subscriptions × percentage / 100, rounded down. Down means towards
       minus infinity, so −16.5 becomes −17.

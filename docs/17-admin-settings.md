@@ -97,9 +97,9 @@ The list of versions is not paged: there are few of them.
 ## What is checked: the gameplay settings
 
 Every number is a whole number. A name is trimmed, put into NFC and measured in code
-points. It is one line, holds no control character and no invisible format character,
-and has no placeholder: the text rules of `16-admin-content.md` with no placeholders
-allowed. The bounds named in capitals are in `@pss/shared`: `SUBSCRIPTIONS_MAX`,
+points. It is one line, holds no control character and no invisible format character
+(the joiner of emoji is allowed), and has no placeholder: the text rules of
+`16-admin-content.md` with no placeholders allowed. The bounds named in capitals are in `@pss/shared`: `SUBSCRIPTIONS_MAX`,
 `MONEY_MIN` and `MONEY_MAX` (RUL-2 rule 3), and `ADMIN_SETTINGS_LIMITS`.
 
 | Field | Rule |
@@ -118,7 +118,7 @@ allowed. The bounds named in capitals are in `@pss/shared`: `SUBSCRIPTIONS_MAX`,
 | `startingPoints` | 1–10 entries (`maxStartingPoints`) |
 | `startingPoints.N.id` | Lower case letters, digits and `_`, starting with a letter; at most 30 characters (`idMaxLength`); unique in the version |
 | `startingPoints.N.name` | 1–60 characters (`nameMaxLength`); unique in the version, ignoring case |
-| `startingPoints.N.money` | `MONEY_MIN`–`MONEY_MAX` |
+| `startingPoints.N.money` | Above `MONEY_MIN`, up to `MONEY_MAX`. At `MONEY_MIN` no bankruptcy limit could be above `MONEY_MIN` and at most that money (below) |
 | `startingPoints.N.equipment.<item>` | 1–`equipment.maxLevel`, for each of the four items |
 | `startingPoints.N.subscriptions` | 0–`SUBSCRIPTIONS_MAX` |
 | `startingPoints.N.scoreMultiplierPercent` | 1–1000 (`maxScoreMultiplierPercent`) |
@@ -172,9 +172,17 @@ only when a limit changes, and both are 409 `conflict`:
 
 When there are no beginnings or no endings, these two checks have nothing to compare.
 
-Builder's call: these checks take the lock of the phrase writes. A phrase saved at the
-same moment then cannot slip past either check. The phrase write reads the longest
-nickname after taking that lock too.
+A phrase write keeps both rules from the other side (`16-admin-content.md`, "Nickname
+phrases"): a phrase longer than `nicknameMaxLength − 2`, or one that would make the
+shortest nickname shorter than `nicknameMinLength`, is a 400 `validation_failed` with the
+path `text`. So the guarantee holds whichever side changes.
+
+Builder's call: `PUT other` takes the lock of the phrase writes before it reads the stored
+values, and every phrase write reads the limits after taking it.
+- Two saves of the other settings then run one after the other, and the limits are
+  checked as they end up.
+- A phrase saved at the same moment as a change of the limits cannot slip past either
+  check.
 
 ## Errors of these calls
 
