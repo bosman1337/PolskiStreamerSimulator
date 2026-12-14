@@ -122,7 +122,7 @@
           sans-serif;
       }
       .device[data-theme='win98'] {
-        --bg: #008080;
+        --bg: #009999;
         --surface: #c0c0c0;
         --inset: #ffffff;
         --ink: #000000;
@@ -150,7 +150,7 @@
         padding: 10px;
       }
       /* :where() keeps this reset at zero specificity, so component rules win */
-      :where(.game) :where(h2, h3, p, dl, dd, ul) {
+      :where(.game) :where(h1, h2, h3, p, dl, dd, ul) {
         margin: 0;
         padding: 0;
       }
@@ -161,23 +161,25 @@
         outline: 3px solid var(--second);
         outline-offset: 2px;
       }
+      .window,
       .screen {
         display: grid;
         gap: 10px;
       }
-      .screen[hidden] {
-        display: none;
+      /* The heading of a screen under the game's title */
+      .week {
+        font-family: var(--display);
+        font-size: 1.15rem;
+        font-weight: 700;
+      }
+      .device [hidden] {
+        display: none !important;
       }
       .panel {
         background: var(--surface);
         border: 1px solid var(--line);
         border-radius: var(--radius);
         padding: 10px;
-      }
-      .only-w98,
-      .only-ciemny,
-      .only-jasny {
-        display: none;
       }
 
       /* Top bar */
@@ -199,10 +201,6 @@
         font-size: 0.8rem;
         padding: 2px 8px;
         border-radius: 4px;
-      }
-      .viewers {
-        font-size: 0.85rem;
-        color: var(--ink-soft);
       }
 
       /* Stats */
@@ -519,16 +517,17 @@
 
       /* Main menu */
       .brand {
-        padding: 14px 4px 2px;
+        padding: 0;
       }
       .logo {
+        margin: 0;
+        padding: 14px 0 0;
         font-family: var(--display);
-        font-size: 2.3rem;
+        font-size: 1.8rem;
         font-weight: 700;
         line-height: 1;
       }
       .brand p {
-        margin-top: 6px;
         color: var(--ink-soft);
       }
       .menu {
@@ -537,19 +536,6 @@
       }
       .menu .btn {
         margin-top: 0;
-      }
-      .links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 16px;
-        font-size: 0.9rem;
-        padding: 0 4px;
-      }
-      .links a {
-        color: var(--ink);
-      }
-      .links .coffee {
-        margin-left: auto;
       }
 
       /* Entry modal */
@@ -807,9 +793,6 @@
       }
 
       /* ---------- Ciemny: the beginner's bedroom setup ---------- */
-      [data-theme='ciemny'] .only-ciemny {
-        display: block;
-      }
       [data-theme='ciemny'] .stage {
         border: 3px solid transparent;
         background:
@@ -819,18 +802,6 @@
       [data-theme='ciemny'] .cam {
         transform: rotate(2deg);
         border-color: #ffd447;
-      }
-      [data-theme='ciemny'] .sticker {
-        position: absolute;
-        top: 12px;
-        left: 10px;
-        transform: rotate(-6deg);
-        background: #ffd447;
-        color: #1d0714;
-        font-family: var(--display);
-        font-weight: 700;
-        font-size: 0.85rem;
-        padding: 2px 8px;
       }
       [data-theme='ciemny'] .week,
       [data-theme='ciemny'] .logo,
@@ -845,98 +816,24 @@
       }
 
       /* ---------- Jasny: the professional's sponsored studio ---------- */
-      [data-theme='jasny'] .only-jasny {
-        display: block;
-      }
       [data-theme='jasny'] .panel {
         box-shadow: 0 1px 0 #b9c2d6;
       }
       [data-theme='jasny'] .stage {
         background: linear-gradient(160deg, #101a3a, #1d3a8a);
       }
-      [data-theme='jasny'] .stage:has(.sponsors) {
-        padding-bottom: 40px;
-      }
       [data-theme='jasny'] .cam {
         border-radius: 10px;
         border-color: #fff;
-      }
-      [data-theme='jasny'] .sponsors {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: #ffffff;
-        color: #131a2a;
-        font-size: 0.75rem;
-        padding: 5px 12px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      [data-theme='jasny'] .badge {
-        display: inline-block;
-        background: #fff4d6;
-        color: #6b4700;
-        border: 1px solid #6b4700;
-        border-radius: 99px;
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0 8px;
       }
       [data-theme='jasny'] .btn {
         border-radius: 99px;
       }
 
       /* ---------- Windows 98 ---------- */
-      [data-theme='win98'] .only-w98 {
-        display: block;
-      }
       [data-theme='win98'] .game {
         padding: 6px;
         font-size: 14px;
-      }
-      [data-theme='win98'] .window {
-        background: #c0c0c0;
-        border: 2px solid;
-        border-color: #ffffff #000000 #000000 #ffffff;
-        box-shadow: inset -1px -1px #808080, inset 1px 1px #dfdfdf;
-        padding: 3px;
-      }
-      [data-theme='win98'] .titlebar {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        background: linear-gradient(90deg, #000080, #0b62b8);
-        color: #fff;
-        font-weight: 700;
-        padding: 3px 4px;
-      }
-      [data-theme='win98'] .titlebar span {
-        margin-right: auto;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      [data-theme='win98'] .titlebar i {
-        font-style: normal;
-        width: 18px;
-        height: 16px;
-        line-height: 12px;
-        text-align: center;
-        font-size: 12px;
-        background: #c0c0c0;
-        color: #000;
-        border: 1px solid;
-        border-color: #fff #000 #000 #fff;
-      }
-      [data-theme='win98'] .menubar {
-        display: flex;
-        gap: 12px;
-        padding: 3px 6px;
-      }
-      [data-theme='win98'] .menubar u {
-        text-decoration-thickness: 1px;
       }
       [data-theme='win98'] .screen {
         padding: 4px;
@@ -960,13 +857,26 @@
         border-radius: 0;
       }
       [data-theme='win98'] .backdrop {
-        background: #008080;
+        background: #009999;
       }
       [data-theme='win98'] .dialog {
         border-color: #ffffff #000000 #000000 #ffffff;
       }
-      [data-theme='win98'] .dialog .titlebar {
-        margin: -5px -5px 0;
+      /* The dialog's own heading is the title bar of the window. */
+      [data-theme='win98'] .dialog {
+        padding: 3px;
+      }
+      [data-theme='win98'] .dialog > :not(h2) {
+        margin-inline: 5px;
+      }
+      [data-theme='win98'] .dialog h2 {
+        order: -1;
+        margin: 0;
+        background: linear-gradient(90deg, #000080, #0b62b8);
+        color: #ffffff;
+        font-family: var(--font);
+        font-size: 1rem;
+        padding: 3px 4px;
       }
       [data-theme='win98'] .live--off {
         border-radius: 0;
@@ -1021,18 +931,6 @@
       }
       [data-theme='win98'] .die-body {
         fill: #c0c0c0;
-      }
-      [data-theme='win98'] .statusbar {
-        display: flex;
-        gap: 3px;
-        margin-top: 3px;
-        font-size: 12px;
-      }
-      [data-theme='win98'] .statusbar span {
-        flex: 1;
-        padding: 2px 5px;
-        border: 1px solid;
-        border-color: #808080 #ffffff #ffffff #808080;
       }
 
       @media (prefers-reduced-motion: no-preference) {
@@ -1102,22 +1000,17 @@
         >
       </fieldset>
       <p style="flex-basis: 100%; margin: 0; font-size: 0.85rem">
-        Przyciski w makiecie przenoszą między ekranami, a wybór motywu w
-        ustawieniach działa.
+        Wygląd jak w grze (trzy motywy: ciemny, jasny, win98). Przyciski w
+        makiecie przenoszą między ekranami, a wybór motywu w ustawieniach
+        działa. Na ekranie końca kariery „Zapisz w rankingu” pokazuje stan po
+        zapisie.
       </p>
     </form>
 
     <div class="device" data-theme="ciemny" data-screen="sytuacja">
       <main class="game">
         <div class="window">
-          <div class="only-w98 titlebar" aria-hidden="true">
-            <span>Streamer 98 – [Tydzień 14 z 52]</span><i>_</i><i>□</i
-            ><i>×</i>
-          </div>
-          <div class="only-w98 menubar" aria-hidden="true">
-            <span><u>P</u>lik</span><span><u>S</u>tream</span
-            ><span><u>S</u>przęt</span><span>Pomo<u>c</u></span>
-          </div>
+          <h1 class="logo">Polski Streamer Simulator</h1>
 
           <!-- ============ Screen: entry modal ============ -->
           <section
@@ -1132,9 +1025,6 @@
                 role="dialog"
                 aria-labelledby="modal-title"
               >
-                <div class="only-w98 titlebar" aria-hidden="true">
-                  <span>Ostrzeżenie</span><i>×</i>
-                </div>
                 <p class="age" aria-hidden="true">18+</p>
                 <h2 id="modal-title">Gra tylko dla dorosłych</h2>
                 <p>
@@ -1153,9 +1043,6 @@
                 <button class="btn" type="button" data-go="menu">
                   Rozumiem, wchodzę
                 </button>
-                <p class="links">
-                  <a href="#">O grze</a><a href="#">Prywatność</a>
-                </p>
               </div>
             </div>
           </section>
@@ -1168,7 +1055,7 @@
             aria-label="Menu główne"
           >
             <header class="brand">
-              <h2 class="logo">Polski Streamer Simulator</h2>
+              <h2 class="week">Menu główne</h2>
               <p>Rok z życia streamera. Ty decydujesz, kość ocenia.</p>
             </header>
             <div class="stage stage--offline">
@@ -1194,10 +1081,6 @@
                 Ustawienia
               </button>
             </nav>
-            <p class="links">
-              <a href="#">O grze</a><a href="#">Prywatność</a
-              ><a class="coffee" href="#">Postaw kawę autorowi</a>
-            </p>
           </section>
 
           <!-- ============ Screen: character creation ============ -->
@@ -1267,6 +1150,9 @@
                 Zaczynam karierę
               </button>
             </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Wróć do menu
+            </button>
           </section>
 
           <!-- ============ Screen: sponsor offer ============ -->
@@ -1313,6 +1199,9 @@
                 Następna oferta może przyjść za 4 tygodnie.
               </p>
             </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Menu
+            </button>
           </section>
 
           <!-- ============ Screen: situation ============ -->
@@ -1325,9 +1214,6 @@
             <header class="topbar">
               <h2 class="week">Tydzień 14 z 52</h2>
               <span class="live">NA ŻYWO</span>
-              <span class="viewers only-ciemny">3 widzów (w tym mama)</span>
-              <span class="viewers only-jasny">12 480 widzów</span>
-              <span class="viewers only-w98">3 widzów</span>
             </header>
 
             <dl class="stats panel">
@@ -1386,19 +1272,12 @@
             </div>
 
             <div class="stage">
-              <span class="sticker only-ciemny" aria-hidden="true"
-                >nowy streamer!!</span
-              >
               <div class="cam" aria-hidden="true"></div>
               <p class="alert">
                 Streamer <b>Wąsaty_Dzik77</b> wbija na twój czat i wyzywa cię
                 na pojedynek. Przegrany przez tydzień streamuje w stroju
                 kurczaka.
               </p>
-              <span class="sponsors only-jasny" aria-hidden="true"
-                >Stream wspierają: Energetyk Byk, WypasVPN, Fotele Kręgosłup
-                Pro. Kod: PIEROG10</span
-              >
             </div>
 
             <div class="choices">
@@ -1455,9 +1334,11 @@
                 <li><b>Sebix_2009:</b> bierz to</li>
                 <li><b>KrolowaLodu:</b> nie daj się, wierzymy</li>
                 <li><b>xXDarkPierogXx:</b> cykor jak nie weźmiesz</li>
-                <li class="only-ciemny"><b>MamaStreamera:</b> synku zjedz coś</li>
               </ul>
-            </section>
+              <button class="btn btn--quiet" type="button" data-go="menu">
+              Menu
+            </button>
+          </section>
           </section>
 
           <!-- ============ Screen: outcome ============ -->
@@ -1525,7 +1406,10 @@
                 <li><b>xXDarkPierogXx:</b> kurczak kurczak kurczak</li>
                 <li><b>KrolowaLodu:</b> wiedziałam</li>
               </ul>
-            </section>
+              <button class="btn btn--quiet" type="button" data-go="menu">
+              Menu
+            </button>
+          </section>
           </section>
 
           <!-- ============ Screen: between streams ============ -->
@@ -1592,6 +1476,9 @@
                 Następny tydzień
               </button>
             </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Menu
+            </button>
           </section>
 
           <!-- ============ Screen: career summary ============ -->
@@ -1603,13 +1490,25 @@
           >
             <header class="topbar">
               <h2 class="week">Koniec kariery</h2>
-              <span class="live live--off">OFFLINE</span>
             </header>
             <div class="stage stage--offline">
               <p class="alert">
-                Dotrwałeś do końca roku. 52 tygodnie na żywo i ani jednego
+                Dotrwałeś do końca kariery. 52 tygodnie na żywo i ani jednego
                 urlopu.
               </p>
+            </div>
+            <div class="panel">
+              <h3 class="panel-title">Ostatnie rozliczenie</h3>
+              <dl class="changes">
+                <dt>Przyrost subów, 2%</dt>
+                <dd>588 → 600</dd>
+                <dt>Przychód z subów, 600 × 2 zł</dt>
+                <dd>+1 200 zł</dd>
+                <dt>Koszty życia</dt>
+                <dd>−200 zł</dd>
+                <dt class="total">Kasa</dt>
+                <dd class="total">2 000 → 3 000 zł</dd>
+              </dl>
             </div>
             <div class="panel">
               <h3 class="panel-title">Skąd ten wynik</h3>
@@ -1630,22 +1529,39 @@
               <p class="score"><span>Wynik</span> <b>24 080</b></p>
             </div>
             <div class="panel stack">
-              <div class="field">
-                <label for="nick-ranking">Nick do rankingu</label>
-                <input
-                  class="text-input"
-                  id="nick-ranking"
-                  type="text"
-                  value="Szalony_Kabanos"
-                />
+              <form class="stack" data-save-ranking>
+                <div class="field">
+                  <label for="nick-ranking">Nick do rankingu</label>
+                  <input
+                    class="text-input"
+                    id="nick-ranking"
+                    type="text"
+                    value="Szalony_Kabanos"
+                  />
+                  <p class="hint">
+                    Ranking jest publiczny i każdy karierę można zapisać tylko
+                    raz.
+                  </p>
+                </div>
+                <button class="btn" type="submit">Zapisz w rankingu</button>
+              </form>
+              <!-- Shown after "Zapisz w rankingu"; the game then drops the form -->
+              <div class="stack" data-ranked hidden>
+                <p>
+                  Zapisano w rankingu jako <b>Szalony_Kabanos</b>. Twoje
+                  miejsce: <b>7</b>.
+                </p>
+                <button class="btn" type="button" data-go="ranking">
+                  Zobacz ranking
+                </button>
               </div>
-              <button class="btn" type="button" data-go="ranking">
-                Zapisz w rankingu
-              </button>
               <button class="btn btn--quiet" type="button" data-go="postac">
                 Zagraj jeszcze raz
               </button>
             </div>
+            <button class="btn btn--quiet" type="button" data-go="menu">
+              Menu
+            </button>
           </section>
 
           <!-- ============ Screen: ranking ============ -->
@@ -1744,21 +1660,21 @@
                 <small
                   >Zakrywa słowa, za które platforma może dać bana.</small
                 >
-                <input type="checkbox" role="switch" checked />
+                <input type="checkbox" role="switch" />
               </label>
             </div>
             <div class="panel">
               <fieldset class="group">
                 <legend>Motyw</legend>
                 <label class="option"
-                  ><input type="radio" name="motyw-gra" value="jasny" />
-                  <b>Jasny</b>
-                  <small>Dopieszczone studio zawodowca.</small></label
-                >
-                <label class="option"
                   ><input type="radio" name="motyw-gra" value="ciemny" />
                   <b>Ciemny</b>
                   <small>Pokój początkującego, światło z monitora.</small></label
+                >
+                <label class="option"
+                  ><input type="radio" name="motyw-gra" value="jasny" />
+                  <b>Jasny</b>
+                  <small>Dopieszczone studio zawodowca.</small></label
                 >
                 <label class="option"
                   ><input type="radio" name="motyw-gra" value="win98" />
@@ -1772,9 +1688,6 @@
             </button>
           </section>
 
-          <div class="only-w98 statusbar" aria-hidden="true">
-            <span>Gotowy</span><span>Połączono z Internetem (56 kb/s)</span>
-          </div>
         </div>
       </main>
     </div>
@@ -1791,7 +1704,6 @@
       }
       if (params.has('embed')) document.body.classList.add('embed');
       const screens = [...device.querySelectorAll('.screen')];
-      const windowTitle = device.querySelector('.titlebar span');
       function apply() {
         const theme = form.elements.motyw.value;
         const screen = form.elements.ekran.value;
@@ -1799,8 +1711,6 @@
         device.dataset.screen = screen;
         for (const section of screens) {
           section.hidden = section.dataset.s !== screen;
-          if (!section.hidden)
-            windowTitle.textContent = `Streamer 98 – [${section.dataset.title}]`;
         }
         for (const radio of device.querySelectorAll('[name=motyw-gra]'))
           radio.checked = radio.value === theme;
@@ -1814,6 +1724,14 @@
         form.elements.ekran.value = button.dataset.go;
         apply();
         device.scrollIntoView();
+      });
+      // "Zapisz w rankingu" swaps the form for the place, as the game does.
+      device.addEventListener('submit', (event) => {
+        const save = event.target.closest('[data-save-ranking]');
+        if (!save) return;
+        event.preventDefault();
+        save.hidden = true;
+        device.querySelector('[data-ranked]').hidden = false;
       });
       // The theme choice on the settings screen drives the real theme switch.
       device.addEventListener('change', (event) => {
