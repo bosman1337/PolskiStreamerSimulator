@@ -1,7 +1,7 @@
 import { GAME_API_PATHS, type CareerView, type ShopItem } from '@pss/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Panel } from '../ui';
-import { ITEM_NAMES, ITEM_USES } from './effects';
+import { ITEM_NAMES, ITEM_USES, itemAccusative } from './effects';
 import { formatMoney, signed } from './format';
 import type { useStepAction } from './useStepAction';
 
@@ -42,7 +42,7 @@ function ShopRow({
         <Button disabled={pending} onClick={onBuy}>
           Kup{' '}
           <span className="pss-sr-only">
-            {`${name.toLowerCase()}, poziom ${upgrade.level},`}
+            {`${itemAccusative(shopItem.item)}, poziom ${upgrade.level},`}
           </span>{' '}
           za {formatMoney(upgrade.price)}
         </Button>

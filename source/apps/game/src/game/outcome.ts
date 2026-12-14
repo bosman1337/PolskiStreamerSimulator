@@ -4,12 +4,12 @@ import {
   type OutcomeStep,
 } from '@pss/shared';
 import type { Change } from './ChangeList';
-import { itemInSentence, ITEM_NAMES } from './effects';
+import { itemAccusative, ITEM_NAMES } from './effects';
 import { formatMoney, formatNumber, signed, signedMoney } from './format';
 
 /** "15 na kości + 3 za komputer = 18, próg 16". */
 export function rollMath(check: CheckResult): string {
-  const item = itemInSentence(check.item);
+  const item = itemAccusative(check.item);
   const { modifier, roll, total, threshold } = check;
   if (modifier === 0) return `${roll} na kości, próg ${threshold}`;
   const sign = modifier > 0 ? '+' : '\u2212';
