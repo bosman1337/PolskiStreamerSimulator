@@ -22,6 +22,11 @@ export function itemInSentence(item: EquipmentItem): string {
   return ITEM_NAMES[item].toLowerCase();
 }
 
+/** The same names after a verb or "za": "Kup kamerę", "+ 3 za kamerę". */
+export function itemAccusative(item: EquipmentItem): string {
+  return item === 'camera' ? 'kamerę' : itemInSentence(item);
+}
+
 export const SITUATION_TYPE_NAMES: Record<SituationType, string> = {
   talking: 'Rozmowa',
   appearance: 'Występ',

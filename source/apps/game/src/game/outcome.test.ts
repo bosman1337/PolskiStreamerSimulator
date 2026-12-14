@@ -17,6 +17,12 @@ describe('rollMath', () => {
       '15 na kości, próg 16',
     );
   });
+
+  it('puts the item in the accusative', () => {
+    expect(rollMath({ ...check, item: 'camera' })).toBe(
+      '15 na kości + 3 za kamerę = 18, próg 16',
+    );
+  });
 });
 
 describe('changesOf', () => {

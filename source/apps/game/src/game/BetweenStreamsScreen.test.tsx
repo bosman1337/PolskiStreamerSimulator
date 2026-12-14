@@ -65,7 +65,7 @@ describe('BetweenStreamsScreen', () => {
     ).toBeTruthy();
     expect(
       within(region).getByRole('button', {
-        name: /Kup kamera, poziom 2, za 500 zł/,
+        name: /Kup kamerę, poziom 2, za 500 zł/,
       }),
     ).toBeTruthy();
     expect(
@@ -172,7 +172,7 @@ describe('BetweenStreamsScreen', () => {
 
     await userEvent
       .setup({ delay: null })
-      .click(screen.getByRole('button', { name: /Kup kamera/ }));
+      .click(screen.getByRole('button', { name: /Kup kamerę/ }));
 
     await waitFor(() => {
       expect(document.activeElement?.textContent).toBe('Sklep ze sprzętem');
