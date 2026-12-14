@@ -38,6 +38,32 @@ A release is a PR `develop` → `main` (the owner decides). Bump `version` in
 `source/package.json` first: the tag `v<version>` is created on the deployed commit and an
 existing tag on another commit only gives a warning.
 
+### Releasing to production (checklist, as done for 0.2.0)
+
+Only the owner approves a production deploy; nobody else clicks it.
+
+1. **Before.** Every new variable the release needs is in `/srv/pss/prod/.env` (compare with
+   `docker/prod.env.example`; no `replace-with` placeholder may be left). Read the list of
+   migrations between the running tag and `develop`
+   (`git diff --stat <running sha>..develop -- source/apps/api/prisma/migrations`): each one
+   needs the owner's approval. Take a labelled dump:
+   `backup-db.sh --stack prod --label prerelease`.
+2. **Rehearse the restore** (optional, cheap): load that dump into a temporary database
+   in the **dev** PostgreSQL container with `pg_restore --no-owner --exit-on-error`, check the
+   `_prisma_migrations` rows, drop the database. The real dev database is not touched.
+3. **Version.** A PR bumps `version` in the five `package.json` files (root, `api`, `game`,
+   `admin`, `shared`); `/api/health` reports it. Then a PR `develop` → `main` (merge commit);
+   merge it with `--match-head-commit <sha>` so nothing slips in between the check and the merge.
+4. **Pipeline.** The push to `main` starts `publish-images` and `deploy-prod`. The job
+   `deploy (production)` stays `waiting` until the owner approves the environment
+   `production` (Actions → the run → *Review deployments*). It then waits for the images of
+   the commit, takes the `predeploy` dump, deploys, checks the public health and the `tag`
+   job creates `v<version>`.
+5. **After.** `/api/health` answers `ok` with the new version, the three application
+   containers run the new `PSS_TAG` and are healthy, `_prisma_migrations` lists the new
+   migrations without `rolled_back_at`, the next nightly ping arrives. Query the database
+   read-only (`BEGIN READ ONLY; ...; ROLLBACK;`).
+
 Manual deploy of one stack (the same script the workflows call):
 
 ```bash
@@ -83,6 +109,13 @@ Look first: which commit runs now (`grep ^PSS_TAG /srv/pss/prod/.env`, never pri
 - **Off-site, encrypted.** The dump is encrypted with `age` for the public keys in
   `age-recipients.txt` and written to a private Backblaze B2 bucket. The private `age` key
   lives only with the owner, never on the server or in the repository.
+- **Where the last copy is.** On the server `/srv/pss/backups/prod/` (files mode 600, owner
+  `pss-deploy`: list it with `sudo`). Names: `pss-prod-<UTC time>.dump` (nightly),
+  `pss-prod-predeploy-<time>.dump` (before a deploy), `pss-prod-<label>-<time>.dump` (by hand
+  with `--label`, e.g. `prerelease`) and `pss-prod-prerestore-<time>.dump` (kept 60 days).
+  The night log is `/srv/pss/backups/prod.log`; a good night ends with `[offsite] done` and
+  `[nightly] done`. Off-site the same dump is `prod/daily/pss-prod-<time>.dump.age`. A
+  nightly dump grows with the data (44 KB before 0.2.0, 50 KB after).
 - **Region.** The bucket is in `us-east-005` (US). The ADR said EU Central; the US region is
   a deliberate decision of the owner.
 - **Layout and expiry** (lifecycle rules plus Object Lock, compliance mode, 30 days default
@@ -130,6 +163,10 @@ On the server, as `pss-deploy` (full description: `docker/backup/README.md`):
 ```bash
 scripts/restore-db.sh --stack prod --allow-prod --file /srv/pss/backups/prod/pss-prod-<time>.dump
 ```
+
+Pick the newest dump that is still before the damage: the `predeploy` dump for a bad
+release, the last nightly one otherwise. Data written after the dump is lost, so tell the
+owner first. A production restore never runs without the owner's decision.
 
 It validates the dump, asks for `yes`, takes a safety dump (`prerestore`, kept 60 days),
 stops the API, recreates the database, loads the dump, starts the API and waits for
@@ -201,6 +238,13 @@ Secrets live only in `.env` files on the server (mode 600), never in Git, ticket
   admin account: then no reset is done, and in production the start stops, so the deploy fails
   and the previous version keeps running ([22-admin-accounts.md](22-admin-accounts.md)). Keep it
   the superadmin's current login, or pick one that no admin has.
+- **After the first login** the owner has replaced the starting password. Then remove **both**
+  `SUPERADMIN_LOGIN` and `SUPERADMIN_INITIAL_PASSWORD` from `/srv/pss/prod/.env` (copy the file
+  first, delete the copy after the next green nightly backup). Removing only the password
+  stops the API: the two must be set together or not at all. With the superadmin in the
+  database and neither variable set, the API starts normally; the running container keeps the
+  old environment until the next deploy. A starting password handed to the owner as a file
+  is deleted from the owner's computer once it is changed.
 - **Change the database password:** the password is embedded in the volume at creation, so
   changing `.env` alone breaks the API. Run `ALTER USER` in the database first, then edit
   `POSTGRES_PASSWORD` (URL-safe: `openssl rand -hex 24`), then deploy. Do it in a quiet
@@ -225,6 +269,13 @@ Secrets live only in `.env` files on the server (mode 600), never in Git, ticket
   not reach production.
 - The workflows use no long-lived registry or repository token: `GITHUB_TOKEN` only, and
   only the `tag` job of `deploy-prod` may write to the repository.
+- **Branch protection** (classic, `develop` and `main`, also for administrators): a PR is
+  required, and the checks `lint-typecheck`, `test`, `build`, `docker (api)`,
+  `docker (game)`, `docker (admin)`, `sonarqube` and `browser-a11y` must pass. A PR opened
+  before a check was added has no result for it until a new commit is pushed. Add or remove a
+  required check with `gh api -X POST|DELETE repos/<owner>/<repo>/branches/<branch>/protection/required_status_checks/contexts`
+  and a JSON array body. `browser-a11y` retries the browser install three times, because the
+  package mirror sometimes answers 403.
 - Dev deploys itself after every merge into `develop` (`deploy-dev`). If it fails with
   `Permission denied (publickey)`, suspect the key secret (line endings) before the server.
 
