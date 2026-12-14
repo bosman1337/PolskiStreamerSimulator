@@ -233,6 +233,26 @@ describe('which careers the sweep deletes', () => {
     expect(await count('ranking_entries')).toBe(1);
   });
 
+  it('keeps the career and its journal when a moderator has removed its ranking entry', async () => {
+    const career = await insertCareer({ updatedAt: ago(400), ended: true });
+    await enterRanking(career);
+    await sql.query(
+      "UPDATE ranking_entries SET removed_at = $1, removed_by_login = 'moderator' WHERE career_id = $2",
+      [ago(399), career],
+    );
+    await sql.query(
+      `INSERT INTO career_events (career_id, revision, kind, week, item, level, cost)
+       VALUES ($1, 1, 'purchase', 1, 'microphone', 2, 100)`,
+      [career],
+    );
+    await insertCareer({ updatedAt: ago(400), ended: true });
+
+    expect((await housekeeping.sweep(NOW)).deleted).toBe(1);
+    expect(await careerIds()).toEqual([career]);
+    expect(await count('ranking_entries')).toBe(1);
+    expect(await count('career_events')).toBe(1);
+  });
+
   it('does nothing on a database without careers', async () => {
     expect(await housekeeping.sweep(NOW)).toEqual({
       deleted: 0,

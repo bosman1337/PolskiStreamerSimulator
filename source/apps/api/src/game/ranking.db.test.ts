@@ -673,6 +673,25 @@ describe('GET /api/ranking', () => {
     });
   });
 
+  it('a removed entry still holds the career: no second submission, no new row', async () => {
+    const token = await endedCareer('normal', 'Do_Usunięcia');
+    await enter(token, 'Do_Usunięcia');
+    await sql.query(
+      `UPDATE ranking_entries SET removed_at = now(), removed_by_login = 'owner'`,
+    );
+    const view = await show(token);
+
+    const again = await submit(token, {
+      revision: view.revision,
+      nick: 'Inny_Nick',
+    });
+
+    expect(again.status).toBe(409);
+    expect(errorOf(again)).toBe('conflict');
+    expect((await entries()).map((row) => row.nick)).toEqual(['Do_Usunięcia']);
+    expect((await entries())[0]!.removed_at).not.toBeNull();
+  });
+
   it.each(['0', '-1', 'abc', '1.5', '99999999999', '2147483648', ''])(
     'refuses the version "%s" with a 400',
     async (version) => {

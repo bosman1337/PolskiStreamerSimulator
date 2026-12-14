@@ -1152,6 +1152,31 @@ describe('the size of a body', () => {
     expect(errorOf(elsewhere)).toBe('payload_too_large');
   });
 
+  it('uses the 64 kB limit for enabling a situation as well', async () => {
+    const situation = await addSituation({ enabled: false });
+    const url = `${SITUATIONS}/${situation.id}`;
+    const json = JSON.stringify({ enabled: true });
+    const atLimit = json.padEnd(64 * 1024);
+    const putEnabled = (payload: string) =>
+      send(app, {
+        method: 'PUT',
+        url: `${url}/enabled`,
+        headers: { cookie: owner, 'content-type': 'application/json' },
+        payload,
+        remoteAddress: nextAddress(),
+      });
+
+    const tooBig = await putEnabled(atLimit + ' ');
+    expect(tooBig.status).toBe(413);
+    expect(errorOf(tooBig)).toBe('payload_too_large');
+    expect(situationOf(await api().get(url)).enabled).toBe(false);
+
+    const enabled = await putEnabled(atLimit);
+    expect(enabled.status).toBe(200);
+    expect(situationOf(enabled).enabled).toBe(true);
+    expect(enabled.headers['cache-control']).toBe('no-store');
+  });
+
   it('refuses a body over 64 kB with 413', async () => {
     const response = await api().post(
       SITUATIONS,
