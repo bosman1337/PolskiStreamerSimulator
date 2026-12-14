@@ -165,23 +165,40 @@ jobs:
           cache-dependency-path: source/pnpm-lock.yaml
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # The browser download is the slow part; it is kept between runs. A new Playwright
-      # version changes the lock file, so the key changes and the download happens again.
+      # The browser download is the slow part; it is kept between runs. The key follows the
+      # Playwright version alone, so an unrelated change to the lock file keeps the browser.
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @pss/e2e exec playwright --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')" >> "$GITHUB_OUTPUT"
       - name: Cache the browser
         id: browser
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('source/pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       # `install-deps` is needed on every run (system libraries are not cached); the browser
-      # itself is downloaded only when the cache missed.
+      # itself is downloaded only when the cache missed. Both reach the network (apt, the
+      # browser CDN), and a mirror that answers 403 or times out for a minute must not fail a
+      # check that guards every merge: the step is tried up to three times, 10 and 20 seconds
+      # apart. A real failure (a broken package, a bad version) fails all three and still shows.
       - name: Install the browser
+        env:
+          CACHE_HIT: ${{ steps.browser.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.browser.outputs.cache-hit }}" = "true" ]; then
-            pnpm --filter @pss/e2e exec playwright install-deps chromium
+          if [ "$CACHE_HIT" = "true" ]; then
+            install=(pnpm --filter @pss/e2e exec playwright install-deps chromium)
           else
-            pnpm --filter @pss/e2e exec playwright install --with-deps chromium
+            install=(pnpm --filter @pss/e2e exec playwright install --with-deps chromium)
           fi
+          for attempt in 1 2 3; do
+            "${install[@]}" && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Browser install failed (attempt $attempt of 3), trying again"
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "::error::Browser install failed three times"
+          exit 1
       - name: Build the game and the panel
         run: pnpm --filter @pss/game --filter @pss/admin build
       - name: Accessibility checks in the browser
