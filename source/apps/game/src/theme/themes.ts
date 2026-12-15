@@ -18,7 +18,8 @@ export const THEMES = [
 
 export type ThemeId = (typeof THEMES)[number]['id'];
 
-export const DEFAULT_THEME: ThemeId = 'ciemny';
+/** The theme of a player who has not chosen one: Win98 (docs/07-ui.md). Keep index.html in step. */
+export const DEFAULT_THEME: ThemeId = 'win98';
 
 /** The theme is a preference kept in the browser (docs/08-tech.md, Privacy). */
 export const THEME_STORAGE_KEY = 'pss.theme';
