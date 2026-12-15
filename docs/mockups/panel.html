@@ -1,0 +1,3788 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Makieta panelu administratora – Polski Streamer Simulator</title>
+    <style>
+      /* ---------- Page around the mockup (not part of the panel) ---------- */
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        font-family:
+          "Segoe UI",
+          system-ui,
+          -apple-system,
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        background: #dcdde3;
+        color: #16181d;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      .lab {
+        max-width: 1280px;
+        margin: 0 auto 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        align-items: flex-end;
+      }
+      .lab h1 {
+        font-size: 1.1rem;
+        margin: 0;
+        flex-basis: 100%;
+      }
+      .lab p {
+        margin: 0;
+        flex-basis: 100%;
+        font-size: 0.9rem;
+        max-width: 860px;
+      }
+      .lab fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .lab legend {
+        font-size: 0.85rem;
+        padding: 0;
+        margin-bottom: 4px;
+      }
+      .lab label {
+        border: 1px solid #6b6f7b;
+        border-radius: 6px;
+        padding: 6px 10px;
+        background: #fff;
+        cursor: pointer;
+        font-size: 0.9rem;
+      }
+      .lab input {
+        position: absolute;
+        opacity: 0;
+      }
+      .lab label:has(input:checked) {
+        background: #16181d;
+        color: #fff;
+      }
+      .lab label:has(input:focus-visible) {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      .embed .lab {
+        display: none;
+      }
+      body.embed {
+        padding: 0;
+      }
+
+      /* ---------- The panel: MUI's standard light look (docs/08-tech.md) ---------- */
+      .panel {
+        position: relative;
+        max-width: 1280px;
+        min-height: 720px;
+        margin: 0 auto;
+        background: #fff;
+        color: rgba(0, 0, 0, 0.87);
+        font-size: 1rem;
+        line-height: 1.5;
+        letter-spacing: 0.00938em;
+        border: 1px solid #6b6f7b;
+      }
+      .panel [hidden] {
+        display: none !important;
+      }
+      .appbar {
+        height: 64px;
+        padding: 0 24px;
+        display: flex;
+        align-items: center;
+        background: #1976d2;
+        color: #fff;
+        box-shadow:
+          0 2px 4px -1px rgba(0, 0, 0, 0.2),
+          0 4px 5px 0 rgba(0, 0, 0, 0.14),
+          0 1px 10px 0 rgba(0, 0, 0, 0.12);
+        position: relative;
+        z-index: 2;
+      }
+      .appbar .title {
+        flex-grow: 1;
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 500;
+        letter-spacing: 0.0075em;
+      }
+      .appbar .who {
+        margin-right: 16px;
+      }
+      .appbar .btn {
+        color: inherit;
+      }
+      .layout {
+        display: flex;
+      }
+      .drawer {
+        width: 240px;
+        flex-shrink: 0;
+        border-right: 1px solid rgba(0, 0, 0, 0.12);
+        background: #fff;
+      }
+      .drawer ul {
+        list-style: none;
+        margin: 0;
+        padding: 8px 0;
+      }
+      .drawer button {
+        width: 100%;
+        padding: 12px 16px;
+        border: 0;
+        background: none;
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .drawer button:hover {
+        background: rgba(0, 0, 0, 0.04);
+      }
+      .drawer button:focus-visible {
+        outline: 2px solid #1976d2;
+        outline-offset: -2px;
+      }
+      main {
+        flex-grow: 1;
+        min-width: 0;
+        padding: 24px;
+      }
+      .screen {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1.page,
+      .h4 {
+        margin: 0;
+        font-size: 2.125rem;
+        font-weight: 400;
+        line-height: 1.235;
+        letter-spacing: 0.00735em;
+      }
+      h2.h6,
+      h3.h6,
+      .h6 {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.6;
+        letter-spacing: 0.0075em;
+      }
+      h3.sub,
+      .sub {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 500;
+        line-height: 1.75;
+        letter-spacing: 0.00938em;
+      }
+      .panel p,
+      .panel h3,
+      .panel h4,
+      .panel dl,
+      .panel dd {
+        margin: 0;
+      }
+      .small {
+        font-size: 0.875rem;
+        line-height: 1.43;
+        letter-spacing: 0.01071em;
+      }
+      .muted {
+        color: rgba(0, 0, 0, 0.6);
+      }
+      .mono {
+        font-family: Consolas, "Roboto Mono", monospace;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .stack8 {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 16px;
+      }
+      .grid .span {
+        grid-column: 1 / -1;
+      }
+      .link {
+        color: #1976d2;
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 64px;
+        padding: 6px 8px;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: #1976d2;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.75;
+        letter-spacing: 0.02857em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: rgba(25, 118, 210, 0.04);
+      }
+      .btn:focus-visible {
+        outline: 2px solid #1976d2;
+        outline-offset: 2px;
+      }
+      .btn.contained {
+        padding: 6px 16px;
+        background: #1976d2;
+        color: #fff;
+        box-shadow:
+          0 3px 1px -2px rgba(0, 0, 0, 0.2),
+          0 2px 2px 0 rgba(0, 0, 0, 0.14),
+          0 1px 5px 0 rgba(0, 0, 0, 0.12);
+      }
+      .btn.contained:hover {
+        background: #1565c0;
+      }
+      .btn.outlined {
+        padding: 5px 15px;
+        border: 1px solid rgba(25, 118, 210, 0.5);
+      }
+      .btn.sm {
+        padding: 4px 5px;
+        font-size: 0.8125rem;
+        line-height: 1.69;
+        min-width: 0;
+      }
+      .btn.outlined.error {
+        border-color: rgba(211, 47, 47, 0.5);
+      }
+      .btn.error {
+        color: #d32f2f;
+      }
+      .btn:disabled {
+        color: rgba(0, 0, 0, 0.26);
+        cursor: default;
+      }
+
+      /* Paper, tables */
+      .paper {
+        background: #fff;
+        border-radius: 4px;
+        box-shadow:
+          0 2px 1px -1px rgba(0, 0, 0, 0.2),
+          0 1px 1px 0 rgba(0, 0, 0, 0.14),
+          0 1px 3px 0 rgba(0, 0, 0, 0.12);
+        overflow-x: auto;
+      }
+      .paper.outlined {
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        box-shadow: none;
+        padding: 16px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+        line-height: 1.43;
+        letter-spacing: 0.01071em;
+      }
+      caption {
+        padding: 8px 16px;
+        text-align: left;
+        color: rgba(0, 0, 0, 0.6);
+      }
+      th,
+      td {
+        padding: 16px;
+        text-align: left;
+        vertical-align: middle;
+        border-bottom: 1px solid rgba(224, 224, 224, 1);
+      }
+      th {
+        font-weight: 500;
+      }
+      table.small th,
+      table.small td {
+        padding: 6px 16px;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+      }
+      td.gap {
+        background: rgba(211, 47, 47, 0.2);
+      }
+      td.low {
+        background: rgba(237, 108, 2, 0.2);
+      }
+      td.actions .btn {
+        padding: 4px 5px;
+        font-size: 0.8125rem;
+        min-width: 0;
+      }
+      .nowrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 16px;
+        background: #ed6c02;
+        color: #fff;
+        font-size: 0.8125rem;
+        line-height: 1;
+      }
+
+      /* Alerts */
+      .alert {
+        display: flex;
+        gap: 12px;
+        padding: 6px 16px;
+        border-radius: 4px;
+        font-size: 0.875rem;
+        line-height: 1.43;
+        letter-spacing: 0.01071em;
+        align-items: center;
+      }
+      .alert::before {
+        content: "";
+        flex: 0 0 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid currentColor;
+        opacity: 0.9;
+        background: radial-gradient(currentColor 0 0) center / 2px 8px no-repeat;
+      }
+      .alert.info {
+        background: rgb(229, 246, 253);
+        color: rgb(1, 67, 97);
+      }
+      .alert.info::before {
+        color: #0288d1;
+      }
+      .alert.success {
+        background: rgb(237, 247, 237);
+        color: rgb(30, 70, 32);
+      }
+      .alert.success::before {
+        color: #2e7d32;
+      }
+      .alert.warning {
+        background: rgb(255, 244, 229);
+        color: rgb(102, 60, 0);
+      }
+      .alert.warning::before {
+        color: #ed6c02;
+      }
+      .alert.error {
+        background: rgb(253, 237, 237);
+        color: rgb(95, 33, 32);
+      }
+      .alert.error::before {
+        color: #d32f2f;
+      }
+
+      /* Text fields: outlined, with the label sitting on the border */
+      .tf {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .tf > .box {
+        position: relative;
+        min-height: 56px;
+        padding: 16.5px 14px;
+        border: 1px solid rgba(0, 0, 0, 0.23);
+        border-radius: 4px;
+        line-height: 1.4375em;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .tf > .box > .lbl {
+        position: absolute;
+        left: 9px;
+        top: -9px;
+        padding: 0 5px;
+        background: #fff;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        color: rgba(0, 0, 0, 0.6);
+      }
+      .tf > .box > .ph {
+        color: rgba(0, 0, 0, 0.6);
+      }
+      .tf > .box > .arrow {
+        flex: 0 0 auto;
+        width: 0;
+        height: 0;
+        border-left: 5px solid transparent;
+        border-right: 5px solid transparent;
+        border-top: 5px solid rgba(0, 0, 0, 0.54);
+      }
+      .tf .help {
+        margin: 3px 14px 0;
+        font-size: 0.75rem;
+        line-height: 1.66;
+        letter-spacing: 0.03333em;
+        color: rgba(0, 0, 0, 0.6);
+      }
+      .tf.compact > .box {
+        min-height: 40px;
+        padding: 8.5px 14px;
+      }
+      .tf.err > .box {
+        border-color: #d32f2f;
+        border-width: 2px;
+      }
+      .tf.err .help,
+      .tf.err > .box > .lbl {
+        color: #d32f2f;
+      }
+      .with-btn {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        align-items: start;
+      }
+      .with-btn .btn {
+        margin-top: 8px;
+      }
+      fieldset.group {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+      }
+      fieldset.group > legend {
+        padding: 0;
+        margin-bottom: 8px;
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      fieldset.card {
+        margin: 0;
+        padding: 16px;
+        border: 1px solid rgba(0, 0, 0, 0.23);
+        border-radius: 4px;
+        min-width: 0;
+      }
+      fieldset.card > legend {
+        padding: 0 4px;
+      }
+
+      /* Switch, checkbox, radio */
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .switch {
+        position: relative;
+        display: inline-block;
+        flex: 0 0 auto;
+        width: 34px;
+        height: 14px;
+        border-radius: 7px;
+        background: rgba(0, 0, 0, 0.38);
+        margin: 0 6px;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        left: -3px;
+        top: -3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fafafa;
+        box-shadow:
+          0 2px 1px -1px rgba(0, 0, 0, 0.2),
+          0 1px 1px 0 rgba(0, 0, 0, 0.14),
+          0 1px 3px 0 rgba(0, 0, 0, 0.12);
+      }
+      .switch.on {
+        background: rgba(25, 118, 210, 0.5);
+      }
+      .switch.on::after {
+        left: 17px;
+        background: #1976d2;
+      }
+      .cb {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(0, 0, 0, 0.54);
+        border-radius: 2px;
+        margin: 0 4px;
+      }
+      .cb.on {
+        background: #1976d2;
+        border-color: #1976d2;
+        box-shadow: inset 0 0 0 2px #1976d2;
+        position: relative;
+      }
+      .cb.on::after {
+        content: "";
+        position: absolute;
+        left: 4px;
+        top: 0;
+        width: 5px;
+        height: 10px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      .radio {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 2px solid rgba(0, 0, 0, 0.54);
+        border-radius: 50%;
+        margin: 0 4px;
+        position: relative;
+      }
+      .radio.on {
+        border-color: #1976d2;
+      }
+      .radio.on::after {
+        content: "";
+        position: absolute;
+        inset: 3px;
+        border-radius: 50%;
+        background: #1976d2;
+      }
+
+      /* Dialog */
+      .layer {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 32px;
+      }
+      .dialog {
+        position: sticky;
+        top: 32px;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 1200px;
+        max-height: calc(100vh - 64px);
+        background: #fff;
+        border-radius: 4px;
+        box-shadow:
+          0 11px 15px -7px rgba(0, 0, 0, 0.2),
+          0 24px 38px 3px rgba(0, 0, 0, 0.14),
+          0 9px 46px 8px rgba(0, 0, 0, 0.12);
+      }
+      .dialog > h2 {
+        margin: 0;
+        padding: 16px 24px;
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.6;
+      }
+      .dialog .content {
+        padding: 20px 24px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .dialog .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 8px;
+      }
+      .pager {
+        display: flex;
+        gap: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <form class="lab" aria-label="Ustawienia podglądu makiety panelu">
+      <h1>Makieta panelu administratora</h1>
+      <p>
+        Panel ma jeden wygląd: standardowy jasny motyw MUI (docs/08-tech.md),
+        bez wyboru motywu, inaczej niż gra. Dane są przykładowe i odpowiadają
+        treściom testowym. Menu i przyciski przenoszą między ekranami, tabela
+        pokrycia i podgląd sytuacji rozwijają się jak w panelu, a wybór roli
+        pokazuje menu administratora bez ekranów tylko dla superadmina.
+      </p>
+      <fieldset>
+        <legend>Rola</legend>
+        <label
+          ><input type="radio" name="rola" value="superadmin" checked />
+          Superadmin</label
+        >
+        <label
+          ><input type="radio" name="rola" value="admin" /> Administrator</label
+        >
+      </fieldset>
+      <fieldset>
+        <legend>Ekran</legend>
+        <label><input type="radio" name="ekran" value="pulpit" /> Pulpit</label>
+        <label
+          ><input type="radio" name="ekran" value="sytuacje" checked />
+          Sytuacje: lista</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="pokrycie" /> Pokrycie
+          treści</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="formularz" /> Formularz
+          sytuacji</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="podglad" /> Podgląd
+          sytuacji</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="zmienne" /> Zmienne w
+          tekstach</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="frazy" /> Frazy do
+          ksywek</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="czat" /> Wiadomości
+          czatu</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="statusy" /> Statusy</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="sponsorzy" />
+          Sponsorzy</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="slowa" /> Zakazane
+          słowa</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="ustawienia" /> Ustawienia gry
+          (w tym sprzęt)</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="admini" />
+          Administratorzy</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="ranking" /> Ranking</label
+        >
+        <label
+          ><input type="radio" name="ekran" value="wpis" /> Wpis rankingu</label
+        >
+        <label><input type="radio" name="ekran" value="konto" /> Konto</label>
+      </fieldset>
+    </form>
+
+    <div class="panel" data-panel>
+      <header class="appbar">
+        <p class="title">Panel administratora</p>
+        <span class="who"
+          ><span data-who>anna</span> (<span data-who-role>superadmin</span
+          >)</span
+        >
+        <button type="button" class="btn">Wyloguj</button>
+      </header>
+      <div class="layout">
+        <nav class="drawer" aria-label="Menu panelu">
+          <ul>
+            <li><button type="button" data-go="pulpit">Pulpit</button></li>
+            <li><button type="button" data-go="sytuacje">Sytuacje</button></li>
+            <li>
+              <button type="button" data-go="frazy">Frazy do ksywek</button>
+            </li>
+            <li>
+              <button type="button" data-go="czat">Wiadomości czatu</button>
+            </li>
+            <li><button type="button" data-go="statusy">Statusy</button></li>
+            <li>
+              <button type="button" data-go="sponsorzy">Sponsorzy</button>
+            </li>
+            <li>
+              <button type="button" data-go="slowa">Zakazane słowa</button>
+            </li>
+            <li>
+              <button type="button" data-go="zmienne">
+                Zmienne w tekstach
+              </button>
+            </li>
+            <li><button type="button" data-go="ranking">Ranking</button></li>
+            <li><button type="button" data-go="konto">Konto</button></li>
+            <li data-superadmin>
+              <button type="button" data-go="admini">Administratorzy</button>
+            </li>
+            <li data-superadmin>
+              <button type="button" data-go="ustawienia">Ustawienia gry</button>
+            </li>
+          </ul>
+        </nav>
+        <main id="tresc" tabindex="-1">
+          <div class="screen" data-s="pulpit">
+            <h1 class="page">Pulpit</h1>
+            <p>Witaj, <span data-who>anna</span>.</p>
+            <h2 class="h6">Stan serwera</h2>
+            <div class="alert success" role="status">
+              Serwer działa. Wersja API: <strong>0.14.2</strong>
+            </div>
+          </div>
+          <div class="screen" data-s="sytuacje">
+            <h1 class="page">Sytuacje</h1>
+            <p>
+              Sytuacja to zdarzenie, przed którym gracz wybiera jedną z dwóch
+              albo trzech możliwości. Wypada tylko, gdy jest włączona, a
+              odklejka, tydzień i statusy gracza pasują do jej warunków.
+              Sytuacji się nie usuwa, tylko ukrywa: ukryta nie wypada, a
+              dziennik kariery nadal ją pamięta.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained" data-go="formularz">
+                Dodaj sytuację
+              </button>
+            </div>
+            <section class="stack" aria-labelledby="pokrycie-h">
+              <h2 class="h6" id="pokrycie-h">Pokrycie treści</h2>
+              <p class="small">
+                Wypadają: 10. Z wymaganym statusem: 2. Wyłączone: 1. Ukryte: 1.
+              </p>
+              <div class="alert info" role="status">
+                Nie ma luk, ale w 42 polach jest mniej niż 5 sytuacji.
+              </div>
+              <div class="row">
+                <button
+                  type="button"
+                  class="btn outlined"
+                  data-coverage
+                  aria-expanded="false"
+                  aria-controls="pokrycie-tabela"
+                >
+                  Pokaż tabelę pokrycia
+                </button>
+              </div>
+              <div id="pokrycie-tabela" hidden>
+                <div class="paper">
+                  <table class="small" aria-label="Pokrycie odklejki i tygodni">
+                    <caption>
+                      W każdym polu: najmniej sytuacji, z których można losować
+                      w jakimkolwiek punkcie tego przedziału odklejki (wiersze)
+                      i tygodni (kolumny). „Mało” to mniej niż 5.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Odklejka</th>
+                        <th scope="col">Tydzień 1–4</th>
+                        <th scope="col">Tydzień 5–12</th>
+                        <th scope="col">Tydzień 13–26</th>
+                        <th scope="col">Tydzień 27–52</th>
+                        <th scope="col">Tydzień 53 i dalej</th>
+                        <th scope="col">Razem w przedziale</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>0–9</td>
+                        <td>5</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>5</td>
+                      </tr>
+                      <tr>
+                        <td>10–19</td>
+                        <td>5</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>6</td>
+                      </tr>
+                      <tr>
+                        <td>20–29</td>
+                        <td>5</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>7</td>
+                      </tr>
+                      <tr>
+                        <td>30–39</td>
+                        <td>5</td>
+                        <td>5</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>8</td>
+                      </tr>
+                      <tr>
+                        <td>40–49</td>
+                        <td>5</td>
+                        <td>5</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>7</td>
+                      </tr>
+                      <tr>
+                        <td>50–59</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>8</td>
+                      </tr>
+                      <tr>
+                        <td>60–69</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>7</td>
+                      </tr>
+                      <tr>
+                        <td>70–79</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td>5</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>6</td>
+                      </tr>
+                      <tr>
+                        <td>80–89</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>6</td>
+                      </tr>
+                      <tr>
+                        <td>90–100</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">4 (mało)</td>
+                        <td class="low">3 (mało)</td>
+                        <td class="low">2 (mało)</td>
+                        <td>5</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+            <fieldset class="group">
+              <legend>Filtry listy</legend>
+              <div class="row">
+                <div style="width: 180px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Włączenie</span><span>Wszystkie</span
+                      ><span class="arrow"></span>
+                    </div>
+                  </div>
+                </div>
+                <div style="width: 220px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Wymagany status</span
+                      ><span>Wszystkie</span><span class="arrow"></span>
+                    </div>
+                  </div>
+                </div>
+                <div style="width: 260px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Odklejka gracza</span
+                      ><span class="ph">Odklejka gracza</span>
+                    </div>
+                    <span class="help"
+                      >Pokaż sytuacje, które wypadną przy tej odklejce.</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj sytuacji po tytule</span
+                  ><span class="ph">Szukaj sytuacji po tytule</span>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <span class="check"
+                ><span class="switch"></span>Pokaż ukryte (1)</span
+              >
+            </div>
+            <p class="small">Razem: 13</p>
+            <div class="paper">
+              <table aria-label="Sytuacje">
+                <thead>
+                  <tr>
+                    <th scope="col">Tytuł</th>
+                    <th scope="col">Odklejka</th>
+                    <th scope="col">Tygodnie</th>
+                    <th scope="col">Wymagany status</th>
+                    <th scope="col">Priorytet</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Stan</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Hejter w czacie</td>
+                    <td>10 do 60</td>
+                    <td>3 do 10</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Sponsor chce wywiad</td>
+                    <td>0 do 100</td>
+                    <td>Każdy</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Donate za 5 zł z wulgarnym opisem</td>
+                    <td>30 do 100</td>
+                    <td>1 do 20</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kolega prosi o polecankę</td>
+                    <td>0 do 40</td>
+                    <td>5 do 52</td>
+                    <td>Znajomy z branży</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Awaria internetu w trakcie live’a</td>
+                    <td>0 do 100</td>
+                    <td>Każdy</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Rajd od większego streamera</td>
+                    <td>20 do 80</td>
+                    <td>10 do 52</td>
+                    <td>Brak</td>
+                    <td>Tak</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Wypalenie przed kamerą</td>
+                    <td>70 do 100</td>
+                    <td>8 do 52</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Konkurs na najgłupszy ban</td>
+                    <td>0 do 50</td>
+                    <td>1 do 12</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kontrola skarbówki</td>
+                    <td>0 do 100</td>
+                    <td>30 do 52</td>
+                    <td>Kontrola skarbowa</td>
+                    <td>Tak</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Ktoś zmienił ci napisy w klipie</td>
+                    <td>40 do 100</td>
+                    <td>Każdy</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Prośba o autograf od fana</td>
+                    <td>0 do 30</td>
+                    <td>1 do 6</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Mama pyta, czy to już praca</td>
+                    <td>0 do 60</td>
+                    <td>1 do 8</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>anna</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Gorąca dyskusja o PGE</td>
+                    <td>50 do 100</td>
+                    <td>12 do 40</td>
+                    <td>Brak</td>
+                    <td>Nie</td>
+                    <td>bartek</td>
+                    <td>Widoczna</td>
+                    <td class="actions">
+                      <div class="nowrap">
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Edytuj
+                        </button>
+                        <button
+                          type="button"
+                          class="btn sm"
+                          data-go="formularz"
+                        >
+                          Duplikuj
+                        </button>
+                      </div>
+                      <div class="nowrap">
+                        <span class="check"
+                          ><span class="switch on"></span>Włączona</span
+                        >
+                        <button type="button" class="btn sm error">
+                          Ukryj
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="frazy">
+            <h1 class="page">Frazy do ksywek</h1>
+            <p>
+              Ksywka to początek i koniec połączone podkreślnikiem, czasem z
+              liczbą. Z tych samych fraz powstają postacie z tekstów i widzowie
+              na czacie. Lista musi mieć co najmniej jeden początek i jeden
+              koniec.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained">Dodaj frazę</button>
+            </div>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj frazy</span
+                  ><span class="ph">Szukaj frazy</span>
+                </div>
+              </div>
+            </div>
+            <p class="small">Razem: 7</p>
+            <div class="paper">
+              <table class="small" aria-label="Frazy do ksywek">
+                <thead>
+                  <tr>
+                    <th scope="col">Fraza</th>
+                    <th scope="col">Rodzaj</th>
+                    <th scope="col">Uwagi</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Szalony</td>
+                    <td>Początek ksywki</td>
+                    <td></td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Wesoły</td>
+                    <td>Początek ksywki</td>
+                    <td></td>
+                    <td>bartek</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Sprytny</td>
+                    <td>Początek ksywki</td>
+                    <td></td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kabanos</td>
+                    <td>Koniec ksywki</td>
+                    <td></td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Frytka</td>
+                    <td>Koniec ksywki</td>
+                    <td></td>
+                    <td>bartek</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kebab</td>
+                    <td>Koniec ksywki</td>
+                    <td></td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Cwany</td>
+                    <td>Początek ksywki</td>
+                    <td>Uwaga: zawiera zakazane słowo (cwel)</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="czat">
+            <h1 class="page">Wiadomości czatu</h1>
+            <p>
+              Widzowie na czacie streama. Czat to dekoracja: nie wpływa na grę.
+              Gra losuje wiadomości z zakresem odklejki, w który wpada gracz.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained">
+                Dodaj wiadomość
+              </button>
+            </div>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj wiadomości</span
+                  ><span class="ph">Szukaj wiadomości</span>
+                </div>
+              </div>
+            </div>
+            <p class="small">Razem: 5</p>
+            <div class="paper">
+              <table class="small" aria-label="Wiadomości czatu">
+                <thead>
+                  <tr>
+                    <th scope="col">Wiadomość</th>
+                    <th scope="col">Odklejka</th>
+                    <th scope="col">Moment</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Dawaj, dasz radę!</td>
+                    <td>0 do 100</td>
+                    <td>Po sukcesie (także krytycznym)</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>xD xD xD</td>
+                    <td>0 do 100</td>
+                    <td>Dowolny moment</td>
+                    <td>bartek</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>to już nie jest śmieszne</td>
+                    <td>60 do 100</td>
+                    <td>Po porażce (także krytycznej)</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>LEGENDA!!! 🔥</td>
+                    <td>0 do 100</td>
+                    <td>Po wyniku krytycznym</td>
+                    <td>bartek</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>ten streamer się chyba odkleja…</td>
+                    <td>70 do 100</td>
+                    <td>Dowolny moment</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="statusy">
+            <h1 class="page">Statusy</h1>
+            <p>
+              Status gracz zdobywa w trakcie kariery i ma go do jej końca. Może
+              dawać efekty co tydzień: kasę albo zmianę wzrostu subów. Statusu
+              się nie usuwa, tylko ukrywa: kariery, które go mają, działają
+              dalej.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained">Dodaj status</button>
+            </div>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj statusu</span
+                  ><span class="ph">Szukaj statusu</span>
+                </div>
+              </div>
+            </div>
+            <div class="row">
+              <span class="check"
+                ><span class="switch"></span>Pokaż ukryte (1)</span
+              >
+            </div>
+            <p class="small">Razem: 3</p>
+            <div class="paper">
+              <table class="small" aria-label="Statusy">
+                <thead>
+                  <tr>
+                    <th scope="col">Nazwa</th>
+                    <th scope="col">Efekty tygodniowe</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Stan</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Znajomy z branży</td>
+                    <td>wzrost subów +5% co tydzień</td>
+                    <td>anna</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kontrola skarbowa</td>
+                    <td>−150 zł co tydzień</td>
+                    <td>anna</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Moderator czatu</td>
+                    <td>wzrost subów +10% co tydzień</td>
+                    <td>anna</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="sponsorzy">
+            <h1 class="page">Sponsorzy</h1>
+            <p>
+              Sponsor składa graczowi ofertę w tygodniu sponsorskim, jeśli jego
+              odklejka mieści się w zakresie sponsora. Umowa daje efekty od razu
+              i co tydzień. Sponsora się nie usuwa, tylko ukrywa: ukryty nie
+              składa już ofert.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained">
+                Dodaj sponsora
+              </button>
+            </div>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj sponsora</span
+                  ><span class="ph">Szukaj sponsora</span>
+                </div>
+              </div>
+            </div>
+            <p class="small">Razem: 3</p>
+            <div class="paper">
+              <table class="small" aria-label="Sponsorzy">
+                <thead>
+                  <tr>
+                    <th scope="col">Nazwa</th>
+                    <th scope="col">Odklejka</th>
+                    <th scope="col">Efekty</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Stan</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Energetyk Byk</td>
+                    <td>0 do 70</td>
+                    <td>kasa +1500 zł, +500 zł co tydzień</td>
+                    <td>anna</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kebab u Mietka</td>
+                    <td>0 do 100</td>
+                    <td>+300 zł co tydzień</td>
+                    <td>bartek</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Kasyno Fortuna</td>
+                    <td>40 do 100</td>
+                    <td>kasa +4000 zł, odklejka +15</td>
+                    <td>anna</td>
+                    <td>Aktywny</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Ukryj</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="slowa">
+            <h1 class="page">Zakazane słowa</h1>
+            <p>
+              Słowa, które tryb przyjazny dla streamera zasłania gwiazdkami w
+              każdym tekście gry. Fraza ksywki z takim słowem w środku też
+              zostanie zasłonięta.
+            </p>
+            <div class="row">
+              <button type="button" class="btn contained">Dodaj słowo</button>
+            </div>
+            <div style="max-width: 360px">
+              <div class="tf compact">
+                <div class="box">
+                  <span class="lbl">Szukaj słowa</span
+                  ><span class="ph">Szukaj słowa</span>
+                </div>
+              </div>
+            </div>
+            <p class="small">Razem: 3</p>
+            <div class="paper">
+              <table class="small" aria-label="Zakazane słowa">
+                <thead>
+                  <tr>
+                    <th scope="col">Słowo</th>
+                    <th scope="col">Odmiany</th>
+                    <th scope="col">Zmienił</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>cwel</td>
+                    <td>Nie, tylko to słowo</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>kurw</td>
+                    <td>Tak, z odmianami</td>
+                    <td>anna</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>pedał</td>
+                    <td>Nie, tylko to słowo</td>
+                    <td>bartek</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="formularz">
+                        Edytuj
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="zmienne">
+            <h1 class="page">Zmienne w tekstach</h1>
+            <p>
+              Zmienne wstawia się z listy „Zmienna” obok pola tekstu, nie
+              wpisuje ich ręcznie. Gra zamienia je na dane gracza i wylosowane
+              postaci. Ta sama postać poboczna występuje w tekście sytuacji, jej
+              wyborach i wynikach.
+            </p>
+            <div class="paper">
+              <table class="small" aria-label="Zmienne w tekstach">
+                <thead>
+                  <tr>
+                    <th scope="col">Zmienna</th>
+                    <th scope="col">Co wstawia</th>
+                    <th scope="col">Przykład</th>
+                    <th scope="col">Gdzie działa</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="mono small">{{gracz}}</span></td>
+                    <td>
+                      <strong>Ksywka gracza.</strong> Ksywka gracza, taka jak
+                      wpisał ją na początku kariery.
+                    </td>
+                    <td>
+                      <div class="mono small">Cześć, {{gracz}}!</div>
+                      <div class="small">
+                        Gracz zobaczy: Cześć, Szalony_Kabanos!
+                      </div>
+                    </td>
+                    <td>Wszędzie, także w wiadomościach czatu.</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="mono small"
+                        >{{gracz:forma męska|forma żeńska}}</span
+                      >
+                    </td>
+                    <td>
+                      <strong>Forma zależna od płci gracza.</strong> Jedna z
+                      dwóch form, zależnie od płci gracza. Którakolwiek może być
+                      pusta, np. „Zrobił{{gracz:|a}}”.
+                    </td>
+                    <td>
+                      <div class="mono small">Był{{gracz:eś|aś}} tam.</div>
+                      <div class="small">
+                        Gracz: Byłeś tam. graczka: Byłaś tam.
+                      </div>
+                    </td>
+                    <td>
+                      Teksty i wybory sytuacji, wyniki, opisy statusów i
+                      sponsorów. Nie w czacie.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span class="mono small">{{nazwa}}</span></td>
+                    <td>
+                      <strong>Postać poboczna.</strong> Wylosowana ksywka
+                      postaci pobocznej. Ta sama w tekście sytuacji, wyborach i
+                      wynikach: nigdy ksywka gracza.
+                    </td>
+                    <td>
+                      <div class="mono small">
+                        Streamer {{nazwa}} wyzywa cię na pojedynek.
+                      </div>
+                      <div class="small">
+                        Gracz zobaczy: Streamer Wąsaty_Dzik77 wyzywa cię na
+                        pojedynek.
+                      </div>
+                    </td>
+                    <td>
+                      Teksty i wybory sytuacji, wyniki, opisy statusów i
+                      sponsorów. Nie w czacie.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span class="mono small">{{nazwa2}}</span></td>
+                    <td>
+                      <strong>Druga postać poboczna.</strong> Kolejna ksywka,
+                      inna niż pozostałe w tej sytuacji.
+                    </td>
+                    <td>
+                      <div class="mono small">
+                        {{nazwa}} przegrywa. {{nazwa2}} się śmieje.
+                      </div>
+                      <div class="small">
+                        Gracz zobaczy: Wąsaty_Dzik77 przegrywa. KrolowaLodu się
+                        śmieje.
+                      </div>
+                    </td>
+                    <td>
+                      Teksty i wybory sytuacji, wyniki, opisy statusów i
+                      sponsorów. Nie w czacie.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><span class="mono small">{{nazwa3}}</span></td>
+                    <td>
+                      <strong>Trzecia postać poboczna.</strong> Trzecia ksywka,
+                      inna niż pozostałe w tej sytuacji.
+                    </td>
+                    <td>
+                      <div class="mono small">{{nazwa3}} dzwoni.</div>
+                      <div class="small">
+                        Gracz zobaczy: xXDarkPierogXx dzwoni.
+                      </div>
+                    </td>
+                    <td>
+                      Teksty i wybory sytuacji, wyniki, opisy statusów i
+                      sponsorów. Nie w czacie.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="small muted">
+              Nazwy, tytuły i notatki o źródle nie przyjmują zmiennych.
+            </p>
+          </div>
+          <div class="screen" data-s="ranking">
+            <h1 class="page">Ranking</h1>
+            <div class="row" style="align-items: flex-start">
+              <div style="width: 250px">
+                <div class="tf compact">
+                  <div class="box">
+                    <span class="lbl">Tabela</span
+                    ><span>Aktualna, wersja ustawień 3</span
+                    ><span class="arrow"></span>
+                  </div>
+                </div>
+              </div>
+              <div style="width: 220px">
+                <div class="tf compact">
+                  <div class="box">
+                    <span class="lbl">Szukaj nicku</span
+                    ><span class="ph">Szukaj nicku</span>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="btn outlined">Szukaj</button>
+              <div style="width: 150px">
+                <div class="tf compact">
+                  <div class="box">
+                    <span class="lbl">Stan</span><span>Wszystkie</span
+                    ><span class="arrow"></span>
+                  </div>
+                </div>
+              </div>
+              <div style="width: 170px">
+                <div class="tf compact">
+                  <div class="box">
+                    <span class="lbl">Kolejność</span><span>Według miejsca</span
+                    ><span class="arrow"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="small">Razem: 5. Strona 1 z 1.</p>
+            <div class="paper">
+              <table class="small" aria-label="Wpisy rankingu">
+                <thead>
+                  <tr>
+                    <th scope="col">Miejsce</th>
+                    <th scope="col">Streamer</th>
+                    <th scope="col">Wynik</th>
+                    <th scope="col">Punkt startu</th>
+                    <th scope="col">Tygodnie</th>
+                    <th scope="col">Koniec</th>
+                    <th scope="col">Zapisany</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1</td>
+                    <td>Szalony_Kabanos</td>
+                    <td>194 200</td>
+                    <td>Laptop w pokoju u rodziców</td>
+                    <td>52</td>
+                    <td>ukończona</td>
+                    <td>1.12.2026, 11:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="wpis">
+                        Szczegóły
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <td>KrólKebaba</td>
+                    <td>72 300</td>
+                    <td>Odłożone z magazynu</td>
+                    <td>52</td>
+                    <td>ukończona</td>
+                    <td>1.12.2026, 11:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="wpis">
+                        Szczegóły
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <td>Wesoły_Frytka</td>
+                    <td>24 900</td>
+                    <td>Odłożone z magazynu</td>
+                    <td>31</td>
+                    <td>bankructwo</td>
+                    <td>1.12.2026, 11:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="wpis">
+                        Szczegóły
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <td>
+                      Cwany_Kebab <span class="chip">zakazane słowo</span>
+                    </td>
+                    <td>25 200</td>
+                    <td>Laptop w pokoju u rodziców</td>
+                    <td>18</td>
+                    <td></td>
+                    <td>1.12.2026, 11:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="wpis">
+                        Szczegóły
+                      </button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>usunięty przez anna, 2.12.2026, 09:30</td>
+                    <td>Oszust77</td>
+                    <td>99 999</td>
+                    <td>Odłożone z magazynu</td>
+                    <td>52</td>
+                    <td>ukończona</td>
+                    <td>1.12.2026, 11:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm" data-go="wpis">
+                        Szczegóły
+                      </button>
+                      <button type="button" class="btn sm">Przywróć</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button type="button" class="btn" disabled>
+                Poprzednia strona</button
+              ><button type="button" class="btn" disabled>
+                Następna strona
+              </button>
+            </div>
+          </div>
+          <div class="screen" data-s="wpis">
+            <div>
+              <button type="button" class="btn sm" data-go="ranking">
+                Wróć do listy
+              </button>
+            </div>
+            <h1 class="page">Wpis: Szalony_Kabanos</h1>
+            <p class="small">
+              Miejsce 1 w tabeli wersji ustawień 3. Zapisany 1.12.2026, 11:00,
+              ukończona, przeżyte tygodnie: 52.
+            </p>
+            <div>
+              <button type="button" class="btn outlined error">
+                Usuń wpis
+              </button>
+            </div>
+            <h2 class="h6">Wynik</h2>
+            <div class="paper">
+              <table class="small" aria-label="Wynik wpisu">
+                <thead>
+                  <tr>
+                    <th scope="col">Składnik</th>
+                    <th scope="col">Wartość</th>
+                    <th scope="col">Waga</th>
+                    <th scope="col">Punkty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Subskrypcje</td>
+                    <td>8200</td>
+                    <td>10</td>
+                    <td>82 000</td>
+                  </tr>
+                  <tr>
+                    <td>Kasa (zł)</td>
+                    <td>6400</td>
+                    <td>1</td>
+                    <td>6400</td>
+                  </tr>
+                  <tr>
+                    <td>Poziomy sprzętu ponad pierwszy</td>
+                    <td>7</td>
+                    <td>500</td>
+                    <td>3500</td>
+                  </tr>
+                  <tr>
+                    <td>Przeżyte tygodnie</td>
+                    <td>52</td>
+                    <td>100</td>
+                    <td>5200</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Suma punktów</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td>97 100</td>
+                  </tr>
+                  <tr>
+                    <td>Mnożnik punktu startu</td>
+                    <td></td>
+                    <td></td>
+                    <td>200%</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Wynik</strong></td>
+                    <td></td>
+                    <td></td>
+                    <td><strong>194 200</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h2 class="h6">Kariera</h2>
+            <dl class="stack8 small" style="margin: 0" aria-label="Kariera">
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Streamer</dt>
+                <dd class="muted" style="margin: 0">Szalony_Kabanos</dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Punkt startu</dt>
+                <dd class="muted" style="margin: 0">
+                  Laptop w pokoju u rodziców
+                </dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Wersja ustawień</dt>
+                <dd class="muted" style="margin: 0">3</dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Koniec</dt>
+                <dd class="muted" style="margin: 0">
+                  ukończona, tydzień 52 z 52
+                </dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Stan na końcu</dt>
+                <dd class="muted" style="margin: 0">
+                  kasa 6400 zł, suby 8200, odklejka 35, mikrofon 3, kamera 2,
+                  komputer 4, monitor 2
+                </dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Statusy</dt>
+                <dd class="muted" style="margin: 0">
+                  Moderator czatu (wzrost subów +10% co tydzień do końca
+                  kariery)
+                </dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Sponsor</dt>
+                <dd class="muted" style="margin: 0">
+                  Energetyk Byk, zostało 2 tyg.
+                </dd>
+              </div>
+              <div>
+                <dt style="color: rgba(0, 0, 0, 0.87)">Tekst zakończenia</dt>
+                <dd class="muted" style="margin: 0">
+                  Dotrwałeś do końca kariery.
+                </dd>
+              </div>
+            </dl>
+            <h2 class="h6">Co robił gracz</h2>
+            <ol
+              class="stack8"
+              style="margin: 0; padding: 0; list-style: none"
+              aria-label="Przebieg kariery"
+            >
+              <li class="paper outlined small">
+                <div class="stack8">
+                  <strong>Tydzień 1, zdarzenie</strong>
+                  <span>Wybór 1: „Banuję go” w sytuacji „Hejter w czacie”</span>
+                  <span
+                    >rzut 15 − 1 = 14 przeciw 12: sukces (Obsługa czatu,
+                    monitor), koszt 50 zł</span
+                  >
+                  <span>Czat bije brawo.</span>
+                  <span class="muted"
+                    >Skutki: +20 subów, status „Moderator czatu”, −100 zł co
+                    tydzień przez 3 tygodnie</span
+                  >
+                  <span class="muted"
+                    >Przed: kasa 1500 zł, suby 4200, odklejka 35, mikrofon 2,
+                    kamera 1, komputer 3, monitor 1. Po: kasa 1500 zł, suby
+                    4220, odklejka 35, mikrofon 2, kamera 1, komputer 3, monitor
+                    1.</span
+                  >
+                  <span class="muted">Czat: Sebix: GG</span>
+                  <span class="muted">1.12.2026, 10:00</span>
+                </div>
+              </li>
+              <li class="paper outlined small">
+                <div class="stack8">
+                  <strong>Tydzień 4, sponsor</strong
+                  ><span>Sponsor „Energetyk Byk”: przyjęta oferta</span
+                  ><span class="muted">1.12.2026, 10:30</span>
+                </div>
+              </li>
+              <li class="paper outlined small">
+                <div class="stack8">
+                  <strong>Tydzień 5, zakup</strong
+                  ><span>Zakup: komputer na poziom 3 za 4000 zł</span
+                  ><span class="muted">1.12.2026, 10:40</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+          <div class="screen" data-s="konto">
+            <h1 class="page">Konto</h1>
+            <p>
+              Zalogowano jako <strong data-who-login>anna</strong> (<span
+                data-who-role
+                >superadmin</span
+              >).
+            </p>
+            <h2 class="h6">Zmiana hasła</h2>
+            <div class="stack" style="max-width: 360px">
+              <div class="tf">
+                <div class="box">
+                  <span class="lbl">Obecne hasło</span
+                  ><span class="ph">Obecne hasło *</span>
+                </div>
+              </div>
+              <div class="tf">
+                <div class="box">
+                  <span class="lbl">Nowe hasło</span
+                  ><span class="ph">Nowe hasło *</span>
+                </div>
+                <span class="help">Co najmniej 12 znaków.</span>
+              </div>
+              <div class="tf">
+                <div class="box">
+                  <span class="lbl">Powtórz nowe hasło</span
+                  ><span class="ph">Powtórz nowe hasło *</span>
+                </div>
+              </div>
+              <div>
+                <button type="button" class="btn contained">Zmień hasło</button>
+              </div>
+            </div>
+          </div>
+          <div class="screen" data-s="admini">
+            <h1 class="page">Administratorzy</h1>
+            <div class="row">
+              <button type="button" class="btn contained">Nowe konto</button>
+            </div>
+            <div class="paper">
+              <table class="small" aria-label="Konta administratorów">
+                <thead>
+                  <tr>
+                    <th scope="col">Login</th>
+                    <th scope="col">Rola</th>
+                    <th scope="col">Stan</th>
+                    <th scope="col">Utworzone</th>
+                    <th scope="col">Akcje</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>anna</td>
+                    <td>superadmin</td>
+                    <td>aktywne</td>
+                    <td>1.11.2026, 10:00</td>
+                    <td class="actions"></td>
+                  </tr>
+                  <tr>
+                    <td>bartek</td>
+                    <td>administrator</td>
+                    <td>aktywne</td>
+                    <td>10.11.2026, 10:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm">Nowe hasło</button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>celina</td>
+                    <td>administrator</td>
+                    <td>czeka na zmianę hasła</td>
+                    <td>12.12.2026, 10:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm">Nowe hasło</button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>darek</td>
+                    <td>administrator</td>
+                    <td>zablokowane do 15.12.2026, 13:00</td>
+                    <td>20.11.2026, 10:00</td>
+                    <td class="actions">
+                      <button type="button" class="btn sm">Nowe hasło</button>
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="screen" data-s="ustawienia">
+            <h1 class="page">Ustawienia gry</h1>
+            <section class="stack" aria-labelledby="rozgrywka-h">
+              <h2 class="h6" id="rozgrywka-h">Rozgrywka</h2>
+              <p>
+                Każda zmiana tych ustawień zapisuje się jako nowa wersja. Wersji
+                nie można edytować ani usuwać; starszą przywraca się, zapisując
+                jej ustawienia jeszcze raz.
+              </p>
+              <p class="small">
+                Bieżąca wersja: <strong>3</strong>, zapisana przez anna.
+              </p>
+              <h3 class="h6">Ustawienia rozgrywki</h3>
+              <fieldset class="group">
+                <legend class="sub">Przebieg kariery</legend>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Długość kariery, tygodnie *</span
+                      ><span>52</span>
+                    </div>
+                    <span class="help">Ile tygodni trwa kariera.</span>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Szansa na dodatkową sytuację, % *</span
+                      ><span>25</span>
+                    </div>
+                    <span class="help"
+                      >Szansa, że w tygodniu będzie jedna sytuacja więcej.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Odklejka na starcie *</span
+                      ><span>50</span>
+                    </div>
+                    <span class="help"
+                      >Taka sama dla każdego punktu startu.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Pieniądze</legend>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Limit bankructwa, zł *</span
+                      ><span>-1000</span>
+                    </div>
+                    <span class="help"
+                      >Kariera kończy się, gdy kasa spadnie poniżej tej kwoty.
+                      Nie może być wyższy niż pieniądze któregokolwiek punktu
+                      startu.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Przychód z jednej subskrypcji, zł *</span
+                      ><span>2</span>
+                    </div>
+                    <span class="help">Liczony co tydzień.</span>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Koszty życia, zł *</span
+                      ><span>200</span>
+                    </div>
+                    <span class="help">Odejmowane co tydzień.</span>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Wzrost subskrypcji</legend>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Bazowy wzrost subów, % tygodniowo *</span
+                      ><span>2</span>
+                    </div>
+                    <span class="help"
+                      >Procent subskrypcji, który dochodzi co tydzień.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Bazowy wzrost subów, co najmniej *</span
+                      ><span>2</span>
+                    </div>
+                    <span class="help"
+                      >Tyle subów dochodzi co tydzień, nawet gdy procent da
+                      mniej.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Sponsorzy i statusy</legend>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Szansa na ofertę sponsora, % *</span
+                      ><span>75</span>
+                    </div>
+                    <span class="help"
+                      >W tygodniu, w którym sponsor może się pojawić.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Sponsor co ile tygodni *</span
+                      ><span>4</span>
+                    </div>
+                    <span class="help"
+                      >Oferta może pojawić się w tygodniach, które są
+                      wielokrotnością tej liczby.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Czas umowy ze sponsorem, tygodnie *</span
+                      ><span>4</span>
+                    </div>
+                    <span class="help"
+                      >Tyle trwa przyjęty sponsor i jego cotygodniowe
+                      efekty.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Ponowna oferta statusu po, tygodnie *</span
+                      ><span>8</span>
+                    </div>
+                    <span class="help"
+                      >Po tylu tygodniach wraca sytuacja z odrzuconą lub
+                      nieudaną ofertą statusu.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Sprzęt</legend>
+                <p class="small" style="margin-bottom: 8px">
+                  Te same poziomy, ceny i modyfikatory rzutu dla mikrofonu,
+                  kamery, komputera i monitora.
+                </p>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Najwyższy poziom sprzętu *</span
+                      ><span>5</span>
+                    </div>
+                    <span class="help"
+                      >Każdy z czterech przedmiotów ma poziomy od 1 do
+                      tego.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Cena poziomu 2, zł *</span
+                      ><span>500</span>
+                    </div>
+                    <span class="help"
+                      >Ile kosztuje kupno tego poziomu z poprzedniego.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Cena poziomu 3, zł *</span
+                      ><span>1500</span>
+                    </div>
+                    <span class="help"
+                      >Ile kosztuje kupno tego poziomu z poprzedniego.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Cena poziomu 4, zł *</span
+                      ><span>4000</span>
+                    </div>
+                    <span class="help"
+                      >Ile kosztuje kupno tego poziomu z poprzedniego.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Cena poziomu 5, zł *</span
+                      ><span>10000</span>
+                    </div>
+                    <span class="help"
+                      >Ile kosztuje kupno tego poziomu z poprzedniego.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Modyfikator rzutu na poziomie 1 *</span
+                      ><span>0</span>
+                    </div>
+                    <span class="help"
+                      >Dodawany do rzutu k20; może być ujemny.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Modyfikator rzutu na poziomie 2 *</span
+                      ><span>1</span>
+                    </div>
+                    <span class="help"
+                      >Dodawany do rzutu k20; może być ujemny.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Modyfikator rzutu na poziomie 3 *</span
+                      ><span>2</span>
+                    </div>
+                    <span class="help"
+                      >Dodawany do rzutu k20; może być ujemny.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Modyfikator rzutu na poziomie 4 *</span
+                      ><span>3</span>
+                    </div>
+                    <span class="help"
+                      >Dodawany do rzutu k20; może być ujemny.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Modyfikator rzutu na poziomie 5 *</span
+                      ><span>4</span>
+                    </div>
+                    <span class="help"
+                      >Dodawany do rzutu k20; może być ujemny.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Punkty startu</legend>
+                <p class="small" style="margin-bottom: 8px">
+                  Poziomy trudności, z których gracz wybiera. Od 1 do 10.
+                </p>
+                <div class="stack">
+                  <fieldset class="card">
+                    <legend class="sub">Punkt startu 1</legend>
+                    <div class="grid">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Identyfikator *</span
+                          ><span>easy</span>
+                        </div>
+                        <span class="help"
+                          >Małe litery, cyfry i _, od litery. Nie zmienia się w
+                          grze.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Nazwa *</span
+                          ><span>Odłożone z magazynu</span>
+                        </div>
+                        <span class="help">Widzi ją gracz, do 60 znaków.</span>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Pieniądze na starcie, zł *</span
+                          ><span>3000</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Subskrypcje na starcie *</span
+                          ><span>600</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Mnożnik wyniku, % *</span
+                          ><span>100</span>
+                        </div>
+                        <span class="help">100 to ×1, 140 to ×1,4.</span>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Mikrofon, poziom na starcie *</span
+                          ><span>2</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Kamera, poziom na starcie *</span
+                          ><span>2</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Komputer, poziom na starcie *</span
+                          ><span>2</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Monitor, poziom na starcie *</span
+                          ><span>2</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="margin-top: 8px">
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </div>
+                  </fieldset>
+                  <fieldset class="card">
+                    <legend class="sub">Punkt startu 2</legend>
+                    <div class="grid">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Identyfikator *</span
+                          ><span>hard</span>
+                        </div>
+                        <span class="help"
+                          >Małe litery, cyfry i _, od litery. Nie zmienia się w
+                          grze.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Nazwa *</span
+                          ><span>Laptop w pokoju u rodziców</span>
+                        </div>
+                        <span class="help">Widzi ją gracz, do 60 znaków.</span>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Pieniądze na starcie, zł *</span
+                          ><span>500</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Subskrypcje na starcie *</span
+                          ><span>50</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Mnożnik wyniku, % *</span
+                          ><span>200</span>
+                        </div>
+                        <span class="help">100 to ×1, 140 to ×1,4.</span>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Mikrofon, poziom na starcie *</span
+                          ><span>1</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Kamera, poziom na starcie *</span
+                          ><span>1</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Komputer, poziom na starcie *</span
+                          ><span>1</span>
+                        </div>
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Monitor, poziom na starcie *</span
+                          ><span>1</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="margin-top: 8px">
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </div>
+                  </fieldset>
+                  <div>
+                    <button type="button" class="btn outlined">
+                      Dodaj punkt startu
+                    </button>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Punkty do wyniku</legend>
+                <p class="small" style="margin-bottom: 8px">
+                  Wynik to suma punktów za suby, kasę (gdy jest na plusie),
+                  sprzęt i tygodnie, razy mnożnik punktu startu.
+                </p>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Punkty za subskrypcję *</span
+                      ><span>10</span>
+                    </div>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Punkty za złotówkę kasy *</span
+                      ><span>1</span>
+                    </div>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Punkty za poziom sprzętu ponad pierwszy *</span
+                      ><span>500</span>
+                    </div>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Punkty za przeżyty tydzień *</span
+                      ><span>100</span>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+              <p class="small">
+                Zapis tworzy nową wersję i nowa tabela rankingu zaczyna się od
+                zera. Kariery w toku grają dalej na swojej wersji.
+              </p>
+              <div>
+                <button type="button" class="btn contained">
+                  Zapisz jako nową wersję
+                </button>
+              </div>
+              <h3 class="h6">Wersje</h3>
+              <div class="paper">
+                <table class="small" aria-label="Wersje ustawień">
+                  <thead>
+                    <tr>
+                      <th scope="col">Wersja</th>
+                      <th scope="col">Zapisał</th>
+                      <th scope="col">Kiedy</th>
+                      <th scope="col">Akcje</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>3 (bieżąca)</td>
+                      <td>anna</td>
+                      <td>12.12.2026, 11:00</td>
+                      <td class="actions"></td>
+                    </tr>
+                    <tr>
+                      <td>2</td>
+                      <td>bartek</td>
+                      <td>12.12.2026, 11:00</td>
+                      <td class="actions">
+                        <button type="button" class="btn sm">
+                          Wczytaj do formularza
+                        </button>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>1</td>
+                      <td>system</td>
+                      <td>12.12.2026, 11:00</td>
+                      <td class="actions">
+                        <button type="button" class="btn sm">
+                          Wczytaj do formularza
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <section class="stack" aria-labelledby="inne-h">
+              <h2 class="h6" id="inne-h">Pozostałe ustawienia</h2>
+              <p class="small">Ostatnia zmiana: 12.12.2026, 11:00, anna.</p>
+              <fieldset class="group">
+                <legend class="sub">Link do wsparcia</legend>
+                <div style="max-width: 420px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Adres linku</span
+                      ><span>https://example.com/wsparcie</span>
+                    </div>
+                    <span class="help"
+                      >Pokazywany w grze jako link, np. do Buy Me a Coffee.
+                      Tylko https://. Puste pole chowa link.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Ranking i ksywki</legend>
+                <p class="small" style="margin-bottom: 8px">
+                  Limity ksywek muszą pasować do fraz w „Frazach do ksywek”; to
+                  sprawdza serwer.
+                </p>
+                <div class="grid">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Wpisów w tabeli rankingu *</span
+                      ><span>100</span>
+                    </div>
+                    <span class="help"
+                      >Tyle najlepszych karier widać w rankingu.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Najkrótsza ksywka, znaków *</span
+                      ><span>3</span>
+                    </div>
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Najdłuższa ksywka, znaków *</span
+                      ><span>20</span>
+                    </div>
+                    <span class="help"
+                      >Od 3 do 40. Obowiązuje od razu; zapisane ksywki
+                      zostają.</span
+                    >
+                  </div>
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl"
+                        >Porzucona kariera usuwana po, dniach *</span
+                      ><span>30</span>
+                    </div>
+                    <span class="help"
+                      >Kariery bez wpisu w rankingu, także zakończone, w których
+                      gracz nic nie zrobił przez tyle dni.</span
+                    >
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="group">
+                <legend class="sub">Progi trudności</legend>
+                <p class="small" style="margin-bottom: 8px">
+                  Gotowe progi do wyboru w edytorze sytuacji (np. łatwy 8,
+                  średni 12). Od 0 do 10.
+                </p>
+                <div class="stack">
+                  <fieldset class="card">
+                    <legend class="sub">Próg 1</legend>
+                    <div class="grid">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Identyfikator</span
+                          ><span>easy</span>
+                        </div>
+                        <span class="help"
+                          >Małe litery, cyfry i _, od litery, np.
+                          very_hard.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Nazwa</span><span>Łatwy</span>
+                        </div>
+                        <span class="help"
+                          >Widzi ją autor w edytorze, np. „Łatwy”.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Próg rzutu *</span><span>8</span>
+                        </div>
+                        <span class="help">Od 1 do 30.</span>
+                      </div>
+                    </div>
+                    <div style="margin-top: 8px">
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </div>
+                  </fieldset>
+                  <fieldset class="card">
+                    <legend class="sub">Próg 2</legend>
+                    <div class="grid">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Identyfikator</span
+                          ><span>medium</span>
+                        </div>
+                        <span class="help"
+                          >Małe litery, cyfry i _, od litery, np.
+                          very_hard.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Nazwa</span><span>Średni</span>
+                        </div>
+                        <span class="help"
+                          >Widzi ją autor w edytorze, np. „Łatwy”.</span
+                        >
+                      </div>
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Próg rzutu *</span><span>12</span>
+                        </div>
+                        <span class="help">Od 1 do 30.</span>
+                      </div>
+                    </div>
+                    <div style="margin-top: 8px">
+                      <button type="button" class="btn sm error">Usuń</button>
+                    </div>
+                  </fieldset>
+                  <div>
+                    <button type="button" class="btn outlined">
+                      Dodaj próg
+                    </button>
+                  </div>
+                </div>
+              </fieldset>
+              <p class="small">
+                Te ustawienia nie tworzą wersji i nie ruszają rankingu: zmiana
+                działa od razu.
+              </p>
+              <div>
+                <button type="button" class="btn contained">
+                  Zapisz ustawienia
+                </button>
+              </div>
+            </section>
+          </div>
+          <div class="screen" data-s="brak">
+            <h1 class="page">Brak uprawnień</h1>
+            <div class="alert warning" role="status">
+              Ten ekran jest tylko dla superadmina.
+            </div>
+          </div>
+        </main>
+      </div>
+      <div class="layer" data-layer hidden>
+        <div
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dlg-h"
+        >
+          <h2 id="dlg-h">Edycja sytuacji</h2>
+          <div class="content" data-scroll>
+            <div class="alert info" role="status">
+              W tekście sytuacji, przyciskach i wynikach można używać zmiennych:
+              {{nazwa}}, {{nazwa2}} i {{nazwa3}} (inne postacie), {{gracz}}
+              (ksywka gracza) oraz {{gracz:a|b}} (forma zależna od płci gracza,
+              np. {{gracz:zrobił|zrobiła}}).
+            </div>
+            <div class="tf">
+              <div class="box">
+                <span class="lbl">Tytuł (tylko dla autorów)</span
+                ><span>Hejter w czacie</span>
+              </div>
+              <span class="help">15/100</span>
+            </div>
+            <div class="with-btn">
+              <div class="tf">
+                <div class="box">
+                  <span class="lbl">Treść sytuacji</span
+                  ><span>{{nazwa}} pisze {{gracz}} hejt.</span>
+                </div>
+                <span class="help"
+                  >Tak zobaczy go gracz: Wąsaty_Dzik77 pisze Szalony_Kabanos
+                  hejt. (31/500)</span
+                >
+              </div>
+              <button type="button" class="btn outlined">Zmienna</button>
+            </div>
+            <div class="tf">
+              <div class="box">
+                <span class="lbl">Notatka o źródle (tylko dla autorów)</span
+                ><span>Prawdziwa afera</span>
+              </div>
+              <span class="help">15/500</span>
+            </div>
+            <div class="row">
+              <span class="check"><span class="switch on"></span>Włączona</span>
+              <span class="check"
+                ><span class="switch"></span>Priorytetowa (losowana przed
+                zwykłymi)</span
+              >
+            </div>
+            <fieldset class="group">
+              <legend>Odklejka gracza</legend>
+              <div class="row">
+                <div style="width: 210px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Odklejka gracza, od</span
+                      ><span>10</span>
+                    </div>
+                  </div>
+                </div>
+                <div style="width: 210px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Odklejka gracza, do</span
+                      ><span>60</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="small" style="margin-top: 8px">
+                Sytuacja wypada tylko graczowi, którego odklejka mieści się w
+                tym zakresie.
+              </p>
+            </fieldset>
+            <div class="row">
+              <span class="check"
+                ><span class="switch on"></span>Tylko w wybranych
+                tygodniach</span
+              >
+            </div>
+            <fieldset class="group">
+              <legend>Tygodnie</legend>
+              <div class="row">
+                <div style="width: 210px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Tygodnie, od</span><span>3</span>
+                    </div>
+                  </div>
+                </div>
+                <div style="width: 210px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Tygodnie, do</span><span>10</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="small" style="margin-top: 8px">
+                Od 1 do 520; 520 znaczy „do końca kariery”.
+              </p>
+            </fieldset>
+            <div style="max-width: 300px">
+              <div class="tf">
+                <div class="box">
+                  <span class="lbl">Wymagany status</span
+                  ><span>Znajomy z branży</span><span class="arrow"></span>
+                </div>
+                <span class="help"
+                  >Sytuacja wypada tylko graczowi, który ma ten status.</span
+                >
+              </div>
+            </div>
+            <h3 class="h6">Wybory</h3>
+            <fieldset class="card">
+              <legend class="h6">Wybór 1</legend>
+              <div class="stack">
+                <div class="with-btn">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Tekst przycisku</span
+                      ><span>Odpowiadam</span>
+                    </div>
+                    <span class="help">10/100</span>
+                  </div>
+                  <button type="button" class="btn outlined">Zmienna</button>
+                </div>
+                <div class="row" style="align-items: flex-start">
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Rodzaj wyboru</span
+                        ><span>Z rzutem k20</span><span class="arrow"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Koszt (zł)</span><span>0</span>
+                      </div>
+                      <span class="help"
+                        >Płaci się go zawsze, niezależnie od wyniku.</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div class="row" style="align-items: flex-start">
+                  <div style="width: 260px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Rodzaj sytuacji</span
+                        ><span>Rozmowa (mikrofon)</span
+                        ><span class="arrow"></span>
+                      </div>
+                      <span class="help">Sprzęt, który zmienia rzut.</span>
+                    </div>
+                  </div>
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Próg rzutu</span><span>12</span>
+                      </div>
+                      <span class="help"
+                        >Od 1 do 30: tyle trzeba wyrzucić k20 z
+                        modyfikatorem.</span
+                      >
+                    </div>
+                  </div>
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Gotowy próg</span><span></span
+                        ><span class="arrow"></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="check"
+                    ><span class="switch"></span>Wymaga odklejki w
+                    zakresie</span
+                  >
+                </div>
+                <div class="tf">
+                  <div class="box">
+                    <span class="lbl">Wymagany status</span><span></span
+                    ><span class="arrow"></span>
+                  </div>
+                  <span class="help"
+                    >Gracz musi mieć ten status, żeby wybrać tę opcję.</span
+                  >
+                </div>
+
+                <fieldset class="card">
+                  <legend>Wybór 1: krytyczna porażka</legend>
+                  <div class="stack">
+                    <div class="with-btn">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Tekst wyniku</span
+                          ><span>Totalna wtopa.</span>
+                        </div>
+                        <span class="help">14/300</span>
+                      </div>
+                      <button type="button" class="btn outlined">
+                        Zmienna
+                      </button>
+                    </div>
+                    <h4 class="sub" style="margin: 0">
+                      Efekty: Wybór 1: krytyczna porażka
+                    </h4>
+                    <div class="paper outlined">
+                      <div class="stack">
+                        <div class="tf">
+                          <div class="box">
+                            <span class="lbl">Rodzaj efektu</span
+                            ><span>Kasa co tydzień</span
+                            ><span class="arrow"></span>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div style="width: 210px">
+                            <div class="tf">
+                              <div class="box">
+                                <span class="lbl">Kwota co tydzień (zł)</span
+                                ><span>-50</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div style="width: 210px">
+                            <div class="tf">
+                              <div class="box">
+                                <span class="lbl">Liczba tygodni</span
+                                ><span>4</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <p class="small">
+                          Efekt: −50 zł co tydzień przez 4 tygodnie
+                        </p>
+                        <div>
+                          <button type="button" class="btn sm error">
+                            Usuń efekt 1
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <button type="button" class="btn outlined">
+                        Dodaj efekt
+                      </button>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="card">
+                  <legend>Wybór 1: porażka</legend>
+                  <div class="stack">
+                    <div class="with-btn">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Tekst wyniku</span
+                          ><span>Słabo.</span>
+                        </div>
+                        <span class="help">6/300</span>
+                      </div>
+                      <button type="button" class="btn outlined">
+                        Zmienna
+                      </button>
+                    </div>
+                    <h4 class="sub" style="margin: 0">
+                      Efekty: Wybór 1: porażka
+                    </h4>
+                    <p>Bez efektów wynik tylko opisuje, co się stało.</p>
+                    <div>
+                      <button type="button" class="btn outlined">
+                        Dodaj efekt
+                      </button>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="card">
+                  <legend>Wybór 1: sukces</legend>
+                  <div class="stack">
+                    <div class="with-btn">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Tekst wyniku</span
+                          ><span>Dobrze.</span>
+                        </div>
+                        <span class="help">7/300</span>
+                      </div>
+                      <button type="button" class="btn outlined">
+                        Zmienna
+                      </button>
+                    </div>
+                    <h4 class="sub" style="margin: 0">
+                      Efekty: Wybór 1: sukces
+                    </h4>
+                    <div class="paper outlined">
+                      <div class="stack">
+                        <div class="tf">
+                          <div class="box">
+                            <span class="lbl">Rodzaj efektu</span
+                            ><span>Kasa, jednorazowo</span
+                            ><span class="arrow"></span>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div style="width: 210px">
+                            <div class="tf">
+                              <div class="box">
+                                <span class="lbl">Kwota (zł)</span
+                                ><span>100</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <p class="small">Efekt: kasa +100 zł</p>
+                        <div>
+                          <button type="button" class="btn sm error">
+                            Usuń efekt 1
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <button type="button" class="btn outlined">
+                        Dodaj efekt
+                      </button>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <fieldset class="card">
+                  <legend>Wybór 1: krytyczny sukces</legend>
+                  <div class="stack">
+                    <div class="with-btn">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Tekst wyniku</span
+                          ><span>Świetnie.</span>
+                        </div>
+                        <span class="help">9/300</span>
+                      </div>
+                      <button type="button" class="btn outlined">
+                        Zmienna
+                      </button>
+                    </div>
+                    <h4 class="sub" style="margin: 0">
+                      Efekty: Wybór 1: krytyczny sukces
+                    </h4>
+                    <div class="paper outlined">
+                      <div class="stack">
+                        <div class="tf">
+                          <div class="box">
+                            <span class="lbl">Rodzaj efektu</span
+                            ><span>Nadaje status</span
+                            ><span class="arrow"></span>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div style="width: 320px">
+                            <div class="tf">
+                              <div class="box">
+                                <span class="lbl">Status</span
+                                ><span>Moderator czatu</span
+                                ><span class="arrow"></span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <p class="small">Efekt: status „Moderator czatu”</p>
+                        <div>
+                          <button type="button" class="btn sm error">
+                            Usuń efekt 1
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <button type="button" class="btn outlined">
+                        Dodaj efekt
+                      </button>
+                    </div>
+                  </div>
+                </fieldset>
+                <div>
+                  <button type="button" class="btn error">Usuń wybór 1</button>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset class="card">
+              <legend class="h6">Wybór 2</legend>
+              <div class="stack">
+                <div class="with-btn">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Tekst przycisku</span
+                      ><span>Ignoruję</span>
+                    </div>
+                    <span class="help">8/100</span>
+                  </div>
+                  <button type="button" class="btn outlined">Zmienna</button>
+                </div>
+                <div class="row" style="align-items: flex-start">
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Rodzaj wyboru</span
+                        ><span>Bez rzutu</span><span class="arrow"></span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="width: 200px">
+                    <div class="tf">
+                      <div class="box">
+                        <span class="lbl">Koszt (zł)</span><span>20</span>
+                      </div>
+                      <span class="help"
+                        >Płaci się go zawsze, niezależnie od wyniku.</span
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <span class="check"
+                    ><span class="switch on"></span>Wymaga odklejki w
+                    zakresie</span
+                  >
+                </div>
+                <fieldset class="group">
+                  <legend>Odklejka gracza</legend>
+                  <div class="row">
+                    <div style="width: 210px">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Odklejka gracza, od</span
+                          ><span>5</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style="width: 210px">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Odklejka gracza, do</span
+                          ><span>50</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="small" style="margin-top: 8px">
+                    Gracz może wybrać tę opcję tylko przy odklejce z tego
+                    zakresu.
+                  </p>
+                </fieldset>
+                <div style="max-width: 300px">
+                  <div class="tf">
+                    <div class="box">
+                      <span class="lbl">Wymagany status</span
+                      ><span>Znajomy z branży</span><span class="arrow"></span>
+                    </div>
+                    <span class="help"
+                      >Gracz musi mieć ten status, żeby wybrać tę opcję.</span
+                    >
+                  </div>
+                </div>
+
+                <fieldset class="card">
+                  <legend>Wybór 2: wynik</legend>
+                  <div class="stack">
+                    <div class="with-btn">
+                      <div class="tf">
+                        <div class="box">
+                          <span class="lbl">Tekst wyniku</span
+                          ><span>Cisza.</span>
+                        </div>
+                        <span class="help">6/300</span>
+                      </div>
+                      <button type="button" class="btn outlined">
+                        Zmienna
+                      </button>
+                    </div>
+                    <h4 class="sub" style="margin: 0">
+                      Efekty: Wybór 2: wynik
+                    </h4>
+                    <div class="paper outlined">
+                      <div class="stack">
+                        <div class="tf">
+                          <div class="box">
+                            <span class="lbl">Rodzaj efektu</span
+                            ><span>Kasa, jednorazowo</span
+                            ><span class="arrow"></span>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div style="width: 210px">
+                            <div class="tf">
+                              <div class="box">
+                                <span class="lbl">Kwota (zł)</span
+                                ><span>-100</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                        <p class="small">Efekt: kasa −100 zł</p>
+                        <div>
+                          <button type="button" class="btn sm error">
+                            Usuń efekt 1
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <button type="button" class="btn outlined">
+                        Dodaj efekt
+                      </button>
+                    </div>
+                  </div>
+                </fieldset>
+                <div>
+                  <button type="button" class="btn error" disabled>
+                    Usuń wybór 2
+                  </button>
+                </div>
+              </div>
+            </fieldset>
+            <div>
+              <button type="button" class="btn outlined">Dodaj wybór</button>
+            </div>
+            <section class="stack" aria-labelledby="podglad-h">
+              <div
+                class="row"
+                style="justify-content: space-between; flex-wrap: nowrap"
+              >
+                <h3 class="h6" id="podglad-h">Podgląd jak w grze</h3>
+                <button
+                  type="button"
+                  class="btn outlined"
+                  data-preview
+                  aria-expanded="false"
+                  aria-controls="podglad"
+                >
+                  Pokaż podgląd
+                </button>
+              </div>
+              <div id="podglad" hidden>
+                <div class="stack">
+                  <div>
+                    <span class="muted">Płeć gracza w podglądzie</span>
+                    <div class="row" style="gap: 16px">
+                      <span class="check"
+                        ><span class="radio on"></span>Mężczyzna</span
+                      ><span class="check"
+                        ><span class="radio"></span>Kobieta</span
+                      >
+                    </div>
+                  </div>
+                  <div class="paper outlined">
+                    <p>Wąsaty_Dzik77 pisze Szalony_Kabanos hejt.</p>
+                  </div>
+                  <ul
+                    class="stack"
+                    style="margin: 0; padding: 0; list-style: none"
+                  >
+                    <li class="paper outlined">
+                      <div class="stack8">
+                        <h4 class="sub" style="margin: 0">Odpowiadam</h4>
+                        <p class="small muted">
+                          Rozmowa: mikrofon daje bonus zależny od poziomu · Próg
+                          12 · Koszt 0 zł
+                        </p>
+                        <ul
+                          class="stack8 small"
+                          style="margin: 0; padding: 0; list-style: none"
+                        >
+                          <li>
+                            <strong>Krytyczny sukces:</strong> Świetnie.
+                            <em>(status „Moderator czatu”)</em>
+                          </li>
+                          <li>
+                            <strong>Sukces:</strong> Dobrze.
+                            <em>(kasa +100 zł)</em>
+                          </li>
+                          <li>
+                            <strong>Porażka:</strong> Słabo.
+                            <em>(bez zmian)</em>
+                          </li>
+                          <li>
+                            <strong>Krytyczna porażka:</strong> Totalna wtopa.
+                            <em>(−50 zł co tydzień przez 4 tygodnie)</em>
+                          </li>
+                        </ul>
+                      </div>
+                    </li>
+                    <li class="paper outlined">
+                      <div class="stack8">
+                        <h4 class="sub" style="margin: 0">Ignoruję</h4>
+                        <p class="small muted">Bez rzutu · Koszt 20 zł</p>
+                        <p class="small">
+                          Wymaga: odklejka od 5 do 50, status „Znajomy z branży”
+                        </p>
+                        <ul
+                          class="stack8 small"
+                          style="margin: 0; padding: 0; list-style: none"
+                        >
+                          <li>
+                            <strong>Na pewno:</strong> Cisza.
+                            <em>(kasa −100 zł)</em>
+                          </li>
+                        </ul>
+                      </div>
+                    </li>
+                  </ul>
+                  <p class="small muted">
+                    Ksywki są przykładowe: gracz to Szalony_Kabanos, postacie
+                    poboczne to Wąsaty_Dzik77, KrolowaLodu i xXDarkPierogXx.
+                    Bonus ze sprzętu i szansę na sukces liczy gra, kiedy gracz
+                    rzuca kością.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" data-go="sytuacje">Anuluj</button
+            ><button type="button" class="btn" data-go="sytuacje">
+              Zapisz
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const form = document.querySelector(".lab");
+      const panel = document.querySelector("[data-panel]");
+      const params = new URLSearchParams(location.search);
+      for (const name of ["ekran", "rola"]) {
+        const wanted = params.get(name);
+        const input =
+          wanted && form.querySelector(`[name=${name}][value=${wanted}]`);
+        if (input) input.checked = true;
+      }
+      if (params.has("embed")) document.body.classList.add("embed");
+      const SUPERADMIN_ONLY = ["admini", "ustawienia"];
+      // A few lab entries are the same screen in another state.
+      const BASE = {
+        pokrycie: "sytuacje",
+        formularz: "sytuacje",
+        podglad: "sytuacje",
+      };
+      const LOGIN = {
+        superadmin: ["anna", "superadmin"],
+        admin: ["bartek", "administrator"],
+      };
+      function toggle(button, region, open, openText, closedText) {
+        region.hidden = !open;
+        button.setAttribute("aria-expanded", String(open));
+        button.textContent = open ? closedText : openText;
+      }
+      function apply(options = {}) {
+        const role = form.elements.rola.value;
+        let screen = form.elements.ekran.value;
+        const base = BASE[screen] || screen;
+        const shown =
+          role !== "superadmin" && SUPERADMIN_ONLY.includes(base)
+            ? "brak"
+            : base;
+        for (const section of panel.querySelectorAll("main > .screen"))
+          section.hidden = section.dataset.s !== shown;
+        for (const item of panel.querySelectorAll("[data-superadmin]"))
+          item.hidden = role !== "superadmin";
+        for (const el of panel.querySelectorAll("[data-who]"))
+          el.textContent = LOGIN[role][0];
+        for (const el of panel.querySelectorAll("[data-who-login]"))
+          el.textContent = LOGIN[role][0];
+        for (const el of panel.querySelectorAll("[data-who-role]"))
+          el.textContent = LOGIN[role][1];
+        const dialog = screen === "formularz" || screen === "podglad";
+        panel.querySelector("[data-layer]").hidden = !dialog;
+        const coverage = panel.querySelector("[data-coverage]");
+        const preview = panel.querySelector("[data-preview]");
+        if (options.reset !== false) {
+          toggle(
+            coverage,
+            panel.querySelector("#pokrycie-tabela"),
+            screen === "pokrycie",
+            "Pokaż tabelę pokrycia",
+            "Ukryj tabelę pokrycia",
+          );
+          toggle(
+            preview,
+            panel.querySelector("#podglad"),
+            screen === "podglad",
+            "Pokaż podgląd",
+            "Ukryj podgląd",
+          );
+          const content = panel.querySelector("[data-scroll]");
+          content.scrollTop = screen === "podglad" ? content.scrollHeight : 0;
+          if (screen === "pokrycie")
+            coverage.scrollIntoView({ block: "center" });
+        }
+      }
+      form.addEventListener("change", () => apply());
+      panel.addEventListener("click", (event) => {
+        const go = event.target.closest("[data-go]");
+        if (go) {
+          form.elements.ekran.value = go.dataset.go;
+          apply();
+          if (go.closest(".drawer")) panel.scrollIntoView();
+          return;
+        }
+        const cov = event.target.closest("[data-coverage]");
+        if (cov)
+          toggle(
+            cov,
+            panel.querySelector("#pokrycie-tabela"),
+            cov.getAttribute("aria-expanded") !== "true",
+            "Pokaż tabelę pokrycia",
+            "Ukryj tabelę pokrycia",
+          );
+        const prev = event.target.closest("[data-preview]");
+        if (prev)
+          toggle(
+            prev,
+            panel.querySelector("#podglad"),
+            prev.getAttribute("aria-expanded") !== "true",
+            "Pokaż podgląd",
+            "Ukryj podgląd",
+          );
+      });
+      apply();
+    </script>
+  </body>
+</html>
