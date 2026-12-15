@@ -324,10 +324,15 @@ field). The owner approved the column on 2026-12-13.
   - Each list is whole and holds the hidden items, so the panel counts both the totals and the
     hidden ones.
   - The parts of the scale are the tens of the situations page, 0–9 up to 90–100.
-  - A part's count is the fewest items that can be drawn at any point of it, as the cells of the
-    situations page count. For situations, that means enabled, not hidden and without a required
-    status, whatever their weeks. For sponsors, not hidden. For chat messages, all of them,
-    whatever their moment.
+  - A part's count is the fewest items that can be drawn at any odklejka point of it, by the rule
+    of the situations page.
+    - Situations count when they are enabled, not hidden and without a required status. Their
+      weeks are left aside: a situation counts as if it could come in any week. The dashboard is
+      about the odklejka scale, and the situations page shows the weeks. Taking the worst week
+      instead would let rarely written weeks, such as those after week 52, make every part look
+      empty.
+    - Sponsors count when they are not hidden.
+    - Chat messages all count, whatever their moment.
   - There is no `/api/admin/dashboard`. The coverage rule stays in one place, the panel's
     `coverage.ts`, so a count made by the API cannot drift from the situations page.
 
