@@ -114,20 +114,27 @@ Roles: **O** owner, **D** DevOps, **B** backend, **F** frontend, **R** reviewer.
       `develop`.
 - [ ] **D** `develop` is green: every required check passes (lint-typecheck, test, build,
       docker x3, sonarqube, browser-a11y).
-- [ ] **D** Release branch `release/1.0.0` cut from `develop` at the frozen commit and
-      pushed. Fixes during the freeze go to it by PR and are merged back to `develop`.
-      (If the team prefers to release straight from `develop`, as 0.2.0 was, skip the
-      branch and say so in the ticket; the checks below do not change.)
+- [ ] **D** Release branch `release/1.0.0` (owner's decision: 1.0.0 is released from its own
+      branch, not straight from `develop`) cut from `develop` at the frozen commit and
+      pushed. Only fixes for blocking defects enter it; each fix is also on `develop`.
+      Mind that `pull-request.yml` runs only for PRs into `develop` and `main`
+      (`branches: [develop, main]`), so a PR into `release/1.0.0` gets **no checks** and the
+      branch has no protection. Decision needed before the branch is cut: either add
+      `release/**` to that trigger and protect the branch (a CI and branch-protection
+      change, the owner's), or keep the branch to the version bump and take every fix
+      through `develop` first (cherry-pick into the branch); the PR `release/1.0.0` → `main`
+      below runs all checks in both cases.
 - [ ] **D** T-1 day: restore test (1.), run (b), with the off-site leg. Passed = go.
 
 ### C. Version and deploy (launch day, owner present)
 
-- [ ] **D** PR "chore: version 1.0.0" bumps `version` in the five `package.json` files
-      (root, `api`, `game`, `admin`, `shared`). Mind LF line endings. Merged after review.
+- [ ] **D** PR "chore: version 1.0.0" **into `release/1.0.0`** bumps `version` in the five
+      `package.json` files (root, `api`, `game`, `admin`, `shared`). Mind LF line endings.
+      Merged after review.
 - [ ] **D** `backup-db.sh --stack prod --label prelaunch`; note the dump name (the
       rollback point).
-- [ ] **D** PR to `main` (merge commit), opened from the release branch (or `develop`);
-      all checks green; the reviewer approved the current head.
+- [ ] **D** PR `release/1.0.0` → `main` (merge commit); all checks green; the reviewer
+      approved the current head. `main` receives exactly what was tested on the branch.
 - [ ] **O** The owner decides to merge to `main`. Merge with
       `--match-head-commit <full sha>`.
 - [ ] **D** `publish-images` and `deploy-prod` start; the job `deploy (production)` stays
@@ -147,6 +154,9 @@ Roles: **O** owner, **D** DevOps, **B** backend, **F** frontend, **R** reviewer.
 - [ ] **O/F** Smoke test on a phone and a desktop: one full career from the entry modal
       to the ranking; the ranking shows the entry; the admin panel signs in.
 - [ ] **D** Tag `v1.0.0` exists and points at the deployed commit.
+- [ ] **D** Bring the branch back: PR `main` → `develop` (or `release/1.0.0` → `develop`)
+      so the version bump and every fix made on the branch are on `develop`. Delete
+      `release/1.0.0` after the 24-hour watch.
 - [ ] **D** The next nightly backup (03:30 UTC) arrives and ends `[offsite] done`;
       `disk.log` below 80%.
 - [ ] **D** Watch for 24 hours: container restarts, API errors in the logs, disk, the
@@ -159,7 +169,7 @@ Roles: **O** owner, **D** DevOps, **B** backend, **F** frontend, **R** reviewer.
 2. A migration ran and the data is wrong: stop and tell the owner. A production restore
    from the `predeploy` or `prelaunch` dump needs the owner's decision and loses the data
    written since.
-3. The `v1.0.0` tag stays; the fix goes out as `1.0.1`.
+3. The `v1.0.0` tag stays; the fix goes out as `1.0.1` from a new `release/1.0.1` branch.
 
 ### F. Definition of done (09-scope.md), point by point
 
