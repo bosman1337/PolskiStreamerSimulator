@@ -1,0 +1,8 @@
+# The game is one public page. The dev host is kept out of search results by the reverse
+# proxy (X-Robots-Tag: noindex, docker/proxy/Caddyfile), not by this file: a crawler that
+# is told not to fetch a page never sees that header.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://polskistreamersimulator.pl/sitemap.xml
