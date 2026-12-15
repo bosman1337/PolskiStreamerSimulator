@@ -2,7 +2,15 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { AdminSituation } from '@pss/shared';
 import pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import {
   createIsolatedDatabase,
   type IsolatedDatabase,
@@ -1185,5 +1193,99 @@ describe('the size of a body', () => {
     expect(response.status).toBe(413);
     expect(errorOf(response)).toBe('payload_too_large');
     expect(await count('situations')).toBe(0);
+  });
+});
+
+// GET /api/admin/situation-editor (docs/21, "The editor's settings"): the threshold presets for
+// the editor, to both roles.
+describe('GET /api/admin/situation-editor', () => {
+  const EDITOR = '/api/admin/situation-editor';
+  const SEEDED_PRESETS = [
+    { id: 'easy', name: 'Łatwy', threshold: 8 },
+    { id: 'medium', name: 'Średni', threshold: 12 },
+    { id: 'hard', name: 'Trudny', threshold: 16 },
+    { id: 'very_hard', name: 'Bardzo trudny', threshold: 19 },
+  ];
+  const OTHER = '/api/admin/settings/other';
+
+  async function setPresets(presets: object[]): Promise<Sent> {
+    const current = (await as(owner).get(OTHER)).body as {
+      settings: object;
+    };
+    return as(owner).put(OTHER, {
+      ...current.settings,
+      thresholdPresets: presets,
+    });
+  }
+
+  afterEach(async () => {
+    await setPresets(SEEDED_PRESETS);
+  });
+
+  it('gives an admin and the superadmin the presets in the order they were saved, unmasked, with no-store', async () => {
+    for (const cookie of [helper, owner]) {
+      const response = await as(cookie).get(EDITOR);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ thresholdPresets: SEEDED_PRESETS });
+      expect(response.headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  it('shows a change the superadmin saves in the next call, in the order saved, and [] when there are none', async () => {
+    const reordered = [
+      { id: 'b', name: 'Drugi', threshold: 20 },
+      { id: 'a', name: 'Pierwszy', threshold: 5 },
+    ];
+    expect((await setPresets(reordered)).status).toBe(200);
+    expect((await as(helper).get(EDITOR)).body).toEqual({
+      thresholdPresets: reordered,
+    });
+
+    expect((await setPresets([])).status).toBe(200);
+    const none = await as(helper).get(EDITOR);
+    expect(none.status).toBe(200);
+    expect(none.body).toEqual({ thresholdPresets: [] });
+  });
+
+  it('is not part of the game config: GET /api/config has no thresholdPresets', async () => {
+    const response = await call('GET', '/api/config');
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toHaveProperty('thresholdPresets');
+  });
+
+  it('refuses a call without a session with 401 and no-store', async () => {
+    const response = await call('GET', EDITOR);
+
+    expect(response.status).toBe(401);
+    expect(errorOf(response)).toBe('unauthorized');
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('refuses a session that still has the first password with 403 password_change_required', async () => {
+    const first = cookieOf(await login(HELPER, HELPER_PASSWORD));
+    await sql.query(
+      `UPDATE admins SET must_change_password = true WHERE login = $1`,
+      [HELPER],
+    );
+
+    const response = await as(first).get(EDITOR);
+    await sql.query(
+      `UPDATE admins SET must_change_password = false WHERE login = $1`,
+      [HELPER],
+    );
+
+    expect(response.status).toBe(403);
+    expect(errorOf(response)).toBe('password_change_required');
+  });
+
+  it('is a read: it does not check the origin', async () => {
+    const foreign = await call('GET', EDITOR, {
+      cookie: helper,
+      origin: 'https://evil.example.test',
+    });
+
+    expect(foreign.status).toBe(200);
   });
 });

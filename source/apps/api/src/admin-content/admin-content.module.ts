@@ -13,6 +13,7 @@ import { MaskedWordsController } from './masked-words.controller.js';
 import { MaskedWordsService } from './masked-words.service.js';
 import { NicknamePhrasesController } from './nickname-phrases.controller.js';
 import { NicknamePhrasesService } from './nickname-phrases.service.js';
+import { SituationEditorController } from './situation-editor.controller.js';
 import { SituationsController } from './situations.controller.js';
 import { SituationsService } from './situations.service.js';
 import { SponsorsController } from './sponsors.controller.js';
@@ -33,6 +34,7 @@ import { StatusesService } from './statuses.service.js';
     StatusesController,
     SponsorsController,
     SituationsController,
+    SituationEditorController,
   ],
   providers: [
     NicknamePhrasesService,
@@ -54,6 +56,7 @@ export class AdminContentModule implements NestModule {
         StatusesController,
         SponsorsController,
         SituationsController,
+        SituationEditorController,
       );
   }
 }
