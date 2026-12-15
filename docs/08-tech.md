@@ -275,6 +275,26 @@ Environment variables (the builder may adjust the names): `DATABASE_URL`, `SESSI
 `GAME_ORIGIN`, `ADMIN_ORIGIN`. The support link address is a panel setting, not an
 environment variable.
 
+## Search and social tags
+
+The game is one public page, so its tags are static, in `apps/game/index.html`, and `apps/game/public`
+holds `robots.txt`, `sitemap.xml` and the preview image `og-image.png` (1200 × 630).
+
+- Title, description, canonical address, Open Graph (`og:title`, `og:description`, `og:image`,
+  `og:url`, `og:type`) and a Twitter card (`summary_large_image`). The texts are the ones the game
+  already shows: the line of the main menu and the warning at entry.
+- The addresses are absolute and on the production domain, `https://polskistreamersimulator.pl/`.
+  The dev build carries the same tags, so its canonical address points to production. The dev
+  host is kept out of search results by the reverse proxy (`X-Robots-Tag: noindex`), not by
+  `robots.txt`: a crawler told not to fetch a page never sees that header. If the domain
+  changes, change it in `index.html`, `robots.txt` and `sitemap.xml`; `src/seo.test.ts` checks
+  that they agree.
+- The preview image is a screenshot of the main menu of the game (Win98, the default theme).
+  Replace the file when there is a better one; keep the size or change `og:image:width` and
+  `og:image:height` with it.
+- The admin panel is not in the sitemap and has no tags of its own: the proxy sends `noindex` for it.
+- The "coming soon" page on `www` is on the OVH hosting and not part of this repository.
+
 ## Database migrations
 
 How a deploy applies them is in [docker/README.md](../docker/README.md#deploy-and-migrations-scriptsdeploy-stacksh).
