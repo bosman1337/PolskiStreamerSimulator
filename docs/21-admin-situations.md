@@ -51,6 +51,28 @@ everything here (`10-admin-panel.md`: "Situations: add, edit, disable", Admin).
   Polish alphabet, then by id.
 - Every answer has `Cache-Control: no-store`.
 
+## The editor's settings
+
+The editor fills a threshold from a preset (`10-admin-panel.md`, "Situation editor"). The presets
+are kept with the other settings, which only the superadmin may read
+([17-admin-settings.md](17-admin-settings.md)), so the editor reads them here.
+
+| Call | Success | Body of the answer |
+|------|---------|--------------------|
+| `GET /api/admin/situation-editor` (`ADMIN_SITUATION_EDITOR_PATH`) | 200 | `SituationEditorConfig` |
+
+- Both roles may call it, behind the guard above. It has no errors of its own.
+- `thresholdPresets` are the presets of the other settings as stored, in the superadmin's order;
+  an empty list when there are none. Nothing is masked: the panel shows the content as written.
+- The answer has `Cache-Control: no-store`, so a change of the presets shows on the next load of
+  the editor.
+- The game's `GET /api/config` does not carry the presets. The game never uses them, and the
+  public API gives only what the game's screens need.
+- The numbers of the editor that the API computes (#53: the chance at each equipment level, the
+  average effect) are expected under the same path; their contract is #53's.
+
+Decided in the review of #55 on 2026-12-15.
+
 ## Enabled and hidden
 
 Both keep a situation from being drawn (`ContentService.drawableSituations` takes those that are

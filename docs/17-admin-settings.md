@@ -21,6 +21,9 @@ Every call sits behind the guard of [14-admin-auth.md](14-admin-auth.md):
 
 Only the superadmin may change the game settings (`10-admin-panel.md`, "Roles"). The
 other settings are on the same screen ("Panel screens"), so they follow the same rule.
+One part is read by both roles elsewhere: the situation editor needs the threshold presets,
+so `GET /api/admin/situation-editor` gives them ([21-admin-situations.md](21-admin-situations.md),
+"The editor's settings"). Changing them stays the superadmin's, here.
 
 A call that changes something is refused with 403 `forbidden` for a foreign `Origin`, as
 there. Every answer has `Cache-Control: no-store`.

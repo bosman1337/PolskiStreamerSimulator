@@ -1,6 +1,7 @@
 import type { AdminContentAuthor } from './admin-content.js';
 import type { ChoiceId, IsoDateTime } from './common.js';
 import type { NoRollChoice, RolledChoice, Situation } from './content.js';
+import type { ThresholdPreset } from './settings.js';
 
 /**
  * The situations API of the admin panel (SIT-1, docs/21-admin-situations.md): read, add,
@@ -16,6 +17,21 @@ import type { NoRollChoice, RolledChoice, Situation } from './content.js';
 
 /** The collection of situations. A situation is at `<path>/<id>`. */
 export const ADMIN_SITUATIONS_PATH = '/api/admin/situations';
+
+/**
+ * What the situation editor reads besides a situation: `GET` gives `SituationEditorConfig`, to
+ * both roles (docs/21-admin-situations.md, "The editor's settings").
+ */
+export const ADMIN_SITUATION_EDITOR_PATH = '/api/admin/situation-editor';
+
+/** The answer of `GET ADMIN_SITUATION_EDITOR_PATH`. */
+export interface SituationEditorConfig {
+  /**
+   * The threshold presets of the other settings, in the order the superadmin set; empty when
+   * there are none. Only the superadmin may change them (docs/17-admin-settings.md).
+   */
+  thresholdPresets: ThresholdPreset[];
+}
 
 /**
  * The limits the API checks besides the effect limits of `ADMIN_CONTENT_LIMITS` and the
