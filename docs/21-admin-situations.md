@@ -68,10 +68,68 @@ are kept with the other settings, which only the superadmin may read
   the editor.
 - The game's `GET /api/config` does not carry the presets. The game never uses them, and the
   public API gives only what the game's screens need.
-- The numbers of the editor that the API computes (#53: the chance at each equipment level, the
-  average effect) are expected under the same path; their contract is #53's.
+- The numbers the API computes for the editor are under the same path (below).
 
 Decided in the review of #55 on 2026-12-15.
+
+### Chances and averages (#53)
+
+Next to a threshold the editor shows the chance at each equipment level, and for every rolled
+choice the average effect on subscriptions and money (`10-admin-panel.md`, "Situation editor").
+The API counts them with the rules of the game, so the panel holds no copy of the dice. Neither
+call stores anything.
+
+| Call | Success | Body of the answer |
+|------|---------|--------------------|
+| `GET /api/admin/situation-editor/chances` (`ADMIN_SITUATION_CHANCES_PATH`) | 200 | `SituationEditorChances` |
+| `POST /api/admin/situation-editor/averages` (`ADMIN_SITUATION_AVERAGES_PATH`) | 200 | `ChoiceAverages` |
+
+- Both roles may call them, behind the guard above. The `POST` checks `Origin` like every
+  `POST`. Every answer has `Cache-Control: no-store`.
+- Both count with the current gameplay version and give its number as `settingsVersion`.
+  - They give one entry per equipment level, from 1 to `equipment.maxLevel` of that version.
+  - The modifier of a level is `equipment.rollModifiers[level − 1]`, the same for every item, so
+    the situation type changes no number.
+- `chances` gives, for each level, the success chance in whole percent at every threshold from 1
+  to 30 (`ADMIN_SETTINGS_LIMITS.maxThreshold`).
+  - `chancePercent[t − 1]` is the chance at threshold `t`, counted by `successChancePercent` of
+    the rules.
+  - The editor looks up the chance of a typed threshold or of a preset in this table, so typing
+    makes no call.
+- `averages` takes a rolled choice as drafted, saved or not (`ChoiceAveragesRequest`):
+  - `cost` and `threshold`, with the rules of a choice ("Choices");
+  - `outcomes`: the four result tiers, each `{ effects }` only, with the shape and bounds of an
+    outcome's effects ("Outcomes"). Nothing is read from the database, so a `grantStatus` of a
+    status that does not exist is no error here. The rules across a choice or a situation are not
+    checked either, because the numbers are for a draft;
+  - `subscriptions`: the player's subscriptions the averages are counted for, a whole number from
+    0 to `SUBSCRIPTIONS_MAX`. Percentages and the floor at 0 depend on it.
+
+  A body that breaks a rule is a 400 `validation_failed`. The paths are those of a situation body
+  without the `choices.N.` prefix, such as `outcomes.failure.effects.0.amount` or `threshold`.
+- How `averages` counts, for each level:
+  - `resultTier` of the rules sorts the 20 faces of the d20 into the four tiers;
+  - each average is the sum over the 20 faces divided by 20, so it is a multiple of 0.05;
+  - `subscriptions` is the change made by the outcome's `subscriptions` and `subscriptionsPercent`
+    effects, applied in order from `subscriptions`, as `subscriptionChange` of the balance
+    simulation counts it (`15-balance-simulation.md`);
+  - `money` is the outcome's `money` effects, plus each `weeklyPayment` times its `weeks`, minus
+    the `cost`, which is paid whatever the result.
+- Some effects are left out of the averages. The editor still shows them in the list as they are:
+  - `growth`, because its size depends on the career;
+  - odklejka, equipment, statuses and the end of a career;
+  - the bounds of money, because no money is given.
+- A choice without a roll has no averages: its one outcome is what happens.
+- Builder's note: reuse the rules and the simulation's `subscriptionChange` as they are. Nothing in
+  `src/rules` or `src/simulation` changes.
+- For the panel:
+  - the editor shows levels 1, 3 and 5 (`10-admin-panel.md`), those the version has;
+  - it asks for the averages again after a short pause in typing, when the cost, the threshold, an
+    effect or the subscriptions change;
+  - the subscriptions field is the panel's, with a starting value of its choice, such as 100. The
+    starting points have 10 to 50, and the example career of `05-career.md` ends with 600.
+
+Decided in the review of #53 on 2026-12-15.
 
 ## Enabled and hidden
 
