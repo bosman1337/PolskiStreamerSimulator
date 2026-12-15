@@ -22,7 +22,7 @@ export function passwordText(minimum = 0): z.ZodString {
     .string()
     .min(minimum)
     .refine((value) => value.length <= ADMIN_PASSWORD_MAX_LENGTH, {
-      message: `must have at most ${ADMIN_PASSWORD_MAX_LENGTH} characters`,
+      message: `must have at most ${ADMIN_PASSWORD_MAX_LENGTH} UTF-16 code units`,
     });
 }
 
