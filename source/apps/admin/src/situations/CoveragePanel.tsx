@@ -10,27 +10,20 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { alpha } from '@mui/material/styles';
 import { useId, useMemo, useState } from 'react';
 import {
   buildCoverage,
   ENOUGH_SITUATIONS,
   statusUse,
   WEEK_SPANS,
-  type CoverageCell,
 } from './coverage';
+import { CELL_WORDS, cellSx } from './coverageView';
 
 interface PanelStatus {
   id: string;
   name: string;
   hidden: boolean;
 }
-
-const CELL_WORDS: Record<CoverageCell['level'], string> = {
-  gap: ' (brak)',
-  low: ' (mało)',
-  ok: '',
-};
 
 function CoverageTable({
   rows,
@@ -67,21 +60,7 @@ function CoverageTable({
                 {odklejka.label}
               </TableCell>
               {cells.map(({ count, level }, index) => (
-                <TableCell
-                  key={WEEK_SPANS[index]?.label}
-                  sx={
-                    level === 'ok'
-                      ? undefined
-                      : (theme) => ({
-                          bgcolor: alpha(
-                            level === 'gap'
-                              ? theme.palette.error.main
-                              : theme.palette.warning.main,
-                            0.18,
-                          ),
-                        })
-                  }
-                >
+                <TableCell key={WEEK_SPANS[index]?.label} sx={cellSx(level)}>
                   {count}
                   {CELL_WORDS[level]}
                 </TableCell>
