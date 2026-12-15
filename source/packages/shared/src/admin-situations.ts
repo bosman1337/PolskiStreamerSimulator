@@ -1,6 +1,12 @@
 import type { AdminContentAuthor } from './admin-content.js';
 import type { ChoiceId, IsoDateTime } from './common.js';
-import type { NoRollChoice, RolledChoice, Situation } from './content.js';
+import type {
+  NoRollChoice,
+  Outcome,
+  RolledChoice,
+  Situation,
+} from './content.js';
+import type { ResultTier } from './rules.js';
 import type { ThresholdPreset } from './settings.js';
 
 /**
@@ -31,6 +37,68 @@ export interface SituationEditorConfig {
    * there are none. Only the superadmin may change them (docs/17-admin-settings.md).
    */
   thresholdPresets: ThresholdPreset[];
+}
+
+/**
+ * `GET`: the success chance at every equipment level and threshold, by the rules of the game
+ * (docs/21-admin-situations.md, "Chances and averages"). Both roles.
+ */
+export const ADMIN_SITUATION_CHANCES_PATH =
+  '/api/admin/situation-editor/chances';
+
+/** `POST`: the averages of a rolled choice as drafted in the editor. It stores nothing. */
+export const ADMIN_SITUATION_AVERAGES_PATH =
+  '/api/admin/situation-editor/averages';
+
+/** The chances at one equipment level of the current gameplay settings. */
+export interface SituationEditorLevelChances {
+  level: number;
+  /** `equipment.rollModifiers[level − 1]`, the same for every item. */
+  modifier: number;
+  /**
+   * The success chance in whole percent at each threshold: `chancePercent[t − 1]` for
+   * threshold `t`, from 1 to `ADMIN_SETTINGS_LIMITS.maxThreshold`.
+   */
+  chancePercent: number[];
+}
+
+/** The answer of `GET ADMIN_SITUATION_CHANCES_PATH`. */
+export interface SituationEditorChances {
+  /** The current gameplay settings version, which the numbers come from. */
+  settingsVersion: number;
+  /** One entry per level, from 1 to `equipment.maxLevel` of that version. */
+  levels: SituationEditorLevelChances[];
+}
+
+/** The body of `POST ADMIN_SITUATION_AVERAGES_PATH`: a rolled choice as drafted, saved or not. */
+export interface ChoiceAveragesRequest extends Pick<
+  RolledChoice,
+  'cost' | 'threshold'
+> {
+  /** The effects of the outcome of each result tier; the texts are not sent. */
+  outcomes: Record<ResultTier, Pick<Outcome, 'effects'>>;
+  /**
+   * The player's subscriptions the averages are counted for: percentages and the floor at 0
+   * depend on them.
+   */
+  subscriptions: number;
+}
+
+/** The averages of a choice at one equipment level, over the 20 faces of the die. */
+export interface ChoiceLevelAverages {
+  level: number;
+  /** The average change of subscriptions, from the instant effects on them. */
+  subscriptions: number;
+  /** The average change of money: money effects and weekly payments, minus the cost. */
+  money: number;
+}
+
+/** The answer of `POST ADMIN_SITUATION_AVERAGES_PATH`. */
+export interface ChoiceAverages {
+  /** The current gameplay settings version, which the numbers come from. */
+  settingsVersion: number;
+  /** One entry per level, from 1 to `equipment.maxLevel` of that version. */
+  levels: ChoiceLevelAverages[];
 }
 
 /**
