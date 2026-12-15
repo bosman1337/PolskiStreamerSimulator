@@ -316,6 +316,27 @@ field). The owner approved the column on 2026-12-13.
 - **Coverage.** How many situations can be drawn at each point of the odklejka scale (SIT-2,
   SIT-3) is counted by the panel from the same list: the enabled situations that are not hidden,
   by their `odklejka`.
+- **Dashboard.** The "Pulpit" of the panel (SIT-7, `10-admin-panel.md`) shows the counts of each
+  content type and how many situations, chat messages and sponsors cover each part of the
+  odklejka scale. The panel counts all of it from the lists it reads anyway: the situations here,
+  and the statuses, sponsors, chat messages, nickname phrases and masked words of
+  `16-admin-content.md`.
+  - Each list is whole and holds the hidden items, so the panel counts both the totals and the
+    hidden ones.
+  - The parts of the scale are the tens of the situations page, 0–9 up to 90–100.
+  - A part's count is the fewest items that can be drawn at any odklejka point of it, by the rule
+    of the situations page.
+    - Situations count when they are enabled, not hidden and without a required status. Their
+      weeks are left aside: a situation counts as if it could come in any week. The dashboard is
+      about the odklejka scale, and the situations page shows the weeks. Taking the worst week
+      instead would let rarely written weeks, such as those after week 52, make every part look
+      empty.
+    - Sponsors count when they are not hidden.
+    - Chat messages all count, whatever their moment.
+  - There is no `/api/admin/dashboard`. The coverage rule stays in one place, the panel's
+    `coverage.ts`, so a count made by the API cannot drift from the situations page.
+
+  Decided in the review of #54 on 2026-12-15.
 
 ## Errors of these calls
 
