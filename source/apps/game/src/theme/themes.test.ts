@@ -18,9 +18,9 @@ afterEach(() => {
 });
 
 describe('themes', () => {
-  it('starts with the dark theme when nothing is saved', () => {
-    expect(DEFAULT_THEME).toBe('ciemny');
-    expect(readStoredTheme()).toBe('ciemny');
+  it('starts with Win98 when nothing is saved', () => {
+    expect(DEFAULT_THEME).toBe('win98');
+    expect(readStoredTheme()).toBe('win98');
   });
 
   it('remembers the saved theme', () => {

@@ -7,6 +7,8 @@ import { mockApi, type Routes } from '../support/mock-api.ts';
 // The three themes of the game (apps/game/src/theme/themes.ts) and what the browser keeps.
 const THEMES = ['ciemny', 'jasny', 'win98'] as const;
 const THEME_KEY = 'pss.theme';
+// What a player gets who has not chosen a theme (docs/07-ui.md).
+const DEFAULT_THEME = 'win98';
 const ENTRY_KEY = 'pss.entryAccepted';
 const TOKEN_KEY = 'pss.careerToken';
 
@@ -18,17 +20,20 @@ interface Visit {
   routes?: Routes;
 }
 
-/** Opens the game as a player would find it, in one theme, with the API answered by fixtures. */
-async function open(page: Page, theme: string, visit: Visit = {}) {
+/**
+ * Opens the game as a player would find it, in one theme, with the API answered by fixtures.
+ * `null` is a first visit: no theme is saved, so the default one is expected.
+ */
+async function open(page: Page, theme: string | null, visit: Visit = {}) {
   await page.addInitScript(
     ([themeKey, themeId, entryKey, tokenKey, entered, token]) => {
-      window.localStorage.setItem(themeKey, themeId);
+      if (themeId) window.localStorage.setItem(themeKey, themeId);
       if (entered) window.localStorage.setItem(entryKey, '1');
       if (token) window.localStorage.setItem(tokenKey, 'token-atrapa');
     },
     [
       THEME_KEY,
-      theme,
+      theme ?? '',
       ENTRY_KEY,
       TOKEN_KEY,
       visit.entered ?? true,
@@ -42,9 +47,40 @@ async function open(page: Page, theme: string, visit: Visit = {}) {
     ...visit.routes,
   });
   await page.goto(GAME_URL);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await expect(page.locator('html')).toHaveAttribute(
+    'data-theme',
+    theme ?? DEFAULT_THEME,
+  );
   return api;
 }
+
+test.describe('game, first visit with no saved theme', () => {
+  test('opens in Win98, and the menu is accessible', async ({ page }) => {
+    const api = await open(page, null);
+    await expect(
+      page.getByRole('button', { name: 'Nowa kariera' }),
+    ).toBeVisible();
+    // Nothing is saved until the player chooses.
+    expect(
+      await page.evaluate((key) => window.localStorage.getItem(key), THEME_KEY),
+    ).toBeNull();
+
+    await expectAccessible(page, 'the menu on a first visit');
+    expect(api.unlisted()).toEqual([]);
+  });
+
+  test('the 18+ warning is accessible in the default theme', async ({
+    page,
+  }) => {
+    const api = await open(page, null, { entered: false });
+    await expect(
+      page.getByRole('dialog', { name: 'Gra tylko dla dorosłych' }),
+    ).toBeVisible();
+
+    await expectAccessible(page, 'the 18+ warning on a first visit');
+    expect(api.unlisted()).toEqual([]);
+  });
+});
 
 for (const theme of THEMES) {
   test.describe(`game, theme ${theme}`, () => {

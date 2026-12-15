@@ -40,7 +40,7 @@ describe('SettingsScreen', () => {
       Array.from(themes.querySelectorAll('[role=radio]')).map((radio) =>
         radio.getAttribute('aria-checked'),
       ),
-    ).toEqual(['true', 'false', 'false']);
+    ).toEqual(['false', 'false', 'true']);
     expect(screen.getByText('Dopieszczone studio zawodowca.')).toBeTruthy();
   });
 
@@ -57,18 +57,22 @@ describe('SettingsScreen', () => {
     expect(window.localStorage.getItem(STREAMER_MODE_KEY)).toBeNull();
   });
 
-  it('switches the theme and keeps it in the browser', async () => {
-    render(setup().ui);
+  it.each(['Ciemny', 'Jasny'])(
+    'switches from the default Win98 to %s and keeps it in the browser',
+    async (name) => {
+      render(setup().ui);
 
-    await userEvent
-      .setup({ delay: null })
-      .click(screen.getByRole('radio', { name: /Win98/ }));
+      await userEvent
+        .setup({ delay: null })
+        .click(screen.getByRole('radio', { name: new RegExp(name) }));
 
-    await waitFor(() =>
-      expect(document.documentElement.dataset.theme).toBe('win98'),
-    );
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('win98');
-  });
+      const id = name.toLowerCase();
+      await waitFor(() =>
+        expect(document.documentElement.dataset.theme).toBe(id),
+      );
+      expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe(id);
+    },
+  );
 
   it('goes back to the menu', async () => {
     const { ui, onBack } = setup();

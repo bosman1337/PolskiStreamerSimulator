@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { THEMES, THEME_STORAGE_KEY } from './themes';
+import { DEFAULT_THEME, THEMES, THEME_STORAGE_KEY } from './themes';
 
 // theme-init.js runs before React, straight from <head>. Importing it runs it, and
 // lets the coverage report count it.
@@ -10,7 +10,8 @@ async function runScript() {
 
 beforeEach(() => {
   window.localStorage.clear();
-  document.documentElement.dataset.theme = 'ciemny';
+  // As index.html has it: the default, until the script puts a saved theme on the page.
+  document.documentElement.dataset.theme = DEFAULT_THEME;
 });
 
 afterEach(() => {
@@ -32,7 +33,7 @@ describe('theme-init.js', () => {
   it('keeps the default when nothing is saved', async () => {
     await runScript();
 
-    expect(document.documentElement.dataset.theme).toBe('ciemny');
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME);
   });
 
   it('ignores a saved value that is not a theme', async () => {
@@ -40,7 +41,7 @@ describe('theme-init.js', () => {
 
     await runScript();
 
-    expect(document.documentElement.dataset.theme).toBe('ciemny');
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME);
   });
 
   it('keeps the default when the browser blocks storage', async () => {
@@ -50,7 +51,14 @@ describe('theme-init.js', () => {
 
     await runScript();
 
-    expect(document.documentElement.dataset.theme).toBe('ciemny');
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME);
+  });
+
+  it('has index.html start in the default theme, Win98', async () => {
+    const html = (await import('../../index.html?raw')).default;
+
+    expect(DEFAULT_THEME).toBe('win98');
+    expect(html).toContain(`data-theme="${DEFAULT_THEME}"`);
   });
 
   it('is loaded from <head> as a plain script of the same origin', async () => {
