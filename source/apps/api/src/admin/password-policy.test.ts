@@ -37,6 +37,16 @@ describe('passwordText', () => {
     expect(passwordText().safeParse(astral.repeat(65)).success).toBe(false);
   });
 
+  it('names the unit the limit counts: UTF-16 code units, not characters', () => {
+    const result = passwordText().safeParse('x'.repeat(129));
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(
+      `must have at most ${ADMIN_PASSWORD_MAX_LENGTH} UTF-16 code units`,
+    );
+    expect(result.error?.issues[0]?.message).not.toMatch(/characters/);
+  });
+
   it('does not repeat the value in the message', () => {
     const result = passwordText().safeParse(`secret${'x'.repeat(130)}`);
 
