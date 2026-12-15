@@ -35,8 +35,9 @@ export function RankingPage() {
   const { state, reload } = useAsync(load);
   const [notice, setNotice] = useState<string | null>(null);
   // After a removal or a restore the list is loaded again and the button is gone for a
-  // moment: the focus goes back to the row's "Przywróć" button, or to the heading when the
-  // row left the "Widoczne" filter and is no longer in the list.
+  // moment: the focus goes back to the button the row has now ("Przywróć" after a removal,
+  // "Usuń" after a restore), or to the heading when the row left the list (a removal under
+  // the "Widoczne" filter, a restore under "Usunięte").
   const heading = useRef<HTMLHeadingElement>(null);
   const refocusEntryId = useRef<string | null>(null);
   const moderation = useModeration({

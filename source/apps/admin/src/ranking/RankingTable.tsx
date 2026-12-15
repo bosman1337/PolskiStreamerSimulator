@@ -18,7 +18,7 @@ interface RankingTableProps {
   busy: boolean;
   onRemove: (entry: AdminRankingEntry) => void;
   onRestore: (entry: AdminRankingEntry) => void;
-  /** The id of the row that just changed, so its "Przywróć" button takes the focus. */
+  /** The id of the row that just changed, so the button it has now ("Usuń" or "Przywróć") takes the focus. */
   refocusId: RefObject<string | null>;
 }
 
@@ -35,6 +35,15 @@ export function RankingTable({
   onRestore,
   refocusId,
 }: RankingTableProps) {
+  // A removal turns the row's button into "Przywróć" and a restore turns it back into "Usuń":
+  // both take the focus the same way, so the keyboard keeps its place in the row.
+  const takeFocus = (id: string) => (element: HTMLButtonElement | null) => {
+    if (element && refocusId.current === id) {
+      refocusId.current = null;
+      element.focus();
+    }
+  };
+
   return (
     <TableContainer component={Paper}>
       <Table size="small" aria-label="Wpisy rankingu">
@@ -92,6 +101,7 @@ export function RankingTable({
                     color="error"
                     disabled={busy}
                     aria-label={`Usuń wpis ${entry.nick}`}
+                    ref={takeFocus(entry.id)}
                     onClick={() => onRemove(entry)}
                   >
                     Usuń
@@ -101,12 +111,7 @@ export function RankingTable({
                     size="small"
                     disabled={busy}
                     aria-label={`Przywróć wpis ${entry.nick}`}
-                    ref={(element) => {
-                      if (element && refocusId.current === entry.id) {
-                        refocusId.current = null;
-                        element.focus();
-                      }
-                    }}
+                    ref={takeFocus(entry.id)}
                     onClick={() => onRestore(entry)}
                   >
                     Przywróć
