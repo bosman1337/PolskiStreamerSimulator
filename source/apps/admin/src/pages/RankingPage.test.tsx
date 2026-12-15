@@ -355,6 +355,40 @@ describe('RankingPage: removing and restoring', () => {
     expect(document.activeElement).toBe(restore);
   });
 
+  it('puts the focus on the "Usuń" button of the row after a restore', async () => {
+    let restored = false;
+    stub(
+      () =>
+        Response.json(
+          page([
+            FIRST,
+            restored ? { ...REMOVED, removal: null, place: 4 } : REMOVED,
+          ]),
+        ),
+      {
+        'POST /api/admin/ranking/entries/e3/restore': () => {
+          restored = true;
+          return Response.json({ ...REMOVED, removal: null, place: 4 });
+        },
+      },
+    );
+    renderScreen(<RankingPage />);
+    await opened();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Przywróć wpis Oszust' }),
+    );
+
+    expect(
+      await screen.findByText(/Wpis „Oszust” wrócił do rankingu/),
+    ).toBeTruthy();
+    const remove = await screen.findByRole('button', {
+      name: 'Usuń wpis Oszust',
+    });
+    expect(document.activeElement).toBe(remove);
+  });
+
   it('puts the focus on the heading when the removed row leaves the list', async () => {
     let removed = false;
     stub(() => Response.json(page(removed ? [FIRST] : [FIRST, SECOND])), {
