@@ -1,4 +1,4 @@
-# CI for pull requests into develop and main.
+# CI for pull requests into develop, main and release branches.
 #
 # Required-check names (set in branch protection after this merges, OPS-9):
 #   - "lint-typecheck"
@@ -15,7 +15,7 @@ name: pull-request
 
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "release/**"]
   # Develop is analysed after every merge so SonarQube keeps its baseline current.
   push:
     branches: [develop]
