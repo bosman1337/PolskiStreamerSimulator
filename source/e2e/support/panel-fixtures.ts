@@ -153,8 +153,10 @@ export const RANKING_PAGE: AdminRankingPage = {
       place: null,
       removal: { at: '2026-12-11T09:00:00Z', by: 'ala' },
     },
+    // A nick with a banned word: the list marks it with a chip, which axe must see too.
+    { ...ENTRY, id: 'e3', nick: 'Cwany_Kebab', place: 2, nickMasked: true },
   ],
-  total: 2,
+  total: 3,
   page: 1,
   pageSize: 25,
 };

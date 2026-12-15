@@ -76,7 +76,8 @@ export function RankingTable({
                     size="small"
                     color="warning"
                     label="zakazane słowo"
-                    sx={{ ml: 1 }}
+                    // MUI's white text on the warning orange is 3.1:1; black is above 6:1 (WCAG AA wants 4.5:1).
+                    sx={{ ml: 1, color: 'common.black' }}
                   />
                 )}
               </TableCell>
