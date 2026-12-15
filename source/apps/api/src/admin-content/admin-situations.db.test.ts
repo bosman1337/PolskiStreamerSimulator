@@ -1289,3 +1289,224 @@ describe('GET /api/admin/situation-editor', () => {
     expect(foreign.status).toBe(200);
   });
 });
+
+// GET /api/admin/situation-editor/chances and POST .../averages (docs/21, "Chances and
+// averages"): numbers for the editor, counted with the rules, storing nothing.
+describe('the numbers of the situation editor', () => {
+  const CHANCES = '/api/admin/situation-editor/chances';
+  const AVERAGES = '/api/admin/situation-editor/averages';
+
+  const draft = (change: object = {}) => ({
+    cost: 100,
+    threshold: 12,
+    subscriptions: 100,
+    outcomes: {
+      criticalFailure: {
+        effects: [
+          { kind: 'subscriptionsPercent', percent: -10, minimum: 15 },
+          { kind: 'money', amount: -300 },
+        ],
+      },
+      failure: { effects: [{ kind: 'subscriptions', amount: -20 }] },
+      success: {
+        effects: [
+          { kind: 'subscriptionsPercent', percent: 14, minimum: 20 },
+          { kind: 'weeklyPayment', amount: 50, weeks: 4 },
+        ],
+      },
+      criticalSuccess: {
+        effects: [
+          { kind: 'subscriptions', amount: 60 },
+          { kind: 'money', amount: 500 },
+        ],
+      },
+    },
+    ...change,
+  });
+
+  const detailsOf = (response: Sent): { path: string }[] =>
+    (response.body as { details: { path: string }[] }).details;
+
+  describe('GET chances', () => {
+    it('gives both roles one row per level of the current version, 30 thresholds each, with no-store', async () => {
+      for (const cookie of [helper, owner]) {
+        const response = await as(cookie).get(CHANCES);
+        const body = response.body as {
+          settingsVersion: number;
+          levels: { level: number; modifier: number; chancePercent: number[] }[];
+        };
+
+        expect(response.status).toBe(200);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(body.levels.map((row) => row.level)).toEqual([1, 2, 3, 4, 5]);
+        expect(body.levels.map((row) => row.modifier)).toEqual([0, 1, 2, 3, 4]);
+        expect(body.levels.every((row) => row.chancePercent.length === 30)).toBe(
+          true,
+        );
+        // 45% at threshold 12 with +0, 65% with +4 (docs/03-stats-and-dice.md).
+        expect(body.levels[0]!.chancePercent[11]).toBe(45);
+        expect(body.levels[4]!.chancePercent[11]).toBe(65);
+      }
+    });
+
+    it('has a row for each level of a new version, with the numbers of that version', async () => {
+      const before = (await as(owner).get(CHANCES)).body as {
+        settingsVersion: number;
+      };
+      const current = (await as(owner).get('/api/admin/settings/gameplay'))
+        .body as { version: number; settings: { equipment: object } };
+      const save = (equipment: object) =>
+        as(owner).post('/api/admin/settings/gameplay', {
+          basedOnVersion: current.version,
+          settings: { ...current.settings, equipment },
+        });
+      try {
+        const saved = await save({
+          maxLevel: 3,
+          upgradePrices: [500, 1500],
+          rollModifiers: [0, 2, 5],
+        });
+        expect(saved.status).toBe(201);
+
+        const after = (await as(helper).get(CHANCES)).body as {
+          settingsVersion: number;
+          levels: { level: number; modifier: number }[];
+        };
+        expect(after.settingsVersion).toBeGreaterThan(before.settingsVersion);
+        expect(after.levels.map((row) => [row.level, row.modifier])).toEqual([
+          [1, 0],
+          [2, 2],
+          [3, 5],
+        ]);
+        const averages = await as(helper).post(AVERAGES, draft());
+        expect(
+          (averages.body as { levels: { level: number }[] }).levels.map(
+            (row) => row.level,
+          ),
+        ).toEqual([1, 2, 3]);
+      } finally {
+        // The settings the other tests of this file expect.
+        const latest = (await as(owner).get('/api/admin/settings/gameplay'))
+          .body as { version: number };
+        await as(owner).post('/api/admin/settings/gameplay', {
+          basedOnVersion: latest.version,
+          settings: current.settings,
+        });
+      }
+    });
+
+    it('refuses a call without a session with 401', async () => {
+      const response = await call('GET', CHANCES);
+
+      expect(response.status).toBe(401);
+      expect(errorOf(response)).toBe('unauthorized');
+    });
+  });
+
+  describe('POST averages', () => {
+    it('gives both roles the averages of a draft at every level, as counted by hand, with no-store', async () => {
+      for (const cookie of [helper, owner]) {
+        const response = await as(cookie).post(AVERAGES, draft());
+        const body = response.body as {
+          settingsVersion: number;
+          levels: object[];
+        };
+
+        expect(response.status).toBe(200);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(typeof body.settingsVersion).toBe('number');
+        // The sum over the 20 faces divided by 20: subscriptions -15, -20, +20, +60 and money
+        // -400, -100, +100, +400 by tier (the cost of 100 and the 4 payments of 50 included).
+        expect(body.levels).toEqual([
+          { level: 1, subscriptions: 0.25, money: -10 },
+          { level: 2, subscriptions: 2.25, money: 0 },
+          { level: 3, subscriptions: 4.25, money: 10 },
+          { level: 4, subscriptions: 6.25, money: 20 },
+          { level: 5, subscriptions: 8.25, money: 30 },
+        ]);
+      }
+    });
+
+    it('stores nothing and does not need the status of a grantStatus to exist', async () => {
+      const before = await count('situations');
+      const response = await api().post(
+        AVERAGES,
+        draft({
+          outcomes: {
+            ...draft().outcomes,
+            success: {
+              effects: [{ kind: 'grantStatus', statusId: MISSING_ID }],
+            },
+          },
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(await count('situations')).toBe(before);
+    });
+
+    it('refuses a draft that breaks a rule of a field with 400 and the path without the choice prefix', async () => {
+      const cases: [string, object, string][] = [
+        [
+          'an effect with amount 0',
+          {
+            outcomes: {
+              ...draft().outcomes,
+              failure: { effects: [{ kind: 'money', amount: 0 }] },
+            },
+          },
+          'outcomes.failure.effects.0.amount',
+        ],
+        ['a threshold of 0', { threshold: 0 }, 'threshold'],
+        ['a threshold of 31', { threshold: 31 }, 'threshold'],
+        ['a negative cost', { cost: -1 }, 'cost'],
+        ['a cost above the limit', { cost: 1_000_001 }, 'cost'],
+        ['negative subscriptions', { subscriptions: -1 }, 'subscriptions'],
+        [
+          'subscriptions above the maximum',
+          { subscriptions: 10_000_001 },
+          'subscriptions',
+        ],
+        ['fractional subscriptions', { subscriptions: 1.5 }, 'subscriptions'],
+      ];
+      for (const [name, change, path] of cases) {
+        const response = await api().post(AVERAGES, draft(change));
+        expect(response.status, name).toBe(400);
+        expect(errorOf(response), name).toBe('validation_failed');
+        expect(detailsOf(response).map((issue) => issue.path), name).toContain(
+          path,
+        );
+      }
+    });
+
+    it('refuses a body without a tier, with a key it does not know, or without subscriptions with 400', async () => {
+      const withoutFailure: Record<string, unknown> = { ...draft().outcomes };
+      delete withoutFailure.failure;
+      const withoutSubscriptions: Record<string, unknown> = { ...draft() };
+      delete withoutSubscriptions.subscriptions;
+      const bodies: [string, object][] = [
+        ['a missing tier', draft({ outcomes: withoutFailure })],
+        ['an extra key', { ...draft(), kind: 'rolled' }],
+        ['missing subscriptions', withoutSubscriptions],
+      ];
+      for (const [name, body] of bodies) {
+        const response = await api().post(AVERAGES, body);
+        expect(response.status, name).toBe(400);
+        expect(errorOf(response), name).toBe('validation_failed');
+      }
+    });
+
+    it('refuses a call without a session with 401, and a foreign origin with 403', async () => {
+      const anonymous = await call('POST', AVERAGES, { body: draft() });
+      expect(anonymous.status).toBe(401);
+
+      const foreign = await call('POST', AVERAGES, {
+        cookie: helper,
+        body: draft(),
+        origin: 'https://evil.example.test',
+      });
+      expect(foreign.status).toBe(403);
+      expect(errorOf(foreign)).toBe('forbidden');
+    });
+  });
+});
