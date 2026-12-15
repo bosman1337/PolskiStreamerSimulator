@@ -82,9 +82,9 @@ function breakpoints(span: Span, ranges: readonly NumberRange[]): number[] {
   return [...points];
 }
 
-function level(count: number): CoverageLevel {
+function level(count: number, enough: number): CoverageLevel {
   if (count === 0) return 'gap';
-  return count < ENOUGH_SITUATIONS ? 'low' : 'ok';
+  return count < enough ? 'low' : 'ok';
 }
 
 function cell(
@@ -111,7 +111,27 @@ function cell(
       count = Math.min(count, here);
     }
   }
-  return { count, level: level(count) };
+  return { count, level: level(count, ENOUGH_SITUATIONS) };
+}
+
+/**
+ * How many of the ranges reach each ten of the odklejka scale, counted at the worst point
+ * of the ten, as for the situations page. This is the one rule of the scale: the dashboard
+ * counts situations, sponsors and chat messages with it. "Low" is fewer than `enough`
+ * (1 by default, so only a ten with nothing in it stands out).
+ */
+export function scaleCoverage(
+  ranges: readonly NumberRange[],
+  enough = 1,
+): CoverageCell[] {
+  return ODKLEJKA_SPANS.map((span) => {
+    const count = Math.min(
+      ...breakpoints(span, ranges).map(
+        (point) => ranges.filter((range) => inside(range, point)).length,
+      ),
+    );
+    return { count, level: level(count, enough) };
+  });
 }
 
 /**

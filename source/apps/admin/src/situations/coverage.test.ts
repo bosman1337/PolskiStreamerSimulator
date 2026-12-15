@@ -5,6 +5,7 @@ import {
   ENOUGH_SITUATIONS,
   isOpen,
   ODKLEJKA_SPANS,
+  scaleCoverage,
   statusUse,
   WEEK_SPANS,
 } from './coverage';
@@ -170,5 +171,66 @@ describe('statusUse', () => {
       { id: 'a', name: 'Zbanowany', situations: 2 },
       { id: 'b', name: 'Legenda', situations: 0 },
     ]);
+  });
+});
+
+describe('scaleCoverage', () => {
+  const counts = (ranges: { from: number; to: number }[], enough?: number) =>
+    scaleCoverage(ranges, enough).map(({ count }) => count);
+
+  it('has one cell per ten of the scale and a gap in each when there is nothing', () => {
+    const cells = scaleCoverage([]);
+    expect(cells).toHaveLength(ODKLEJKA_SPANS.length);
+    expect(
+      cells.every(({ count, level }) => count === 0 && level === 'gap'),
+    ).toBe(true);
+  });
+
+  it('counts a range of the whole scale in every ten', () => {
+    expect(
+      counts([
+        { from: 0, to: 100 },
+        { from: 0, to: 100 },
+      ]),
+    ).toEqual(Array(10).fill(2));
+  });
+
+  it('leaves out the tens a range does not reach', () => {
+    expect(counts([{ from: 20, to: 49 }])).toEqual([
+      0, 0, 1, 1, 1, 0, 0, 0, 0, 0,
+    ]);
+  });
+
+  it('takes the worst point of a ten: a range ending at 14 does not cover 10 to 19', () => {
+    expect(
+      counts([
+        { from: 0, to: 14 },
+        { from: 0, to: 100 },
+      ]).slice(0, 2),
+    ).toEqual([2, 1]);
+    expect(counts([{ from: 0, to: 14 }]).slice(0, 2)).toEqual([1, 0]);
+  });
+
+  it('counts a range that ends on the last point of a ten, and one that starts on the next', () => {
+    expect(
+      counts([
+        { from: 0, to: 9 },
+        { from: 10, to: 19 },
+      ]).slice(0, 3),
+    ).toEqual([1, 1, 0]);
+  });
+
+  it('is "low" only below the number that is enough', () => {
+    const levels = (enough?: number) =>
+      scaleCoverage(
+        [
+          { from: 0, to: 100 },
+          { from: 0, to: 100 },
+        ],
+        enough,
+      )[0]?.level;
+    expect(levels()).toBe('ok');
+    expect(levels(3)).toBe('low');
+    expect(levels(2)).toBe('ok');
   });
 });
