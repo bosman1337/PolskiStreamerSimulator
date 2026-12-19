@@ -48,3 +48,4 @@ Documents 01-11 were approved by the owner on 2026-12-07.
 | 21 | [21-admin-situations.md](21-admin-situations.md) | Admin situations API: a situation with its choices and outcomes saved as one, what is checked, enabled and hidden, choice identity (SIT-1) | contract |
 | 22 | [22-admin-accounts.md](22-admin-accounts.md) | Admin accounts API: the list, a new admin with a first password, a new first password, removal; one superadmin, races with the sign-in (ADM-2) | contract |
 | 23 | [23-admin-ranking.md](23-admin-ranking.md) | Ranking moderation API: pages of entries per settings version, the career and timeline behind an entry, removal and restore, what the player sees (ADM-9) | contract |
+| 24 | [24-launch-plan.md](24-launch-plan.md) | The launch plan: the restore test on production data and the checklist for version 1.0.0 (OPS-22) | plan |
