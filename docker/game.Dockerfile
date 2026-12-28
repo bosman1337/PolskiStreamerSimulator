@@ -2,7 +2,7 @@
 # Build context: source/   ->   docker build -f docker/game.Dockerfile source
 # Base images use literal tags, not ARG: Dependabot only reads literal tags in FROM.
 
-FROM node:22.23.5-alpine AS build
+FROM node:22.24.0-alpine AS build
 # No Git hooks inside the image (the `prepare` script runs Husky).
 ENV HUSKY=0
 RUN corepack enable
