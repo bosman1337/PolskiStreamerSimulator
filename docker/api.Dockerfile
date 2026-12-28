@@ -2,7 +2,7 @@
 # Build context: source/   ->   docker build -f docker/api.Dockerfile source
 # Base images use literal tags, not ARG: Dependabot only reads literal tags in FROM.
 
-FROM node:22.23.5-alpine AS base
+FROM node:22.24.0-alpine AS base
 # No Git hooks inside the image (the `prepare` script runs Husky).
 ENV HUSKY=0
 RUN corepack enable
@@ -43,7 +43,7 @@ FROM build AS migrate
 WORKDIR /repo/apps/api
 CMD ["pnpm", "migrate"]
 
-FROM node:22.23.5-alpine AS runtime
+FROM node:22.24.0-alpine AS runtime
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=prod-deps --chown=node:node /repo/node_modules ./node_modules
